@@ -1,0 +1,20 @@
+{
+  "yaneivan": {
+    "repo": "yaneivan/memes_caption",
+    "revision": "773e57d89fc3e5275a5b91984c30026ca764c06f",
+    "license": null,
+    "selected": 60
+  },
+  "foldl": {
+    "repo": "foldl/rumeme-desc",
+    "revision": "ac39b2d465010fa9973aefa4a4559ffd1fd07fe9",
+    "license": "cc-by-sa-4.0",
+    "selected": 40
+  },
+  "reserve": {
+    "repo": "kuzheren/100k-random-memes",
+    "revision": "3ebe9b06c295b9356b3b873be25ad9decd8fc503",
+    "license": "mit",
+    "selected": 0
+  }
+}

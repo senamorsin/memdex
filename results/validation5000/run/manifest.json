@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-18",
+  "models": {
+    "sshalimov04/ru-reranker-edge-150m": {
+      "revision": "aa7d003322b1372533e754d6e24ee85daafffa4f",
+      "sha256": "6e61871cb47540a5636daf1afc85bba310d2e3d88991bd0bb35a92b8e7df61b4",
+      "precision": "INT8 ONNX"
+    },
+    "BAAI/bge-reranker-v2-m3": {
+      "revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+      "sha256": "d9e3e081faff1eefb84019509b2f5558fd74c1a05a2c7db22f74174fcedb5286",
+      "precision": "FP16"
+    },
+    "jinaai/jina-reranker-v3": {
+      "revision": "050e171c4f75dfec5b648ed8470a2475e5a30f30",
+      "sha256": "200d852626fd18ce3f3a97c55b689f1f842031f1488055b4cdcfa274924b8f3d",
+      "precision": "BF16"
+    },
+    "wiiiktor/chopper-0.31B": {
+      "revision": "d551e53419da0169ebfea7b1eb99177c788c4f2d",
+      "sha256": "cc5f356b983171cfaf821048c9c0ab3bae434b1eceffe15c34110a52bba44483",
+      "precision": "BF16"
+    }
+  },
+  "packages": {
+    "pyarrow": "26.0.1",
+    "numpy": "2.4.1",
+    "torch": "2.15.0",
+    "transformers": "5.27.1",
+    "onnxruntime": "1.32.0",
+    "tokenizers": "0.23.3",
+    "reportlab": "5.1.0",
+    "chopper-rag": "0.1.12"
+  },
+  "inputs": {
+    "data/validation5000/final/memes.parquet": "43718ee064e6f69a89abab96d90b8d146468d350e77b0c21480c6078ae0cbc76",
+    "data/validation5000/final/queries.parquet": "d38a038672b084311988e466ea4beebe627cc02ff782ee0bd8570c595fb90620",
+    "data/validation5000/final/expected.parquet": "a1dd1fdb12d5f3f12f8c78e3f243ab7069ee56f0a79bdfa0090c4b18d2be0823",
+    "data/validation5000/final/qrels.parquet": "6dce06b56cc698aaa0461901a3e6e1561d27989085838c57ad25375c250443f4",
+    "results/validation5000/run/ids.json": "9ef05de22194f5ad70c4a90ffc01ef516ff353118cd47362f49c5d82f4bb00a5",
+    "results/validation5000/run/api_snapshot.py": "5989ab4fed658bcd9b8dbf7849f09cbdfdf8017208df08623ff4a192cafcac31",
+    "results/validation5000/run/before.parquet": "0d349155642b8e37cd7e75cf55175792071aebafce7d84868d5f35bd6272fb85",
+    "results/validation5000/run/profile.json": "73e10e3040c031906569cbb2bfff0af0c930a0a096d3668d47677f649bbbf54e",
+    "results/validation5000/run/leaderboards.json": "7d83f28b3cb58586bce52a2a8d05a4603634767f3d23efc50c163a7f52f78e96",
+    "experiments/validation5000_protocol.json": "4bdcbe5048518a425ac2fd237ee1e0ae3ebf30ea11da19a1bde1dadc3e7fccea",
+    "data/full/facets.parquet": "75c888abe2af40e4084eec3c8408e023399a6af0abf47fc5ed333134737597ad"
+  }
+}

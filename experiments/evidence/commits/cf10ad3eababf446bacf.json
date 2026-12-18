@@ -1,0 +1,16 @@
+{
+  "model": "dnotitia/DNA-VL-STEER-2B",
+  "revision": "521a9cead4b31920579f80dfc9609a7969ddba86",
+  "task": "XFlickr30kCoT2IRetrieval",
+  "split": "test",
+  "subset": "ru",
+  "hf_score": 0.90972,
+  "path": "results/dnotitia__DNA-VL-STEER-2B/521a9cead4b31920579f80dfc9609a7969ddba86/XFlickr30kCoT2IRetrieval.json",
+  "commit": "856353aa55b250d90a87089c6f8ba7345bff317b",
+  "date": "2026-08-31",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "2.20.2",
+  "dataset_revision": "4da629e05455d757306174cdc72f2edfe00b9027",
+  "sha256": "3a76ef8fd0527ad5e83196f2774486da47f0c114950b4155adb850cb746a84c7"
+}

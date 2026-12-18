@@ -1,0 +1,134 @@
+{
+  "ru": {
+    "repo": "metrika-labs/ru-ocr-benchmark-hard",
+    "kind": "datasets",
+    "commit": "35c69fc442c92fd9d208e74ac679b8989cea2751",
+    "title": "Update",
+    "date": "2026-12-13T09:42:46.000Z",
+    "url": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/blob/35c69fc442c92fd9d208e74ac679b8989cea2751/README.md",
+    "raw": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/raw/35c69fc442c92fd9d208e74ac679b8989cea2751/README.md",
+    "cache": "metrika-labs_ru-ocr-benchmark-hard/35c69fc_README.md",
+    "sha256": "80557fdda4d5750d16d7111d88c4dd88dd346a5f12cf54ad38e6204cf39d00c0"
+  },
+  "ru_small_added": {
+    "repo": "metrika-labs/ru-ocr-benchmark-hard",
+    "kind": "datasets",
+    "commit": "99dfa26fade698908d2562a6105f04f73809a4ab",
+    "title": "Upload README.md with huggingface_hub",
+    "date": "2026-12-13T05:20:14.000Z",
+    "url": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/blob/99dfa26fade698908d2562a6105f04f73809a4ab/README.md",
+    "raw": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/raw/99dfa26fade698908d2562a6105f04f73809a4ab/README.md",
+    "cache": "metrika-labs_ru-ocr-benchmark-hard/99dfa26_README.md",
+    "sha256": "37fc899bd497ebcfcb1ab91708421e8bf2b8ec92b42c20345d74d7808a7644ee"
+  },
+  "ru_earlier": {
+    "repo": "metrika-labs/ru-ocr-benchmark-hard",
+    "kind": "datasets",
+    "commit": "156bb5715af1c51f03d45d1277e7efe299e50e63",
+    "title": "Upload folder using huggingface_hub (part 2)",
+    "date": "2026-12-08T07:17:23.000Z",
+    "url": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/blob/156bb5715af1c51f03d45d1277e7efe299e50e63/README.md",
+    "raw": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/raw/156bb5715af1c51f03d45d1277e7efe299e50e63/README.md",
+    "cache": "metrika-labs_ru-ocr-benchmark-hard/156bb57_README.md",
+    "sha256": "fc3dcb6f2a8592ca89166f78f36deeac475338e272cd7084f862ffc649399b50"
+  },
+  "ru_dec_preceding": {
+    "repo": "metrika-labs/ru-ocr-benchmark-hard",
+    "kind": "datasets",
+    "commit": "70eefa038bffa5781262af72c4512dd16c63c6fc",
+    "title": "Upload folder using huggingface_hub",
+    "date": "2026-12-08T07:17:03.000Z",
+    "url": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/blob/70eefa038bffa5781262af72c4512dd16c63c6fc/README.md",
+    "raw": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/raw/70eefa038bffa5781262af72c4512dd16c63c6fc/README.md",
+    "cache": "metrika-labs_ru-ocr-benchmark-hard/70eefa0_README.md",
+    "sha256": "0249fd56a2eedb1f8688f3fdd28eca16aede552de4360b3cc09a825e889a9fde"
+  },
+  "ru_november": {
+    "repo": "metrika-labs/ru-ocr-benchmark-hard",
+    "kind": "datasets",
+    "commit": "0b94b3042f616ccce008e6c64099795f6c8e8895",
+    "title": "Update dataset",
+    "date": "2026-11-19T10:24:05.000Z",
+    "url": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/blob/0b94b3042f616ccce008e6c64099795f6c8e8895/README.md",
+    "raw": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/raw/0b94b3042f616ccce008e6c64099795f6c8e8895/README.md",
+    "cache": "metrika-labs_ru-ocr-benchmark-hard/0b94b30_README.md",
+    "sha256": "0249fd56a2eedb1f8688f3fdd28eca16aede552de4360b3cc09a825e889a9fde"
+  },
+  "bhl": {
+    "repo": "finebooks/bhl-ocr-leaderboard",
+    "kind": "spaces",
+    "commit": "3ceff6fb5ecad722bb9ab954a28f98dd59f52d0b",
+    "title": "Sync board from bhl-ocr-eval 4dccad5",
+    "date": "2026-12-15T19:29:50.000Z",
+    "url": "https://huggingface.co/spaces/finebooks/bhl-ocr-leaderboard/blob/3ceff6fb5ecad722bb9ab954a28f98dd59f52d0b/index.html",
+    "raw": "https://huggingface.co/spaces/finebooks/bhl-ocr-leaderboard/raw/3ceff6fb5ecad722bb9ab954a28f98dd59f52d0b/index.html",
+    "cache": "finebooks_bhl-ocr-leaderboard/3ceff6f_index.html",
+    "sha256": "24fd2ae32c0e9abbaf2fd02227da9a49967ef1dd22bbf50c956f7c8b382c17dd"
+  },
+  "bhl_earlier": {
+    "repo": "finebooks/bhl-ocr-leaderboard",
+    "kind": "spaces",
+    "commit": "d0ba8b9c564b95e7cfd62de33271e2867201cf3e",
+    "title": "Sync board from bhl-ocr-eval 21acf32",
+    "date": "2026-12-03T17:36:36.000Z",
+    "url": "https://huggingface.co/spaces/finebooks/bhl-ocr-leaderboard/blob/d0ba8b9c564b95e7cfd62de33271e2867201cf3e/index.html",
+    "raw": "https://huggingface.co/spaces/finebooks/bhl-ocr-leaderboard/raw/d0ba8b9c564b95e7cfd62de33271e2867201cf3e/index.html",
+    "cache": "finebooks_bhl-ocr-leaderboard/d0ba8b9_index.html",
+    "sha256": "1e54cd6173ee30123db92e3727724fb42149eff044ec65ed99fc86d44ac04908"
+  },
+  "omni": {
+    "repo": "wentongai/omnidocbench-v16-technical-report",
+    "kind": "spaces",
+    "commit": "7dbce33ca402fc040704c5a2188d2acec79578c9",
+    "title": "Upload 2 files",
+    "date": "2026-12-09T08:18:26.000Z",
+    "url": "https://huggingface.co/spaces/wentongai/omnidocbench-v16-technical-report/blob/7dbce33ca402fc040704c5a2188d2acec79578c9/index.html",
+    "raw": "https://huggingface.co/spaces/wentongai/omnidocbench-v16-technical-report/raw/7dbce33ca402fc040704c5a2188d2acec79578c9/index.html",
+    "cache": "wentongai_omnidocbench-v16-technical-report/7dbce33_index.html",
+    "sha256": "848580aad06ae4fe5016ccb8c1a8c424acd43feccd55698c769d60f109a51df5"
+  },
+  "detector": {
+    "repo": "PaddlePaddle/PP-OCRv6_medium_det",
+    "kind": "models",
+    "commit": "8e0f56fb2ef86b461d99cfc7ac5c137738985f61",
+    "title": "Upload README.md with huggingface_hub",
+    "date": "2026-06-12T03:10:45.000Z",
+    "url": "https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_det/blob/8e0f56fb2ef86b461d99cfc7ac5c137738985f61/README.md",
+    "raw": "https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_det/raw/8e0f56fb2ef86b461d99cfc7ac5c137738985f61/README.md",
+    "cache": "PaddlePaddle_PP-OCRv6_medium_det/8e0f56f_README.md",
+    "sha256": "59f37b08a9a49aa6c1275e7b0363991353582f4dc7676539a5d2b05aab57e744"
+  },
+  "detector_earlier": {
+    "repo": "PaddlePaddle/PP-OCRv6_medium_det",
+    "kind": "models",
+    "commit": "697db18a322723bd2836b06ccc4071e687ccd78a",
+    "title": "Update README.md",
+    "date": "2026-06-11T08:05:53.000Z",
+    "url": "https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_det/blob/697db18a322723bd2836b06ccc4071e687ccd78a/README.md",
+    "raw": "https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_det/raw/697db18a322723bd2836b06ccc4071e687ccd78a/README.md",
+    "cache": "PaddlePaddle_PP-OCRv6_medium_det/697db18_README.md",
+    "sha256": "f431ea479a6a6cdd5e4c03a5fa20ab04746c1f90af75840b46e7deff9054d1b8"
+  },
+  "ocrbench_en": {
+    "repo": "ling99/OCRBench-v2-leaderboard",
+    "kind": "spaces",
+    "commit": "c543c1da2bc46477281e0f60dba89c67559a2d85",
+    "title": "Update OCRBench_en.csv",
+    "date": "2025-06-04T01:10:29.000Z",
+    "url": "https://huggingface.co/spaces/ling99/OCRBench-v2-leaderboard/blob/c543c1da2bc46477281e0f60dba89c67559a2d85/OCRBench_en.csv",
+    "raw": "https://huggingface.co/spaces/ling99/OCRBench-v2-leaderboard/raw/c543c1da2bc46477281e0f60dba89c67559a2d85/OCRBench_en.csv",
+    "cache": "ling99_OCRBench-v2-leaderboard/c543c1d_OCRBench_en.csv",
+    "sha256": "7544c265a28b76dc8db36dd762aa839685fe367a739413a631a35a895b3ecbbe"
+  },
+  "ocrbench_head": {
+    "repo": "ling99/OCRBench-v2-leaderboard",
+    "kind": "spaces",
+    "commit": "2012fa9ff8136611c99fb8b4aedd4ae550ed9b83",
+    "title": "Update OCRBench_cn.csv",
+    "date": "2025-06-04T01:10:54.000Z",
+    "url": "https://huggingface.co/spaces/ling99/OCRBench-v2-leaderboard/blob/2012fa9ff8136611c99fb8b4aedd4ae550ed9b83/OCRBench_en.csv",
+    "raw": "https://huggingface.co/spaces/ling99/OCRBench-v2-leaderboard/raw/2012fa9ff8136611c99fb8b4aedd4ae550ed9b83/OCRBench_en.csv",
+    "cache": "ling99_OCRBench-v2-leaderboard/2012fa9_OCRBench_en.csv",
+    "sha256": "7544c265a28b76dc8db36dd762aa839685fe367a739413a631a35a895b3ecbbe"
+  }
+}

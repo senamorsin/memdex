@@ -1,0 +1,49 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+.ocr-*/
+.vlm-env/
+models/
+data/
+artifacts/
+results/
+*.log
+
+.nf4-libs/
+.chopper-libs/
+
+# Local credentials and runtime state
+.env
+.env.*
+!.env.example
+key.txt
+*.pem
+*.key
+*.sqlite*
+*.db
+.venv-*/
+.pytest_cache/
+.ruff_cache/
+
+# Keep locally downloaded weights, indexes and archives out of Git at any path
+*.safetensors
+*.onnx
+*.gguf
+*.pt
+*.pth
+*.bin
+*.pdiparams
+*.npy
+*.npz
+*.zip
+*.tar*
+*.part
+*.partial

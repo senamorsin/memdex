@@ -1,0 +1,590 @@
+"""Memdex UI and API. The optional LAN listener is configured separately."""
+
+import json
+import os
+import threading
+import time
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Literal
+
+import numpy as np
+import pyarrow.parquet as pq
+from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from src.facets import PATH as FACETS_PATH
+from src.facets import Catalogue
+from src.leaders import dev_rows, leaders
+from src.normalize import normalize
+from src.query_worker import load_encoder
+from src.retrieval import Lexical, dense, join_matrix, rrf
+from src.search_log import SearchLog
+
+
+class Search:
+    def __init__(self, scope):
+        root = Path("artifacts/indexes") / scope
+        self.meta = json.loads((root / "meta.json").read_text())
+        self.cpu = os.getenv("CUDA_VISIBLE_DEVICES") == ""
+        only_bge = self.cpu and os.getenv("MEMDEX_CPU_ALL") != "1"
+        if self.meta["model"] == "nf4" and only_bge:
+            # GPU is reserved for offline generation. Use both queries and documents from BGE.
+            compatibility = self.meta["canonical"]
+            self.meta.update(
+                model=compatibility["model"], vectors=compatibility["vectors"]
+            )
+        self.encoder = load_encoder(self.meta["model"])
+        self.lock = threading.RLock()
+        self.image_query = None
+        fields = [
+            "id",
+            "image_path",
+            "source_url",
+            "ocr_raw",
+            "caption",
+            "meaning",
+            "tags",
+            "language",
+            "use_cases",
+        ]
+        self.records = {
+            r["id"]: r
+            for r in pq.read_table(self.meta["file"], columns=fields).to_pylist()
+        }
+        self.catalogue = Catalogue(
+            FACETS_PATH if scope == "full" else None, self.records
+        )
+        self.lex = {}
+        self.vec = {}
+        for name in ("ocr", "desc"):
+            if name not in self.meta["fields"]:
+                continue
+            self.lex[name] = Lexical.load(root / name)
+            folder = Path(self.meta["vectors"]) / name
+            self.vec[name] = (
+                json.loads((folder / "ids.json").read_text()),
+                np.load(folder / "vectors.npy", mmap_mode="r"),
+            )
+        if "desc" in self.vec:
+            method = self.meta["method"]
+            weight = (
+                int(method.split("mix")[1].split(":")[0]) / 100
+                if "mix" in method
+                else 0
+            )
+            self.vec["auto"] = join_matrix(self.vec["ocr"], self.vec["desc"], weight)
+        else:
+            self.vec["auto"] = self.vec["ocr"]
+        self.quality_records = {}
+        if (
+            scope == "validation"
+            and self.meta["model"] == "nf4"
+            and Path("results/dev/all_procedures.csv").exists()
+        ):
+            self.load_unconstrained(leaders(dev_rows())["quality"])
+        self.reranker = None
+        rerank_path = Path("experiments/rerank_frozen.json")
+        if rerank_path.exists() and "desc" in self.vec:
+            cfg = json.loads(rerank_path.read_text())
+            if (
+                all(self.meta[k] == cfg[k] for k in ("model", "vlm", "ocr"))
+                and self.meta["method"] == f"mix{cfg['mix']}"
+            ):
+                from src.rerank import Reranker
+
+                self.reranker = Reranker()
+                self.depth = cfg["top_k"]
+                self.alpha = cfg["alpha"]
+                self.reranker.score(
+                    "прогрев", self.vec["auto"][0][: self.depth], self.records
+                )
+        self.encoder.encode(["прогрев"], True)
+        self.visual = {}
+        for mode, name in (("vision", "qv"), ("mistral", "mistral")):
+            if scope == "full" and mode == "vision":
+                continue
+            folder = Path("artifacts/embeddings") / mode / scope
+            if not (folder / "meta.json").exists() or only_bge:
+                continue
+            meta = json.loads((folder / "meta.json").read_text())
+            ids = json.loads((folder / "ids.json").read_text())
+            mat = np.load(folder / "vectors.npy", mmap_mode="r")
+            assert set(ids) == set(self.records) and len(ids) == len(mat)
+            self.visual[mode] = (name, ids, mat, meta)
+        self.hybrid = None
+        profile = Path("experiments/fusion_frozen.json")
+        if profile.exists() and self.reranker is not None and "mistral" in self.visual:
+            self.load_fusion(json.loads(profile.read_text()))
+
+    def load_fusion(self, profile):
+        from src.fusion import HybridIndex, required
+
+        if not all(self.meta[k] == v for k, v in profile["backbone"].items()):
+            raise ValueError("Selected hybrid profile needs the matching Giga index")
+        _, keys, matrix, visual = self.visual["mistral"]
+        if visual["method"] != profile["visual"]:
+            raise ValueError("Selected visual index mismatch")
+        channels = {
+            "nf_ocr": self.vec["ocr"],
+            "nf_desc": self.vec["desc"],
+            "image": (keys, matrix),
+        }
+        for field in required(profile["pool"], profile["rank"]) - channels.keys():
+            if field not in ("nf_caption", "nf_meaning"):
+                raise ValueError("Unsupported channel " + field)
+            path = Path(self.meta["vectors"]) / field[3:]
+            channels[field] = (
+                json.loads((path / "ids.json").read_text()),
+                np.load(path / "vectors.npy", mmap_mode="r"),
+            )
+        self.hybrid = HybridIndex(profile, self.vec["desc"][0], channels)
+        self.encode_query("прогрев", "mistral")
+
+    def search_fusion(self, q, rerank):
+        from src.vision import unit
+
+        if self.hybrid is None:
+            raise HTTPException(400, "Гибридный поиск недоступен")
+        with self.lock:
+            vec = self.encode_query(q)
+            image = unit(
+                self.encode_query(q, "mistral"), self.visual["mistral"][3]["dimension"]
+            )
+            ids, scores = self.hybrid.retrieve(vec, image)
+            if rerank:
+                ids = self.hybrid.rerank(q, ids, scores, self.reranker, self.records)
+            return ids
+
+    def load_unconstrained(self, profile):
+        """Reuse only dev document matrices and the matching VLM outputs for the demo."""
+        from src.profiles import source
+
+        vlm, mix, *_ = profile["method"].split(":")
+        if (
+            profile["model"] != self.meta["model"]
+            or not mix.startswith("mix")
+            or source(vlm) != self.meta["ocr"]
+        ):
+            return
+        folder = Path("artifacts/embeddings") / profile["model"]
+        captions = Path("results/vlm") / f"{vlm}.parquet"
+        channels = [folder / source(vlm), folder / vlm]
+        if not captions.exists() or not all(
+            (p / f).is_file() for p in channels for f in ("ids.json", "vectors.npy")
+        ):
+            return
+        fields = ["id", "caption", "meaning", "tags", "use_cases"]
+        records = {
+            r["id"]: r for r in pq.read_table(captions, columns=fields).to_pylist()
+        }
+        matrices = [
+            (
+                json.loads((p / "ids.json").read_text()),
+                np.load(p / "vectors.npy", mmap_mode="r"),
+            )
+            for p in channels
+        ]
+        assert records.keys() == self.records.keys()
+        for ids, mat in matrices:
+            assert len(ids) == len(set(ids)) == len(mat) and set(ids) <= records.keys()
+            assert mat.shape[1] == self.vec["auto"][1].shape[1]
+        self.vec["quality"] = join_matrix(*matrices, int(mix[3:]) / 100)
+        self.quality_records = records
+
+    def encode_query(self, text, name=None):
+        # A cold switch frees the previous model before creating another one.
+        name = name or self.meta["model"]
+        with self.lock:
+            if name == "mistral" and self.hybrid is not None:
+                if self.image_query is None:
+                    from src.mistral_query import MistralQueryEncoder
+
+                    if self.encoder is not None and self.encoder.name == "qv":
+                        self.close()
+                        import torch
+
+                        if torch.cuda.is_available():
+                            torch.cuda.empty_cache()
+                    self.image_query = MistralQueryEncoder()
+                return self.image_query.encode([normalize(text)], True)[0]
+            if self.encoder is None or self.encoder.name != name:
+                import gc
+
+                import torch
+
+                self.close()
+                gc.collect()
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+                self.encoder = load_encoder(name)
+            return self.encoder.encode([normalize(text)], True)[0]
+
+    def close(self):
+        self.image_query = None
+        if hasattr(self.encoder, "close"):
+            self.encoder.close()
+        self.encoder = None
+
+    def search(self, q, mode, k):
+        # Always filter server-side, including legacy search modes. Overfetch
+        # candidates so that a withheld result need not leave an empty slot.
+        ids = self._rank(q, mode, min(100, k + 32))
+        return [key for key in ids if key in self.catalogue.items][:k]
+
+    def _rank(self, q, mode, k):
+        if mode == "candidates" or (mode == "auto" and self.hybrid is not None):
+            return self.search_fusion(q, mode == "auto")[:k]
+        if mode == "base":
+            mode = "auto"
+        if mode == "bm25":
+            return self.lex["ocr"].search(q, k)
+        if mode in ("vision", "mistral"):
+            if mode not in self.visual:
+                raise HTTPException(400, "Визуальный индекс не загружен")
+            name, ids, mat, meta = self.visual[mode]
+            from src.vision import unit
+
+            return dense(
+                ids, mat, unit(self.encode_query(q, name), meta["dimension"]), k
+            )
+        vec = self.encode_query(q)
+        if mode == "rrf":
+            return rrf(
+                [self.lex["ocr"].search(q, 40), dense(*self.vec["ocr"], vec)], k=k
+            )
+        if mode == "rerank":
+            if self.reranker is None:
+                raise HTTPException(400, "Реранкер недоступен")
+            ids, mat = self.vec["auto"]
+            scores = mat @ vec
+            order = np.argsort(-scores, kind="stable")[: max(k, self.depth)]
+            first = order[: self.depth]
+            with self.lock:
+                reranked = self.reranker.rerank(
+                    q, [ids[i] for i in first], scores[first], self.records, self.alpha
+                )
+            return (reranked + [ids[i] for i in order[self.depth :]])[:k]
+        if mode not in self.vec:
+            raise HTTPException(400, "Канал недоступен")
+        return dense(*self.vec[mode], vec, k)
+
+    def details(self, id, mode="auto"):
+        if id not in self.catalogue.items:
+            raise HTTPException(404, "Мем не найден")
+        item = {k: v for k, v in self.records[id].items() if k != "image_path"}
+        if mode == "quality":
+            item.update(self.quality_records[id])
+        facets = self.catalogue.items[id]
+        if facets is not None:
+            # Raw VLM keywords stay in the retrieval documents.
+            item["tags"] = [
+                s
+                for field in ("audience", "templates", "mood")
+                for s in facets[field] or []
+            ] or None
+        return dict(image="/image/" + id, facets=facets, **item)
+
+
+@asynccontextmanager
+async def startup(app):
+    app.state.search_log = SearchLog()
+    app.state.search = Search(os.getenv("MEMDEX_SCOPE", "validation"))
+    try:
+        yield
+    finally:
+        app.state.search.close()
+        del app.state.search_log
+
+
+app = FastAPI(title="Memdex", lifespan=startup)
+app.mount("/ui", StaticFiles(directory="web/ui"), name="ui")
+
+
+@app.get("/")
+def home():
+    return FileResponse(
+        "web/index.html",
+        headers={"Referrer-Policy": "no-referrer", "Cache-Control": "no-cache"},
+    )
+
+
+@app.get("/api/info")
+def info():
+    engine = app.state.search
+    meta = engine.meta
+    choices = ["y35", "f350", "y40", "y58", "y31", "f305", "f444", "y95"]
+    if meta["scope"] == "full":
+        showcase = Path("experiments/showcase.json")
+        choices = json.loads(showcase.read_text()) if showcase.exists() else []
+    ids = [key for key in choices if key in engine.catalogue.items]
+    if len(ids) < len(choices):
+        ids.extend(
+            key
+            for key in list(engine.catalogue.items)[: len(choices)]
+            if key not in choices
+        )
+        ids = ids[: len(choices)]
+    return dict(
+        count=len(engine.catalogue.items),
+        tag_options=engine.catalogue.options(),
+        benchmark_available=BENCHMARK.is_file(),
+        scope=meta["scope"],
+        device="cpu" if engine.cpu else "cuda",
+        model=meta["model"],
+        fusion=engine.hybrid is not None,
+        fusion_depth=engine.hybrid.spec["depth"] if engine.hybrid else None,
+        results_default=4,
+        quality="quality" in engine.vec,
+        rerank=engine.reranker is not None,
+        vision="vision" in engine.visual,
+        mistral="mistral" in engine.visual,
+        visual_profiles={k: v[3]["method"] for k, v in engine.visual.items()},
+        examples=[engine.details(id) for id in ids],
+    )
+
+
+@app.get("/api/progress")
+def progress():
+    """Only publish counts derived from completed checkpoints."""
+    meta = app.state.search.meta
+    status = Path("data/full/memes.json")
+    if not status.exists():
+        return {"stage": "validation"}
+    total = json.loads(status.read_text())["status"]["kept"]
+    if meta["scope"] == "full":
+        return {"stage": "ready", "total": total}
+    config = Path("experiments/frozen.json")
+    if not config.exists():
+        return {"stage": "validation"}
+    name = json.loads(config.read_text())["production"]["vlm"]
+    source = Path("results/full/vlm") / (name + ".stats.json")
+    if not source.exists():
+        return {"stage": "validation"}
+    stats = json.loads(source.read_text())
+    stage = "descriptions"
+    if stats["n"] == total:
+        stage = "text"
+        if Path("artifacts/indexes/full/audit.json").exists():
+            stage = "vision"
+        if Path("artifacts/embeddings/mistral/full/meta.json").exists():
+            stage = "verification"
+    return {"stage": stage, "total": total, "done": stats["ok"]}
+
+
+@app.get("/api/search")
+def search(
+    response: Response,
+    q: str = Query(min_length=1, max_length=512),
+    mode: Literal[
+        "auto",
+        "base",
+        "candidates",
+        "bm25",
+        "ocr",
+        "desc",
+        "rrf",
+        "rerank",
+        "vision",
+        "mistral",
+        "quality",
+    ] = "auto",
+    k: int = Query(default=4, ge=1, le=100),
+    origin: Literal["typed", "example", "switch", "navigation", "retry", "api"] = "api",
+):
+    if not normalize(q):
+        raise HTTPException(422, "Введите запрос")
+    engine = app.state.search
+    response.headers["Cache-Control"] = "no-store"
+    log = getattr(app.state, "search_log", None)
+    if log is not None:
+        row = log.begin(q, mode, origin, engine.meta["scope"], k)
+    start = time.perf_counter()
+    completed = None
+    try:
+        if mode == "quality" and "quality" not in engine.vec:
+            raise HTTPException(
+                400, "Поиск с Qwen3.5-2B доступен только на валидационной сотне."
+            )
+        ids = engine.search(q, mode, k)
+        ms = round((time.perf_counter() - start) * 1000, 2)
+        items = [engine.details(id, mode) for id in ids]
+        completed = ids
+        return dict(ms=ms, items=items)
+    finally:
+        if log is not None:
+            log.finish(row, completed, round((time.perf_counter() - start) * 1000, 2))
+
+
+@app.get("/api/tag")
+def browse_tag(
+    kind: Literal["audience", "templates", "mood"],
+    value: str = Query(min_length=1, max_length=128),
+    page: int = Query(default=1, ge=1),
+):
+    """Browse a public tag without creating a text-search log entry."""
+    engine = app.state.search
+    ids, total = engine.catalogue.page(kind, value, page, 12)
+    return {
+        "items": [engine.details(key) for key in ids],
+        "total": total,
+        "page": page,
+        "page_size": 12,
+    }
+
+
+@app.get("/api/meme/{id}")
+def meme(id: str):
+    """Look up a saved image in the active index without sending a search query."""
+    return app.state.search.details(id)
+
+
+@app.get("/image/{id}")
+def image(id: str):
+    engine = app.state.search
+    if id not in engine.catalogue.items:
+        raise HTTPException(404)
+    return FileResponse(
+        engine.records[id]["image_path"],
+        headers={"Cache-Control": "private, no-store"},
+    )
+
+
+@app.get("/experiments")
+def dashboard():
+    return FileResponse("web/experiments.html")
+
+
+def result_path(split, name):
+    if split == "test" and not Path("experiments/frozen.json").exists():
+        raise HTTPException(404, "Оценка test закрыта")
+    path = Path("results") / split / name
+    if not path.exists():
+        raise HTTPException(404, "Расчёт ещё не завершён")
+    return path
+
+
+@app.get("/api/experiments")
+def comparisons(split: Literal["dev", "test"] = "dev"):
+    import csv
+
+    from src.profiles import source
+
+    config = Path("experiments/frozen.json")
+    chosen = json.loads(config.read_text())["production"] if config.exists() else {}
+    output = []
+    with result_path(split, "procedures.csv").open() as f:
+        for record in csv.DictReader(f):
+            model = record.pop("model")
+            method = record.pop("method")
+            variant, mode, *_ = method.split(":")
+            vision = not variant.startswith(("easy_", "v5_", "v6_"))
+            includes_ocr = mode in ("hybrid", "all") or mode.startswith("mix")
+            ocr = (
+                (
+                    source(variant)
+                    if includes_ocr or "_ocr" in variant or "balanced" in variant
+                    else None
+                )
+                if vision
+                else variant
+            )
+            selected = (
+                model == chosen.get("model")
+                and method == f"{chosen.get('vlm')}:{chosen.get('method')}:dense"
+            )
+            output.append(
+                dict(
+                    model=model,
+                    method=method,
+                    mode=mode,
+                    ocr=ocr,
+                    vlm=variant if vision else None,
+                    selected=selected,
+                    **{k: float(v) for k, v in record.items()},
+                )
+            )
+    for folder, title in (("vision", "Qwen3-VL"), ("mistral", "Mistral")):
+        visual = (Path("results") / folder) / (split + ".csv")
+        lock = Path("experiments") / (folder + "_frozen.json")
+        if visual.exists():
+            winner = json.loads(lock.read_text())["method"] if lock.exists() else None
+            with visual.open() as f:
+                for rec in csv.DictReader(f):
+                    mode = rec.pop("mode")
+                    method = rec.pop("method")
+                    label = f"{title} · {rec.pop('side')} · {rec.pop('dimension')}D"
+                    encoder = rec.pop("model")
+                    output.append(
+                        dict(
+                            model=encoder,
+                            method=method,
+                            mode="visual_" + mode,
+                            vlm=label,
+                            ocr=source("x_cyr_small") if mode != "image" else None,
+                            selected=winner == method,
+                            **{k: float(v) for k, v in rec.items()},
+                        )
+                    )
+    # Keep frozen experimental profiles distinguishable from the best dev results.
+    points = (
+        leaders(dev_rows()) if Path("results/dev/all_procedures.csv").is_file() else {}
+    )
+    roles = {(x["model"], x["method"]): role for role, x in points.items()}
+    for row in output:
+        row["frozen"] = row["selected"]
+        row["leader"] = roles.get((row["model"], row["method"]))
+        row["selected"] = row["leader"] is not None
+    engine = app.state.search
+    fusion_file = Path("results/fusion5000") / split / "metrics.json"
+    return dict(
+        rows=output,
+        fusion5000=json.loads(fusion_file.read_text())
+        if fusion_file.exists()
+        else None,
+        available={
+            "quality": "quality" in engine.vec,
+            "budget": engine.meta["model"] == "nf4",
+            "image": "mistral" in engine.visual,
+        },
+        test=Path("results/test/intervals.csv").is_file(),
+        full_report=any(
+            Path("results", filename).is_file()
+            for filename in ("Memdex.pdf", "Memdex-validation.pdf")
+        ),
+    )
+
+
+@app.get("/api/experiments.csv")
+def experiments_csv(split: Literal["dev", "test"] = "dev"):
+    combined = Path("results") / split / "all_procedures.csv"
+    return FileResponse(
+        combined if combined.exists() else result_path(split, "procedures.csv"),
+        filename=f"Memdex-{split}.csv",
+        media_type="text/csv",
+    )
+
+
+BENCHMARK = Path("results/validation5000/run/Memdex-5000.pdf")
+
+
+@app.get("/benchmark.pdf")
+def benchmark_pdf():
+    if not BENCHMARK.is_file():
+        raise HTTPException(404)
+    return FileResponse(
+        BENCHMARK, media_type="application/pdf", headers={"Cache-Control": "no-cache"}
+    )
+
+
+@app.get("/report.pdf")
+def pdf():
+    path = Path("results/Memdex.pdf")
+    if not path.is_file():
+        path = path.with_name("Memdex-validation.pdf")
+    if not path.is_file():
+        path = path.with_name("Memdex-dev.pdf")
+    if not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path, media_type="application/pdf")

@@ -1,0 +1,16 @@
+{
+  "model": "Quakeer444/Kasya-embed-150M",
+  "revision": "5c24c9a2f9055e4696950ea118143b572e5e1bb5",
+  "task": "RiaNewsRetrievalHardNegatives.v2",
+  "split": "test",
+  "subset": "default",
+  "hf_score": 0.85089,
+  "path": "results/Quakeer444__Kasya-embed-150M/5c24c9a2f9055e4696950ea118143b572e5e1bb5/RiaNewsRetrievalHardNegatives.v2.json",
+  "commit": "c20cb548e237caa73c1f5fb6694aea54e89ed31b",
+  "date": "2026-11-26",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "2.26.33",
+  "dataset_revision": "d42860a6c15f0a2c4485bda10c6e5b641fdfe479",
+  "sha256": "e0a8d1712db1e6ab3eff553422e1229ce4bade8dec1e705294e404a03eb68d80"
+}

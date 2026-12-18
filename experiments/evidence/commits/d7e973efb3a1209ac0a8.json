@@ -1,0 +1,16 @@
+{
+  "model": "ai-sage/Giga-Embeddings-instruct",
+  "revision": "0ad5b29bfecd806cecc9d66b927d828a736594dc",
+  "task": "RuBQRetrieval",
+  "split": "test",
+  "subset": "default",
+  "hf_score": 0.80624,
+  "path": "results/ai-sage__Giga-Embeddings-instruct/0ad5b29bfecd806cecc9d66b927d828a736594dc/RuBQRetrieval.json",
+  "commit": "40be534e00e5b74a813eaf653e7daebae6e94202",
+  "date": "2025-09-27",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "1.38.57",
+  "dataset_revision": "e19b6ffa60b3bc248e0b41f4cc37c26a55c2a67b",
+  "sha256": "c7fa998eca79f305c853967f3be072a10c3f9255c06c815e1ed898b4c884a196"
+}

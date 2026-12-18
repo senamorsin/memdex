@@ -1,0 +1,18 @@
+{
+  "split": "dev",
+  "counts": {
+    "hidden_target": 91,
+    "page_one": 2826,
+    "below_40": 42
+  },
+  "target_on_visible_positions_13_to_40": 41,
+  "unchanged_page_two_hits": 19,
+  "closest_example_using_target_hits": 26,
+  "uniform_random_example_expected_hits": 16.999999999999996,
+  "hits_if_best_possible_example_chosen": 28,
+  "closest_gains": 10,
+  "closest_losses": 3,
+  "prepare_all_three_ms_p50": 0.16783599858172238,
+  "prepare_all_three_ms_p95": 0.18075199623126537,
+  "limits": "The closest example is chosen by true target embedding, impossible at serving. Only targets originally 13..40 eligible. No user actions or relevance judgements collected. CPU time from cached vectors excludes network and rendering."
+}

@@ -1,0 +1,16 @@
+{
+  "model": "mistralai/Mistral-Multimodal-Embed-1B",
+  "revision": "bfdaf7bd6fd65a1c3c5cbb3cecf884ce153751ff",
+  "task": "XFlickr30kCoT2IRetrieval",
+  "split": "test",
+  "subset": "ru",
+  "hf_score": 0.90057,
+  "path": "results/mistralai__Mistral-Multimodal-Embed-1B/bfdaf7bd6fd65a1c3c5cbb3cecf884ce153751ff/XFlickr30kCoT2IRetrieval.json",
+  "commit": "dc5568aed4d0351d48384b63f8ef3444069ffd98",
+  "date": "2026-12-12",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "2.28.2",
+  "dataset_revision": "0b0e192defceb4db8df0e7094ee8ad807a73d992",
+  "sha256": "5fec506b7b02a0578f56f33cc17a36161a0af228f179c5efdcf5942ecad07821"
+}

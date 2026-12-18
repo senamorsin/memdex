@@ -1,0 +1,16 @@
+{
+  "model": "sergeyzh/rubert-mini-frida",
+  "revision": "19b279b78afd945b5ccae78f63e284909814adc2",
+  "task": "RuBQRetrieval",
+  "split": "test",
+  "subset": "default",
+  "hf_score": 0.65435,
+  "path": "results/sergeyzh__rubert-mini-frida/19b279b78afd945b5ccae78f63e284909814adc2/RuBQRetrieval.json",
+  "commit": "ec7b3fc3f9538efde814d148f48b3a466c6c9bec",
+  "date": "2025-03-12",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "1.36.16",
+  "dataset_revision": "e19b6ffa60b3bc248e0b41f4cc37c26a55c2a67b",
+  "sha256": "726f35b583eacbea8b46441242ec33354e744db254c8e514de362c28c3a6aecd"
+}

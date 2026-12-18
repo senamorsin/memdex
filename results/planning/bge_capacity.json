@@ -1,0 +1,80 @@
+{
+  "revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+  "seed": 1428,
+  "n_dev": 64,
+  "scope": "reranker only, FP16, 20 visible candidates, 128 tokens per pair, no queue or query encoders",
+  "results": [
+    {
+      "queries_per_batch": 1,
+      "documents_per_query": 20,
+      "batches": 64,
+      "ms_per_batch_mean": 68.09030623389845,
+      "ms_per_batch_p50": 66.16765949729597,
+      "ms_per_batch_p95": 85.64894004884988,
+      "stage_qps": 14.686378360010291,
+      "top1_matches": 64,
+      "first12_order_matches": 64,
+      "peak_allocated_mib": 1138.556640625
+    },
+    {
+      "queries_per_batch": 2,
+      "documents_per_query": 20,
+      "batches": 32,
+      "ms_per_batch_mean": 145.2973986570214,
+      "ms_per_batch_p50": 145.73561499855714,
+      "ms_per_batch_p95": 162.7494474982086,
+      "stage_qps": 13.764871349975483,
+      "top1_matches": 64,
+      "first12_order_matches": 63,
+      "peak_allocated_mib": 1193.806640625
+    },
+    {
+      "queries_per_batch": 4,
+      "documents_per_query": 20,
+      "batches": 16,
+      "ms_per_batch_mean": 322.1574998124197,
+      "ms_per_batch_p50": 334.57213600195246,
+      "ms_per_batch_p95": 339.70494825189235,
+      "stage_qps": 12.416287071786474,
+      "top1_matches": 64,
+      "first12_order_matches": 63,
+      "peak_allocated_mib": 1304.90576171875
+    },
+    {
+      "queries_per_batch": 4,
+      "documents_per_query": 20,
+      "batches": 16,
+      "ms_per_batch_mean": 323.40181868767104,
+      "ms_per_batch_p50": 336.1076454966678,
+      "ms_per_batch_p95": 340.1089735052665,
+      "stage_qps": 12.368514240988375,
+      "top1_matches": 64,
+      "first12_order_matches": 63,
+      "peak_allocated_mib": 1304.90576171875
+    },
+    {
+      "queries_per_batch": 2,
+      "documents_per_query": 20,
+      "batches": 32,
+      "ms_per_batch_mean": 145.2302503134888,
+      "ms_per_batch_p50": 146.49764850037172,
+      "ms_per_batch_p95": 161.66349245395395,
+      "stage_qps": 13.771235646037047,
+      "top1_matches": 64,
+      "first12_order_matches": 63,
+      "peak_allocated_mib": 1193.806640625
+    },
+    {
+      "queries_per_batch": 1,
+      "documents_per_query": 20,
+      "batches": 64,
+      "ms_per_batch_mean": 67.47406460908678,
+      "ms_per_batch_p50": 66.46696650568629,
+      "ms_per_batch_p95": 79.5198185951449,
+      "stage_qps": 14.820509269650984,
+      "top1_matches": 64,
+      "first12_order_matches": 64,
+      "peak_allocated_mib": 1138.556640625
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "model": "Quakeer444/Kasya-embed-150M",
+  "revision": "5c24c9a2f9055e4696950ea118143b572e5e1bb5",
+  "task": "MIRACLRetrievalHardNegatives.v2",
+  "split": "dev",
+  "subset": "ru",
+  "hf_score": 0.72529,
+  "path": "results/Quakeer444__Kasya-embed-150M/5c24c9a2f9055e4696950ea118143b572e5e1bb5/MIRACLRetrievalHardNegatives.v2.json",
+  "commit": "c20cb548e237caa73c1f5fb6694aea54e89ed31b",
+  "date": "2026-11-26",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "2.26.33",
+  "dataset_revision": "d7d94fa4b946cec4a27c84653aa0cf6b33f74a3c",
+  "sha256": "8f27bd463e482f6c4c899733627aef45f90b2a3f7f6d91497adbcdaba28c933f"
+}

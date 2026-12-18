@@ -1,0 +1,16 @@
+{
+  "model": "sergeyzh/rubert-mini-frida",
+  "revision": "19b279b78afd945b5ccae78f63e284909814adc2",
+  "task": "RiaNewsRetrievalHardNegatives.v2",
+  "split": "test",
+  "subset": "default",
+  "hf_score": 0.72562,
+  "path": "results/sergeyzh__rubert-mini-frida/19b279b78afd945b5ccae78f63e284909814adc2/RiaNewsRetrievalHardNegatives.v2.json",
+  "commit": "8e4773d5466a2f89d60718700c576f04c9f7baaf",
+  "date": "2025-11-28",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "2.1.7",
+  "dataset_revision": "d42860a6c15f0a2c4485bda10c6e5b641fdfe479",
+  "sha256": "7ebb4a718b456918ce5642a72472a9682acdf3786228f5351ca9e359d49a212f"
+}

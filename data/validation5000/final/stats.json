@@ -1,0 +1,29 @@
+{
+  "total": 5000,
+  "split": {
+    "dev": 3000,
+    "test": 2000
+  },
+  "replacements": 2494,
+  "origins": {
+    "manual": 31,
+    "manual_review": 497,
+    "lfm3": 4141,
+    "lfm3_compact": 331
+  },
+  "reviewed": 528,
+  "reviewed_per_split": {
+    "dev": 318,
+    "test": 210
+  },
+  "word_counts": {
+    "4": 850,
+    "3": 1368,
+    "2": 592,
+    "5": 903,
+    "6": 683,
+    "7": 545,
+    "10": 1,
+    "1": 58
+  }
+}

@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memdex · Сравнение моделей</title>
+<link rel="icon" href="/ui/logo.svg">
+<link rel="stylesheet" href="/ui/common.css">
+<style>
+body{margin:0 auto;width:min(1440px,94%)}
+header,nav,.line,.legend,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.line{justify-content:space-between}header{min-height:84px;border-bottom:1px solid var(--edge)}
+a{color:inherit;text-underline-offset:4px}header>a{font-weight:bold;font-size:23px;letter-spacing:-.7px;text-decoration:none}
+nav{font-size:14px;gap:20px;font-weight:550}nav a{text-decoration:none}nav a:hover{text-decoration:underline}nav #report{padding:10px 16px;border-radius:32px;background:var(--accent)}h1{font-size:clamp(32px,4vw,56px);letter-spacing:-.05em;line-height:1.04;margin:30px 0 13px}
+p{line-height:1.5;max-width:985px;color:var(--sub)}
+button,select,input{font:inherit;letter-spacing:-.018em;background:white;border:1px solid var(--edge);border-radius:10px;padding:10px;color:inherit}
+button,select{cursor:pointer}select,input{max-width:100%;margin-top:5px;width:100%;min-width:0;font-size:15px;height:43px}
+:focus-visible{outline:3px solid #245aca;outline-offset:2px}
+label{font-size:13px;font-weight:500;min-width:0}
+.filters{display:grid;grid-template-columns: minmax(108px,.75fr) repeat(3,minmax(0,1.4fr)) 1fr repeat(2,minmax(110px,.9fr));align-items:end;gap:10px;margin:20px 0 12px}
+.line{margin:0 auto 15px}#count{font-weight:bold;margin-right:auto}
+#chosen{font-size:14px;cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap;min-height:36px}
+#chosen input{width:18px;height:18px;accent-color:#1d50a6;margin:0}
+.actions{gap:8px}.actions button{font-size:14px;font-weight:560;border-radius:30px;padding:11px 15px}
+#limits{background:var(--ink);color:#fff;border-color:var(--ink)}#limits:hover{background:#3a3b3d}
+#clear:hover,#top:hover{background:#eef1f6}
+#top[aria-pressed=true]{background:var(--accent);border-color:#b6d945}
+.legend{font-size:13px;color:#404b49;gap:8px 18px;margin:0 0 11px;line-height:1.4}
+.legend span{display:inline-flex;align-items:center;gap:7px}.legend span::before{content:"";flex:none;width:12px;height:15px;border-radius:3px}
+.legend .pick::before{background:#e8f0ff;border-left:4px solid #245aca}
+.legend .winner::before{background:#d2f3de;border:1px solid #85c89f}
+.scroller{overflow:auto;max-height:62vh;border:1px solid var(--edge);border-radius:12px;background:white}
+table{width:100%;border-spacing:0;border-collapse:separate;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+th,td{text-align:right;border-bottom:1px solid #e7e9e3;padding:11px 10px;background:white}
+th{background:#f2f2ef;position:sticky;top:0;z-index:2;padding:0}
+th button{border:0;background:transparent;padding:16px 10px;border-radius:0;font-weight:500;width:100%;text-align:inherit}
+th button:focus-visible{outline-offset:-3px}
+th[aria-sort]:not([aria-sort=none]) button{color:#17458f;font-weight:bold}
+th:nth-child(-n+4),td:nth-child(-n+4){text-align:left}
+th:first-child,td:first-child{position:sticky;left:0;border-right:1px solid #dee1de}
+th:first-child{z-index:3}td:first-child{z-index:1}
+tr:hover td:not(.best){background:#f3f5f8}
+tr.chosen td:first-child{box-shadow:inset 4px 0 #245aca}
+.badge{display:block;width:fit-content;margin:0 0 4px;padding:2px 6px;border-radius:5px;background:#e8f0ff;color:#15469c;font-size:12px;font-weight:bold;text-decoration:none}
+.badge:hover{text-decoration:underline}
+td.best{color:#0a5530;background:#d2f3de;font-weight:bold}
+.rank{display:block;color:#575e69;font-size:12px;margin-top:3px}
+.compact,#toggle{display:none}
+small{display:block;color:#59635c;font-size:13px;line-height:1.4;margin-top:8px}
+footer{line-height:1.55;font-size:14px;color:#4b5750;max-width:950px;margin:20px 0 50px}
+@media(max-width:1020px){.filters{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:740px){
+ header{padding:12px 0;min-height:58px;gap:8px}nav{gap:11px;font-size:13px}header>a{font-size:20px}nav #report{padding:7px 11px}nav a{font-size:12px}a.brand{font-size:22px}a.brand img{width:29px;height:29px}
+ h1{margin-top:19px}p{font-size:14px;margin:10px 0}
+ .filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:15px 0 9px}
+ #toggle{display:block;min-height:43px;font-size:15px}
+ #toggle[aria-expanded="false"]~label{display:none}
+ select,input{font-size:16px;margin-top:3px}
+ .line{font-size:14px;gap:5px 10px;margin-bottom:12px}.actions{width:100%;gap:5px}.actions button{flex:auto;min-height:44px;padding:8px;font-size:13px}
+ .legend{gap:5px}.scroller{max-height:72vh}
+ table{font-size:13px}td{padding:10px 7px;vertical-align:top}th button{padding:14px 7px}
+ th:first-child,td:first-child{min-width:clamp(130px,39vw,195px);max-width:clamp(130px,39vw,195px);white-space:normal;overflow-wrap:anywhere}
+ td:first-child{padding-left:10px;font-weight:500}
+ th:nth-child(n+2):nth-child(-n+4),td:nth-child(n+2):nth-child(-n+4){display:none}
+ .compact{display:block;margin-top:4px;color:#515e65;font:12px/1.4 Memdex,Inter,Arial,sans-serif}
+}
+
+#fusion{padding:18px 22px 14px;border:1px solid var(--edge);background:#fff;border-radius:20px;margin-top:24px}
+#fusion h2,h2{font-size:clamp(20px,2.4vw,27px);line-height:1.15;letter-spacing:-.03em;margin:28px 0 8px}
+#fusion h2{margin:0}#fusion p{font-size:14px;max-width:none;margin:11px 0 3px}
+#fusion .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+#fusion .head a{padding:9px 16px;border-radius:24px;background:var(--accent);font-weight:550;font-size:14px;text-decoration:none}
+#summary{display:grid;grid-template-columns: minmax(180px,1.8fr) repeat(6,minmax(78px,1fr));min-width:690px;margin-top:12px;font-variant-numeric:tabular-nums}
+#summary>*{padding:9px 5px;text-align:right;border-top:1px solid var(--edge);font-size:14px}
+#summary>*:nth-child(7n+1){text-align:left}
+#summary>*:nth-child(-n+7){font-size:13px;border:0;color:var(--sub)}
+#summary .best{background:#e2f5ea;color:#07563d;font-weight:600}
+#summary a{font-weight:500;text-underline-offset:3px}
+@media(max-width:720px){#fusion{padding:14px}#summary>*{font-size:13px}}
+</style>
+<header><a href="/" class="brand" aria-label="Memdex, к поиску"><img src="/ui/logo.svg" alt="">memdex</a><nav><a id="download" href="/api/experiments.csv">Скачать CSV</a><a href="/report.pdf" id="report">PDF-отчёт</a></nav></header>
+<h1>Сравнение моделей</h1>
+<section id="fusion" hidden>
+ <div class="head"><h2>Поиск по 5 000 мемов · <span id="part"></span></h2><a href="/">Попробовать поиск ↗</a></div>
+ <div style="overflow-x:auto" role="region" aria-label="Гибридный поиск на 5 000 мемах" tabindex="0"><div id="summary"></div></div>
+ <p>Сначала отбираем 100 кандидатов, затем выбираем главный мем. Edge уточняет три дополнительных ответа среди первых 20. Зелёным отмечены лучшие значения по столбцам.</p>
+ <p>В индексе 100 размеченных и 4 900 дополнительных мемов. Hit учитывает известные совпадения. «Цель» учитывает только исходный мем. Набор запросов можно переключить ниже.</p>
+</section>
+<h2>Исходное сравнение на 100 мемах</h2>
+<p>На dev выбрали лидеров по среднему четырёх метрик в трёх категориях. «Топ-10 dev» показывает десять лучших результатов общего зачёта без квот по моделям. <strong>На test состав десятки сохраняется.</strong></p>
+<div class="filters">
+<label>Запросы<select id="split"><option value="dev">Dev · 240</option><option value="test" disabled>Test · 160</option></select></label>
+<button id="toggle" aria-expanded="false" aria-controls="ocr vlm model mode delay cost">Фильтры ▾</button>
+<label class="wide">Распознавание<select id="ocr"></select></label>
+<label class="wide">Описание<select id="vlm"></select></label>
+<label class="wide">Кодировщик<select id="model"></select></label>
+<label>Поиск<select id="mode"></select></label>
+<label>p95 до, мс<input id="delay" type="number" step="any" min="0" placeholder="Без лимита"></label>
+<label>Индекс до, мс<input id="cost" type="number" step="any" min="0" placeholder="На мем"></label>
+</div>
+<div class="line">
+<span aria-live="polite" id="count">Загружаем результаты…</span>
+<label id="chosen"><input id="pinned" type="checkbox" checked>Лидеры трёх категорий</label>
+<div class="actions">
+<button id="top" aria-pressed="false">Топ-10 dev</button>
+<button id="limits" title="Показать dev с лимитами 50 и 1 000 мс по убыванию среднего">Лимиты dev</button>
+<button id="clear">Сбросить</button>
+</div>
+</div>
+<div class="legend" id="legend">
+<span class="pick">Синим отмечены лидеры dev. Стрелка открывает поиск. Места в общем зачёте указаны до фильтрации.</span>
+<span class="winner">Зелёный — лучшее в столбце после фильтрации (качество ↑, время ↓), включая ничьи после округления.</span>
+</div>
+<div class="scroller" tabindex="0" role="region" aria-label="Сравнение моделей"><table aria-describedby="legend"><thead><tr></tr></thead><tbody></tbody></table></div>
+<small>«Сбросить» открывает все 1 457 вариантов. Для сортировки нажмите на заголовок. Лимиты dev составляют 1 с на мем и 50 мс на запрос по p95. Qwen3.5-2B доступна на валидационной сотне. Полный каталог использует основной режим и Mistral.</small>
+<footer>В таблице из 1 457 вариантов поиск идёт по одной и той же сотне мемов. В среднее с одинаковым весом входят Hit@5, MRR@10, NDCG@10 и Recall@10. Метрики «Цель» учитывают только исходное изображение. Для остальных показателей допускается несколько подходящих ответов. Индекс — сумма времени стадий для одного мема. Задержка p95 измерена на тёплом поиске без HTTP. У смешанного поиска процент указывает долю надписи. Время подготовки вариантов BM25 с одинаковым текстом приведено один раз. В PDF отдельно рассмотрены реранжирование, пропуски блоков, CER и WER.</footer>
+<script>
+const $=q=>document.querySelector(q)
+const labels={model:'Кодировщик',ocr:'OCR',vlm:'Описание',mode:'Поиск',quality:'Среднее',hit5:'Hit@5',mrr10:'MRR@10',ndcg10:'NDCG@10',recall10:'Recall@10',p95_ms:'p95, мс',index_ms:'Индекс, мс',target5:'Цель@5',hit1:'Hit@1',map10:'MAP@10',target10:'Цель@10',target_mrr:'MRR цели',p50_ms:'p50, мс'}
+const keys=Object.keys(labels),filters=keys.slice(0,4)
+const enc={mistral:'Mistral MM Embed 1B',qv:'Qwen3-VL-Embedding-2B',bge:'BGE-M3 FP16',bgecpu:'BGE-M3 FP32 CPU',bge8:'BGE-M3 INT8 CPU',bm25s:'Только BM25',arctic:'Arctic L v2 INT8',e5:'E5-small INT8',kasya16:'Kasya 150M FP16',kasya:'Kasya 150M W8',mini:'Mini FRIDA',giga:'Giga 480M BF16',nf4:'Giga 3,45B NF4'}
+const modes={visual_image:'Картинка',visual_joint:'Картинка с OCR',visual_mix20:'Картинка + 20% OCR',visual_mix40:'Картинка + 40% OCR',raw:'BM25 исходный',norm:'BM25 норм.',lemma:'BM25 леммы',dense:'Векторы',rrf:'RRF',hybrid:'Слова + описание',all:'RRF 4 канала',mix20:'Смесь 20%',mix40:'Смесь 40%',mix60:'Смесь 60%'}
+let available={},rows=[],sort='quality',direction=-1,number=0
+const profile=r=>JSON.stringify([r.model,r.method])
+let devTop=new Set()
+function topEnabled(){return $('#top').getAttribute('aria-pressed')==='true'}
+const metricFormat=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:4,maximumFractionDigits:4,useGrouping:false})
+const timeFormat=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false})
+function fmt(k,v){
+ if(v==null)return '—'
+ if(k==='model')return enc[v]||v
+ if(k==='mode')return modes[v]||v
+ if(k==='ocr')return v.replace('_cpu','').replace('_original','').replace('mobile','mob').replace('dynamic','dyn').replaceAll('_',' ')
+ if(k==='vlm')return v.replace('qwen3vl4_q4','Qwen3 4B').replace('qwen35_2b','Qwen3.5 2B').replace('lfm3_2b','LFM3 2B').replace('gemma4_e2b','Gemma E2B').replace('_balanced',' · 512').replace('_ocr_v160',' · кратко').replace('_ocr',' · 960').replace('_cyr_small',' Cyr').replace('_cyr_medium',' Cyr M')
+ return (k.endsWith('_ms')?timeFormat:metricFormat).format(v)
+}
+function toggleLabel(){
+ const n=[...filters,'delay','cost'].filter(k=>$('#'+k).value).length
+ $('#toggle').textContent='Фильтры'+(n?' · '+n:'')+($('#toggle').getAttribute('aria-expanded')==='true'?' ▴':' ▾')
+}
+$('#toggle').onclick=()=>{
+ const button=$('#toggle')
+ button.setAttribute('aria-expanded',button.getAttribute('aria-expanded')==='true'?'false':'true')
+ toggleLabel()
+}
+function update(){
+ toggleLabel()
+ const within=(v,input)=>!input.value||(Number.isFinite(v)&&v<=+input.value)
+ const delay=$('#delay'),cost=$('#cost')
+ const list=rows.filter(r=>(!topEnabled()||devTop.has(profile(r)))&&(!$('#pinned').checked||r.selected)&&filters.every(k=>!$('#'+k).value||$('#'+k).value===(r[k]??'-'))&&
+ within(r.p95_ms,delay)&&within(r.index_ms,cost))
+ list.sort((a,b)=>direction*(typeof a[sort]==='number'?a[sort]-b[sort]:fmt(sort,a[sort]).localeCompare(fmt(sort,b[sort]))))
+ // Compare the displayed values so that equal rounded scores receive the same mark.
+ const best={}
+ for(const k of keys.slice(filters.length)){
+  const values=list.map(r=>r[k]).filter(Number.isFinite)
+  if(values.length)best[k]=fmt(k,k.endsWith('_ms')?Math.min(...values):Math.max(...values))
+ }
+ $('#count').textContent=list.length+' из '+rows.length+' вариантов'
+ document.querySelectorAll('th').forEach((el,i)=>{
+ const active=keys[i]===sort
+ el.setAttribute('aria-sort',active?(direction===1?'ascending':'descending'):'none')
+ el.firstChild.textContent=labels[keys[i]]+(active?(direction===1?' ↑':' ↓'):'')
+ })
+ const frag=document.createDocumentFragment()
+ for(const r of list){
+ const tr=document.createElement('tr');if(r.selected)tr.classList.add('chosen')
+ for(const k of keys){
+  const td=tr.insertCell(),text=fmt(k,r[k])
+  td.textContent=text
+  if(filters.includes(k))td.title=r.method
+  if(best[k]===text){
+   td.classList.add('best')
+   td.title=k.endsWith('_ms')?'Минимальное время':'Лучшее значение'
+   td.setAttribute('aria-label',text+', '+td.title)
+  }
+  if(k==='model'){
+   if(r.selected){
+    const mode=({budget:'base',quality:'quality',image:'mistral'})[r.leader]
+    const enabled=available[r.leader],tag=document.createElement(enabled?'a':'span')
+    if(enabled)tag.href='/?mode='+mode
+    tag.title=enabled?'Открыть этот режим поиска':'На валидационной сотне'
+    tag.className='badge'
+    tag.textContent=({budget:'В лимитах · Giga',quality:'Без лимита',image:'По картинке'})[r.leader]+(enabled?' ↗':'')
+    td.prepend(tag)
+   }
+   const position=document.createElement('span')
+   position.className='rank'
+   position.textContent='№ '+r.rank+' из '+rows.length+' · '+$('#split').value
+   td.append(position)
+   const detail=document.createElement('span')
+   detail.className='compact'
+   detail.textContent=['mode','vlm','ocr'].filter(key=>r[key]!=null).map(key=>fmt(key,r[key])).join(' · ')
+   td.append(detail)
+  }
+ }
+ frag.append(tr)
+ }
+ $('tbody').replaceChildren(frag);$('.scroller').scrollTop=0
+}
+function showFusion(s,split){
+ $('#fusion').hidden=!s
+ if(!s)return
+ $('#part').textContent=split+' · '+s.n+' запросов'
+ const list=[['base','Giga NF4'],['mistral','Mistral'],['candidates','Гибрид без Edge'],['auto','Гибрид + Edge']]
+ const fields=['hit100','target100','hit1','hit4','mrr10','ndcg4']
+ const values=list.map(([mode])=>s[mode==='mistral'?'image':mode])
+ const grid=$('#summary')
+ grid.replaceChildren()
+ for(const name of ['Режим','Hit@100','Цель@100','Hit@1','Hit@4','MRR@10','NDCG@4']){
+  const label=document.createElement('b');label.textContent=name;grid.append(label)
+ }
+ list.forEach(([mode,name],i)=>{
+  const link=document.createElement('a')
+  link.textContent=name; link.href='/?mode='+mode
+  grid.append(link)
+  fields.forEach(key=>{
+   const cell=document.createElement('span'), v=values[i][key]
+   cell.textContent=key.startsWith('hit')||key.startsWith('target') ? (v/s.n).toLocaleString('ru',{style:'percent',minimumFractionDigits:2,maximumFractionDigits:2}) : metricFormat.format(v)
+   if (v===Math.max(...values.map(r=>r[key]))) cell.className='best'
+   if(Number.isInteger(v))cell.title=v+' из '+s.n
+   grid.append(cell)
+  })
+ })
+}
+async function load(){
+ const seq=++number,split=$('#split').value
+ rows=[];$('tbody').replaceChildren();$('#count').textContent='Загружаем результаты…'
+ try{
+ const res=await fetch('/api/experiments?split='+split);if(!res.ok)throw Error()
+ const d=await res.json();if(seq!==number)return;rows=d.rows;available=d.available
+ showFusion(d.fusion5000,split)
+ if(split==='dev')devTop=new Set(rows.slice().sort((a,b)=>b.quality-a.quality).slice(0,10).map(profile))
+ rows.slice().sort((a,b)=>b.quality-a.quality).forEach((r,i,ranked)=>{
+  const prev=ranked[i-1]
+  r.rank=prev?.quality===r.quality?prev.rank:i+1
+ })
+ $('#split option:last-child').disabled=!d.test
+ if(seq===1 && d.test && new URLSearchParams(location.search).get('split')==='test'){$('#split').value='test';return load()}
+ $('#download').href='/api/experiments.csv?split='+split
+ $('#report').textContent=d.full_report?'PDF-отчёт':'PDF · dev'
+ for(const k of filters){
+ const s=$('#'+k),old=s.value
+ s.replaceChildren(new Option('Все',''))
+ for(const v of [...new Set(rows.map(r=>r[k]))].sort((a,b)=>fmt(k,a).localeCompare(fmt(k,b))))s.add(new Option(fmt(k,v),v??'-'))
+ s.value=old;if(s.selectedIndex<0)s.selectedIndex=0;s.onchange=()=>{$('#pinned').checked=false;update()}
+ }
+ update()
+ }catch{if(seq===number)$('#count').textContent='Результаты пока недоступны'}
+}
+for(const k of keys){
+ const th=document.createElement('th'),b=document.createElement('button')
+ b.onclick=()=>{direction=sort===k?-direction:(k.endsWith('_ms')||filters.includes(k)?1:-1);sort=k;update()}
+ th.append(b);$('thead tr').append(th)
+}
+function reset(limits,top=false){
+ $('#top').setAttribute('aria-pressed',top)
+ for(const k of filters)$('#'+k).selectedIndex=0
+ $('#delay').value=limits?'50':''
+ $('#cost').value=limits?'1000':''
+ $('#pinned').checked=false
+ sort='quality';direction=-1
+ $('.scroller').scrollLeft=0
+ if(limits&&($('#split').value!=='dev'||!rows.length)){$('#split').value='dev';return load()}
+ update()
+}
+$('#clear').onclick=()=>reset(false)
+$('#top').onclick=()=>reset(false,!topEnabled())
+$('#limits').onclick=()=>reset(true)
+$('#pinned').onchange=()=>{if($('#pinned').checked){$('#top').setAttribute('aria-pressed','false');for(const k of filters)$('#'+k).selectedIndex=0;$('#delay').value=$('#cost').value='';direction=-1;sort='quality'}update()}
+$('#split').onchange=load;$('#delay').oninput=$('#cost').oninput=()=>{$('#pinned').checked=false;update()}
+if(new URLSearchParams(location.search).get('all')==='1')$('#pinned').checked=false
+if(new URLSearchParams(location.search).get('top')==='10'){$('#pinned').checked=false;$('#top').setAttribute('aria-pressed','true')}
+load()
+</script></html>

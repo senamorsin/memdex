@@ -1,0 +1,5 @@
+from transformers.models.qwen3.configuration_qwen3 import Qwen3Config
+
+
+class Qwen3BidirectionalConfig(Qwen3Config):
+    model_type = "qwen3_bidirec"

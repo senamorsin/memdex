@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src http://127.0.0.1:8731">
+<title>Memdex · Оценка мемов</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:24px clamp(14px,4vw,48px);font:16px/1.4 system-ui,sans-serif;max-width:1180px;color:#1b2221;background:#f8f8f4}
+header,.status,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+b{font-size:23px;letter-spacing:-.8px}h1{font-size:clamp(21px,3vw,34px);line-height:1.16;letter-spacing:-.9px;margin:20px 0 8px}p{margin:4px 0 12px;color:#515957;font-size:14px}
+progress{width:100%;height:8px;accent-color:#246956}button,select{cursor:pointer;font:inherit;color:inherit;background:white;border:1px solid #c9d0ca;border-radius:14px;padding:10px 15px}
+button:disabled{opacity:.55;cursor:default}button:hover:enabled,button:focus-visible,button[aria-pressed=true]{background:#e0ef9b;border-color:#384b25}
+header button{background:#203e34;color:white}header button:hover:enabled{color:#1b2221}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:10px 0 15px}
+figure{margin:0;background:white;position:relative;border-radius:16px;box-shadow:0 0 0 1px #dce1dc;padding:8px}
+figcaption{font-weight:650;margin:0 6px 6px}img{width:100%;height:clamp(210px,45vh,500px);object-fit:contain;display:block}
+.actions{justify-content:center}.actions button{flex:auto;font-weight:600}small{color:#515957;font-size:13px}
+.status{margin-top:16px}#msg{color:#8e371a}.status button{padding:7px 12px}footer{margin-top:20px;border-top:1px solid #d6dbd5;padding-top:12px}
+@media(max-width:600px){.grid{grid-template-columns:1fr;gap:8px}img{height:28vh}header b{font-size:20px}.actions{gap:7px}button{font-size:14px}}
+</style>
+<header><b>Memdex · Разметка</b><button id="export">Скачать ответы</button></header>
+<h1>Какие мемы ты отправил бы друзьям?</h1>
+<p>Представь, что увидел их в ленте. Выбери оба, один или ни один. Если не понял контекст или не можешь оценить, пропусти пару.</p>
+<progress id="progress"></progress>
+<div class="status"><strong id="counter"></strong><label>Язык <select id="lang"><option value="all">Все</option><option value="ru">Русский</option><option value="en">Английский</option></select></label></div>
+<div class="grid">
+<figure><figcaption>А</figcaption><img id="a" alt="Мем А"></figure>
+<figure><figcaption>Б</figcaption><img id="b" alt="Мем Б"></figure>
+</div>
+<p role="alert" id="msg"></p>
+<div class="actions">
+<button data-key="a">Только А</button><button data-key="both">Оба</button><button data-key="b">Только Б</button><button data-key="neither">Ни один</button><button data-key="skip">Пропустить</button>
+</div>
+<div class="status"><button id="back">Назад</button><small id="state" role="status"></small><button id="next">Дальше</button></div>
+<footer><small>Пилотная разметка для команды. Изображения загружаются с этого компьютера через локальный Memdex. Ответы остаются в браузере. Для каждого участника используй отдельный профиль браузера и сохрани файл ответов.</small></footer>
+<script>
+'use strict'
+const pairs=__PAIRS__, version='__VERSION__', key='memdex.pilot.'+version
+const el=id=>document.getElementById(id)
+const buttons=[...document.querySelectorAll('[data-key]')]
+let data={}, storeOK=true, pos=0, rows=pairs, loaded=0, ticket=0
+try {data=JSON.parse(localStorage.getItem(key)||'{}')} catch {storeOK=false}
+if (!data.answers) data={answers:{},flip:Object.fromEntries(pairs.map(r=>[r.id, Math.random()<.5]))}
+function save(){
+ try {localStorage.setItem(key,JSON.stringify(data))} catch {storeOK=false}
+ el('state').textContent=storeOK?'Сохранено в браузере':'Нет локального хранения. Скачай ответы до закрытия страницы.'
+ el('export').disabled=!Object.keys(data.answers).length
+}
+function show(){
+ const row=rows[pos], own=++ticket
+ loaded=0
+ const done=rows.filter(r=>data.answers[r.id]).length
+ el('progress').max=rows.length
+ el('progress').value=done
+ el('counter').textContent='Пара '+(pos+1)+' из '+rows.length+' · ответов '+done
+ el('back').disabled=pos===0
+ el('next').disabled=pos===rows.length-1
+ el('msg').textContent=''
+ for(const b of buttons){b.disabled=b.dataset.key!=='skip';b.setAttribute('aria-pressed',data.answers[row.id]===b.dataset.key)}
+ for (const id of ['a','b']){
+  const img=el(id).cloneNode(false)
+  el(id).replaceWith(img)
+  img.onload=()=>{if (own===ticket && ++loaded===2) for(const b of buttons)b.disabled=false}
+  img.onerror=()=>{if(own===ticket)el('msg').textContent='Изображение недоступно. Проверь локальный сервер или пропусти пару.'}
+  img.src='http://127.0.0.1:8731/image/'+row[data.flip[row.id]?(id==='a'?'b':'a'):id]
+ }
+ save()
+}
+function first(){pos=Math.max(0,rows.findIndex(r=>!data.answers[r.id]));show()}
+el('lang').onchange=()=>{rows=pairs.filter(r=>el('lang').value==='all'||r.language===el('lang').value);first()}
+el('back').onclick=()=>{pos--;show()}
+el('next').onclick=()=>{pos++;show()}
+for(const b of buttons)b.onclick=()=>{
+ data.answers[rows[pos].id]=b.dataset.key
+ if(pos<rows.length-1)pos++
+ show()
+ if(rows.every(r=>data.answers[r.id]))el('state').textContent='Готово. Скачай ответы.'
+}
+el('export').onclick=()=>{
+ const ratings=pairs.filter(r=>data.answers[r.id]).map(r=>{
+  const choice=data.answers[r.id],flip=data.flip[r.id]
+  return {pair_id:r.id,left:flip?r.b:r.a,right:flip?r.a:r.b,choice}
+ })
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({version,ratings},null,2)],{type:'application/json'}))
+ a.download='memdex-ratings-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+first()
+</script>
+</html>

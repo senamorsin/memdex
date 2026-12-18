@@ -1,0 +1,16 @@
+{
+  "model": "dnotitia/DNA-VL-STEER-2B",
+  "revision": "521a9cead4b31920579f80dfc9609a7969ddba86",
+  "task": "XM3600T2IRetrieval",
+  "split": "test",
+  "subset": "ru",
+  "hf_score": 0.84002,
+  "path": "results/dnotitia__DNA-VL-STEER-2B/521a9cead4b31920579f80dfc9609a7969ddba86/XM3600T2IRetrieval.json",
+  "commit": "856353aa55b250d90a87089c6f8ba7345bff317b",
+  "date": "2026-08-31",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "2.20.2",
+  "dataset_revision": "536cd45bbfe53de9b08c0483bb4a76a4bd3673fa",
+  "sha256": "a5923123ae1b3814db594cf18e012b1f88f196b55a1a9caa19098dba9ce1ba03"
+}

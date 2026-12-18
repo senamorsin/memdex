@@ -1,0 +1,23 @@
+{
+  "edge": {
+    "alpha": 0.55,
+    "keep_first": false,
+    "objective": 0.9307841502303251
+  },
+  "bge": {
+    "alpha": 0.75,
+    "keep_first": false,
+    "objective": 0.9334954504919717
+  },
+  "chopper": {
+    "alpha": 0.4,
+    "keep_first": false,
+    "objective": 0.931962930320999
+  },
+  "jina": {
+    "alpha": 0.55,
+    "keep_first": false,
+    "objective": 0.9342164770310969
+  },
+  "dev_winner": "jina"
+}

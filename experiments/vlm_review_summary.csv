@@ -1,0 +1,7 @@
+variant,field,mean,n0,n1,n2
+lfm3_2b_balanced_cyr_small,caption_grade,0.9333,3,10,2
+lfm3_2b_balanced_cyr_small,meaning_grade,0.8,6,6,3
+qwen35_2b_balanced_cyr_small,caption_grade,1.2667,1,9,5
+qwen35_2b_balanced_cyr_small,meaning_grade,0.7333,7,5,3
+qwen3vl4_q4_balanced_cyr_small,caption_grade,1.4,1,7,7
+qwen3vl4_q4_balanced_cyr_small,meaning_grade,0.8667,5,7,3

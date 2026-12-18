@@ -1,0 +1,16 @@
+{
+  "model": "BAAI/bge-m3",
+  "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+  "task": "RuBQRetrieval",
+  "split": "test",
+  "subset": "default",
+  "hf_score": 0.71217,
+  "path": "results/BAAI__bge-m3/5617a9f61b028005a4858fdac845db406aefb181/RuBQRetrieval.json",
+  "commit": "a3326d8b250523b76c4175ece69ec4db38bab496",
+  "date": "2024-09-06",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "1.14.12",
+  "dataset_revision": "e19b6ffa60b3bc248e0b41f4cc37c26a55c2a67b",
+  "sha256": "11aca03c20f67d0efe4b8160135159129b0227fa0b4b4636718b0d32de76a61f"
+}

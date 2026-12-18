@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 200" fill="none">
+ <!-- A die-cut cat, looking over at the search field. -->
+ <g transform="rotate(-13 110 106)" stroke="#191a1c" stroke-linecap="round" stroke-linejoin="round">
+  <path id="cut" d="M40 93Q29 19 46 25Q59 26 86 53Q105 50 126 55Q160 20 166 32Q172 41 164 93Q194 139 150 161Q102 184 54 164Q9 144 40 93Z" fill="#fff" stroke="#fff" stroke-width="18"/>
+  <path d="M40 93Q29 19 46 25Q59 26 86 53Q105 50 126 55Q160 20 166 32Q172 41 164 93Q194 139 150 161Q102 184 54 164Q9 144 40 93Z" stroke-width="4.5"/>
+  <path d="M50 68L46 39Q53 41 73 58M139 60L158 42L156 72" fill="#ffaeb7" stroke-width="2.8"/>
+  <path d="M85 54Q89 66 66 75Q45 80 38 86L38 71L37 51L40 31L45 25L54 28L74 43Z" fill="#191a1c" stroke-width="2.5"/>
+  <path d="M49 66L46 39Q55 43 68 58Z" fill="#ffaeb7" stroke-width="1.7"/>
+  <path d="M63 81Q69 75 78 76M137 76Q147 77 151 85" stroke-width="3.7"/>
+  <g stroke-width="3.6" fill="white">
+   <ellipse cx="87" cy="102" rx="20" ry="22"/>
+   <ellipse cx="134" cy="103" rx="20" ry="22"/>
+  </g>
+  <g fill="#191a1c">
+   <ellipse cx="95" cy="101" rx="12" ry="16"/>
+   <ellipse cx="142" cy="102" rx="12" ry="16"/>
+  </g>
+  <g fill="white" stroke="none">
+   <circle cx="98" cy="95" r="4.4"/><circle cx="145" cy="96" r="4.4"/>
+   <circle cx="91" cy="106" r="2"/><circle cx="138" cy="107" r="2"/>
+  </g>
+  <path d="M102 126Q112 123 119 127L111 134Z" fill="#191a1c" stroke-width="3"/>
+  <path d="M95 137Q103 147 111 134Q121 146 129 136" stroke-width="3.8"/>
+  <path d="M62 122L20 110M61 132L13 134M62 140L26 155M158 125L187 116M159 132L192 137M155 140L180 151" stroke-width="3.3"/>
+  <path d="M78 129l-4 6m12-5-4 6m55-6-4 6m12-6-4 6" stroke="#ff9eac" stroke-width="3.7"/>
+ </g>
+ <path d="M10 44L20 48M17 25L26 35M38 20L38 31" stroke="#191a1c" stroke-width="4" stroke-linecap="round"/>
+</svg>

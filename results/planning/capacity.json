@@ -1,0 +1,252 @@
+{
+  "people": 300,
+  "seed": 30042,
+  "assumptions": [
+    "one FIFO worker, warm 5k benchmark, 50 recorded requests",
+    "Poisson arrivals, no cache, no timeouts, 50 x 5000 arrivals, 1000 discarded per run",
+    "2000 simulated simultaneous bursts, uniform resampling of saved times",
+    "no network, request logging, HTTP, image transfer or full-corpus timing included"
+  ],
+  "profiles": {
+    "edge": {
+      "trace_n": 50,
+      "mean_ms": 482.55495685967617,
+      "capacity_qps": 2.072302824340883,
+      "mean_burst_median_s": 72.63512984998175,
+      "mean_burst_p95_s": 137.57616182983463,
+      "mean_burst_last_s": 144.78884554605267,
+      "rates": [
+        {
+          "seconds_per_person": 180,
+          "demand_rps": 1.6666666666666667,
+          "rho": 0.8042582614327937,
+          "excess_requests_per_minute": 0.0,
+          "p50_s": 1.1422818006578837,
+          "p95_s": 3.8900168155806902
+        },
+        {
+          "seconds_per_person": 120,
+          "demand_rps": 2.5,
+          "rho": 1.2063873921491906,
+          "excess_requests_per_minute": 25.661830539547008
+        },
+        {
+          "seconds_per_person": 60,
+          "demand_rps": 5.0,
+          "rho": 2.412774784298381,
+          "excess_requests_per_minute": 175.661830539547
+        },
+        {
+          "seconds_per_person": 30,
+          "demand_rps": 10.0,
+          "rho": 4.825549568596762,
+          "excess_requests_per_minute": 475.661830539547
+        },
+        {
+          "seconds_per_person": 10,
+          "demand_rps": 30.0,
+          "rho": 14.476648705790286,
+          "excess_requests_per_minute": 1675.661830539547
+        }
+      ]
+    },
+    "bge": {
+      "trace_n": 50,
+      "mean_ms": 119.72737254051026,
+      "capacity_qps": 8.352308906316688,
+      "mean_burst_median_s": 18.018205291885415,
+      "mean_burst_p95_s": 34.13078271101694,
+      "mean_burst_last_s": 35.9196102575034,
+      "rates": [
+        {
+          "seconds_per_person": 180,
+          "demand_rps": 1.6666666666666667,
+          "rho": 0.19954562090085046,
+          "excess_requests_per_minute": 0.0,
+          "p50_s": 0.12335183999675792,
+          "p95_s": 0.22335154520325204
+        },
+        {
+          "seconds_per_person": 120,
+          "demand_rps": 2.5,
+          "rho": 0.29931843135127567,
+          "excess_requests_per_minute": 0.0,
+          "p50_s": 0.12528993899468333,
+          "p95_s": 0.2521206103463896
+        },
+        {
+          "seconds_per_person": 60,
+          "demand_rps": 5.0,
+          "rho": 0.5986368627025513,
+          "excess_requests_per_minute": 0.0,
+          "p50_s": 0.16251284411487177,
+          "p95_s": 0.45783985218955775
+        },
+        {
+          "seconds_per_person": 30,
+          "demand_rps": 10.0,
+          "rho": 1.1972737254051027,
+          "excess_requests_per_minute": 98.8614656209987
+        },
+        {
+          "seconds_per_person": 10,
+          "demand_rps": 30.0,
+          "rho": 3.591821176215308,
+          "excess_requests_per_minute": 1298.8614656209988
+        }
+      ]
+    },
+    "chopper": {
+      "trace_n": 50,
+      "mean_ms": 84.79966474173125,
+      "capacity_qps": 11.792499452039513,
+      "mean_burst_median_s": 12.763051741339249,
+      "mean_burst_p95_s": 24.17263520995929,
+      "mean_burst_last_s": 25.439810476098987,
+      "rates": [
+        {
+          "seconds_per_person": 180,
+          "demand_rps": 1.6666666666666667,
+          "rho": 0.14133277456955207,
+          "excess_requests_per_minute": 0.0,
+          "p50_s": 0.08453928600647487,
+          "p95_s": 0.1451841836907988
+        },
+        {
+          "seconds_per_person": 120,
+          "demand_rps": 2.5,
+          "rho": 0.2119991618543281,
+          "excess_requests_per_minute": 0.0,
+          "p50_s": 0.08614167700579856,
+          "p95_s": 0.15930467998546755
+        },
+        {
+          "seconds_per_person": 60,
+          "demand_rps": 5.0,
+          "rho": 0.4239983237086562,
+          "excess_requests_per_minute": 0.0,
+          "p50_s": 0.09000136199756525,
+          "p95_s": 0.2243385922184927
+        },
+        {
+          "seconds_per_person": 30,
+          "demand_rps": 10.0,
+          "rho": 0.8479966474173124,
+          "excess_requests_per_minute": 0.0,
+          "p50_s": 0.2400034695707518,
+          "p95_s": 0.8840160495697347
+        },
+        {
+          "seconds_per_person": 10,
+          "demand_rps": 30.0,
+          "rho": 2.543989942251937,
+          "excess_requests_per_minute": 1092.4500328776292
+        }
+      ]
+    },
+    "jina": {
+      "trace_n": 50,
+      "mean_ms": 191.2724613409955,
+      "capacity_qps": 5.228144150961838,
+      "mean_burst_median_s": 28.782380474719382,
+      "mean_burst_p95_s": 54.51478523829325,
+      "mean_burst_last_s": 57.37420898810938,
+      "rates": [
+        {
+          "seconds_per_person": 180,
+          "demand_rps": 1.6666666666666667,
+          "rho": 0.3187874355683259,
+          "excess_requests_per_minute": 0.0,
+          "p50_s": 0.2017693079978926,
+          "p95_s": 0.41958681815719945
+        },
+        {
+          "seconds_per_person": 120,
+          "demand_rps": 2.5,
+          "rho": 0.4781811533524888,
+          "excess_requests_per_minute": 0.0,
+          "p50_s": 0.2086904159950791,
+          "p95_s": 0.5620467908954934
+        },
+        {
+          "seconds_per_person": 60,
+          "demand_rps": 5.0,
+          "rho": 0.9563623067049776,
+          "excess_requests_per_minute": 0.0,
+          "p50_s": 1.5837409720124356,
+          "p95_s": 6.609415644337136
+        },
+        {
+          "seconds_per_person": 30,
+          "demand_rps": 10.0,
+          "rho": 1.9127246134099551,
+          "excess_requests_per_minute": 286.3113509422897
+        },
+        {
+          "seconds_per_person": 10,
+          "demand_rps": 30.0,
+          "rho": 5.738173840229866,
+          "excess_requests_per_minute": 1486.3113509422897
+        }
+      ]
+    },
+    "none": {
+      "trace_n": 50,
+      "mean_ms": 52.474380279600155,
+      "capacity_qps": 19.05691872246385,
+      "mean_burst_median_s": 7.897789975308202,
+      "mean_burst_p95_s": 14.957192286701666,
+      "mean_burst_last_s": 15.742046607356745,
+      "rates": [
+        {
+          "seconds_per_person": 180,
+          "demand_rps": 1.6666666666666667,
+          "rho": 0.08745730046600027,
+          "excess_requests_per_minute": 0.0,
+          "p50_s": 0.05169097900216002,
+          "p95_s": 0.07656681154178387
+        },
+        {
+          "seconds_per_person": 120,
+          "demand_rps": 2.5,
+          "rho": 0.1311859506990004,
+          "excess_requests_per_minute": 0.0,
+          "p50_s": 0.05169361399021,
+          "p95_s": 0.0881710210001983
+        },
+        {
+          "seconds_per_person": 60,
+          "demand_rps": 5.0,
+          "rho": 0.2623719013980008,
+          "excess_requests_per_minute": 0.0,
+          "p50_s": 0.05233705599675886,
+          "p95_s": 0.10346305626779038
+        },
+        {
+          "seconds_per_person": 30,
+          "demand_rps": 10.0,
+          "rho": 0.5247438027960016,
+          "excess_requests_per_minute": 0.0,
+          "p50_s": 0.05964263100759126,
+          "p95_s": 0.16808842559140796
+        },
+        {
+          "seconds_per_person": 10,
+          "demand_rps": 30.0,
+          "rho": 1.5742314083880047,
+          "excess_requests_per_minute": 656.5848766521691
+        }
+      ]
+    }
+  },
+  "page_images": {
+    "n": 50,
+    "images": 12,
+    "assumptions": "Original files on disk if all 12 are fetched once, no HTTP overhead or JSON, decimal MB.",
+    "mean_MB": 2.3207887599999997,
+    "median_MB": 1.8795785,
+    "p95_MB": 4.791853649999999,
+    "mean_300_MB": 696.2366279999999,
+    "Mbit_per_second_at_5rps": 92.8315504
+  }
+}

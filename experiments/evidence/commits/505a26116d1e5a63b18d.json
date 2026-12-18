@@ -1,0 +1,16 @@
+{
+  "model": "Quakeer444/Kasya-embed-150M",
+  "revision": "5c24c9a2f9055e4696950ea118143b572e5e1bb5",
+  "task": "RuBQRetrieval",
+  "split": "test",
+  "subset": "default",
+  "hf_score": 0.74712,
+  "path": "results/Quakeer444__Kasya-embed-150M/5c24c9a2f9055e4696950ea118143b572e5e1bb5/RuBQRetrieval.json",
+  "commit": "c20cb548e237caa73c1f5fb6694aea54e89ed31b",
+  "date": "2026-11-26",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "2.26.33",
+  "dataset_revision": "e19b6ffa60b3bc248e0b41f4cc37c26a55c2a67b",
+  "sha256": "6c7323ef59a0ab77e3bcb2b47f27a49e83cd425a5b1b59ce49ce6a1f389f2f6f"
+}

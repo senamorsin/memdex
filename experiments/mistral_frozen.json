@@ -1,0 +1,8 @@
+{
+  "method": "mistral-image-448-1024",
+  "mode": "image",
+  "side": 448,
+  "dimension": 1024,
+  "within_budget": true,
+  "ocr": null
+}

@@ -1,0 +1,67 @@
+{
+  "scope": "dev only",
+  "visible": true,
+  "rank_order": "after Edge",
+  "definition": "at least two tag values of the same axis with at least two visible results each",
+  "short_query_definition": "at most two space-separated words",
+  "axis_selection": "maximise count of second most frequent option; ties resolved by axis name",
+  "oracle": "on eligible queries only, choose an offered option using the known target meme; not a user study",
+  "limitations": [
+    "facet tags and candidate relevance are imperfect",
+    "unknown tags are not a separate option",
+    "target is one known positive; other relevant memes are not treated as negatives",
+    "results do not prove that the question is useful or understandable",
+    "no user intent labels or user interaction were observed",
+    "short queries are synthetic and not a population sample"
+  ],
+  "metrics": {
+    "top12_all": {
+      "queries": 3000,
+      "question_possible": 54,
+      "question_possible_rate": 0.018,
+      "axis_counts": {
+        "audience": 43,
+        "mood": 11
+      },
+      "oracle_eligible": 34,
+      "baseline_hit1_on_oracle_eligible": 0.8529411764705882,
+      "oracle_hit1_on_oracle_eligible": 0.9117647058823529
+    },
+    "top12_short_le_2_words": {
+      "queries": 408,
+      "question_possible": 6,
+      "question_possible_rate": 0.014705882352941176,
+      "axis_counts": {
+        "audience": 4,
+        "mood": 2
+      },
+      "oracle_eligible": 4,
+      "baseline_hit1_on_oracle_eligible": 0.75,
+      "oracle_hit1_on_oracle_eligible": 0.75
+    },
+    "top40_all": {
+      "queries": 3000,
+      "question_possible": 402,
+      "question_possible_rate": 0.134,
+      "axis_counts": {
+        "mood": 187,
+        "audience": 215
+      },
+      "oracle_eligible": 113,
+      "baseline_hit1_on_oracle_eligible": 0.8141592920353983,
+      "oracle_hit1_on_oracle_eligible": 0.911504424778761
+    },
+    "top40_short_le_2_words": {
+      "queries": 408,
+      "question_possible": 43,
+      "question_possible_rate": 0.1053921568627451,
+      "axis_counts": {
+        "mood": 15,
+        "audience": 28
+      },
+      "oracle_eligible": 16,
+      "baseline_hit1_on_oracle_eligible": 0.5625,
+      "oracle_hit1_on_oracle_eligible": 0.8125
+    }
+  }
+}

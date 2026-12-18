@@ -1,0 +1,74 @@
+{
+  "medium": {
+    "repo": "metrika-labs/PP-OCRv6_medium_rec_cyrillic_onnx",
+    "revision": "ec1ce04049f2ef20125e9d0b2f38177b2a87d79e",
+    "files": {
+      "inference.onnx": {
+        "size": 62764959,
+        "revision": "b09712c1961d0aaccf14b1ed93506910e943aaeb",
+        "date": "2026-12-07T09:39:04.000Z",
+        "sha256": "7783d40db0a9a09a6c8bdd35bc707132b1308d6ad03e03e5ec174b8c14ca0920",
+        "blob": "dd3cf756069c9eab187898bf360cb03967fef633"
+      },
+      "inference.yml": {
+        "size": 7875,
+        "revision": "ec1ce04049f2ef20125e9d0b2f38177b2a87d79e",
+        "date": "2026-12-14T17:46:08.000Z",
+        "sha256": null,
+        "blob": "a5b8889b5c05320b3acbc99a309ce7e4789d7402"
+      }
+    },
+    "legal_blobs": {
+      "LICENSE": "9892ccdd4505c694195b87a9fca43a164ce1502a",
+      "NOTICE": "545989e631a968ea4f2413b73b41c46c43682519"
+    }
+  },
+  "small": {
+    "repo": "metrika-labs/PP-OCRv6_small_rec_cyrillic_onnx",
+    "revision": "38d4ce346f2308f392bda631ace4046ad977fb67",
+    "files": {
+      "inference.onnx": {
+        "size": 12520635,
+        "revision": "cde75e2035faced14012d2a8416c2d48d23c2097",
+        "date": "2026-12-13T05:22:43.000Z",
+        "sha256": "2a65cb1e61be839195045783d6d85413374232cbaa7c9713a0c163c0ebf76e53",
+        "blob": "98b4c22684774682d2d2b5723cb6172e19894e76"
+      },
+      "inference.yml": {
+        "size": 6877,
+        "revision": "38d4ce346f2308f392bda631ace4046ad977fb67",
+        "date": "2026-12-14T17:46:03.000Z",
+        "sha256": null,
+        "blob": "f27ff5f3316493fa5b8981303486734168bd744f"
+      }
+    },
+    "legal_blobs": {
+      "LICENSE": "9892ccdd4505c694195b87a9fca43a164ce1502a",
+      "NOTICE": "545989e631a968ea4f2413b73b41c46c43682519"
+    }
+  },
+  "tiny": {
+    "repo": "metrika-labs/PP-OCRv6_tiny_rec_cyrillic_onnx",
+    "revision": "c17584a38bcdc966eb70e333ec458840213497bc",
+    "files": {
+      "inference.onnx": {
+        "size": 2494292,
+        "revision": "880af1377ebe7eace661e3c450b277b640f71ce5",
+        "date": "2026-12-08T07:16:14.000Z",
+        "sha256": "865649b6bdf99456597646dcca5dcc04f1cda1e66e54dde46f65a2b3b0a1cc15",
+        "blob": "228fc3d35d7925ae114c27d42bcb038057f48a3b"
+      },
+      "inference.yml": {
+        "size": 7796,
+        "revision": "c17584a38bcdc966eb70e333ec458840213497bc",
+        "date": "2026-12-14T17:46:00.000Z",
+        "sha256": null,
+        "blob": "6e89dad3d4b7017dc05811f70fad6834bda4387b"
+      }
+    },
+    "legal_blobs": {
+      "LICENSE": "9892ccdd4505c694195b87a9fca43a164ce1502a",
+      "NOTICE": "545989e631a968ea4f2413b73b41c46c43682519"
+    }
+  }
+}

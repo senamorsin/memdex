@@ -1,0 +1,147 @@
+{
+  "mteb": {
+    "revision": "ee5a7bcb2870d53cb0128b695951491859fc4d25",
+    "snapshot_date": "2026-12-18T07:11:16Z",
+    "source": "https://huggingface.co/datasets/mteb/results/tree/ee5a7bcb2870d53cb0128b695951491859fc4d25/data",
+    "hashes": [
+      "50a03ea916ec85a4aa51def6f6fe27fec98a0ffc6a8532b969e708de455e403d",
+      "d42f3a4c5403c4d6e02bd7621cc15db596e535cffae1fe912718c0ae5d36b932",
+      "e3b16acf89434470a448419d002f68831136d8b1d2873ce197de1a0dbd5e126b",
+      "4c180ee99079a554d96004b2783903eeb1757907c5272dc562f392946960c0c7"
+    ],
+    "test_rows": [
+      {
+        "task_name": "RuBQReranking",
+        "split": "test",
+        "language": [
+          "rus-Cyrl"
+        ],
+        "subset": "default",
+        "score": 0.81548,
+        "is_public": true,
+        "trained_on": false,
+        "model_name": "wiiiktor/chopper-0.31B",
+        "model_revision": "d551e53419da0169ebfea7b1eb99177c788c4f2d",
+        "experiments": null,
+        "_experiment_id": ""
+      },
+      {
+        "task_name": "RuBQReranking",
+        "split": "test",
+        "language": [
+          "rus-Cyrl"
+        ],
+        "subset": "default",
+        "score": 0.7706,
+        "is_public": true,
+        "trained_on": false,
+        "model_name": "sshalimov04/ru-reranker-edge-150m",
+        "model_revision": "d3f4bbf84c4f180696a06a1565981ea37c65fc06",
+        "experiments": null,
+        "_experiment_id": ""
+      },
+      {
+        "task_name": "RuBQReranking",
+        "split": "test",
+        "language": [
+          "rus-Cyrl"
+        ],
+        "subset": "default",
+        "score": 0.79011,
+        "is_public": true,
+        "trained_on": false,
+        "model_name": "jinaai/jina-reranker-v3",
+        "model_revision": "050e171c4f75dfec5b648ed8470a2475e5a30f30",
+        "experiments": null,
+        "_experiment_id": ""
+      }
+    ]
+  },
+  "rusBEIR-lite": [
+    {
+      "board": "rusBEIR-lite",
+      "n_tasks": "23",
+      "model": "ai-forever/FRIDA",
+      "row_date": "2026-06-29",
+      "stage": "dense",
+      "top_k": "",
+      "NDCG@10": "0.50379",
+      "MRR@10": "0.58343",
+      "Recall@10": "0.48872",
+      "MAP@10": "0.3693",
+      "P@5": "0.2627",
+      "verified_by_board": "True",
+      "line": "1",
+      "source": "https://huggingface.co/spaces/sergeyzh/rusBEIR-lite/raw/a8fb7255285e52ef1eefbecd0399cb4a1517db2e/results.jsonl",
+      "snapshot_date": "2026-12-11"
+    },
+    {
+      "board": "rusBEIR-lite",
+      "n_tasks": "23",
+      "model": "ai-forever/FRIDA+BAAI/bge-reranker-v2-m3",
+      "row_date": "2026-07-02",
+      "stage": "reranker",
+      "top_k": "20",
+      "NDCG@10": "0.54639",
+      "MRR@10": "0.63291",
+      "Recall@10": "0.51442",
+      "MAP@10": "0.40936",
+      "P@5": "0.29037",
+      "verified_by_board": "True",
+      "line": "10",
+      "source": "https://huggingface.co/spaces/sergeyzh/rusBEIR-lite/raw/a8fb7255285e52ef1eefbecd0399cb4a1517db2e/results.jsonl",
+      "snapshot_date": "2026-12-11"
+    },
+    {
+      "board": "rusBEIR-lite",
+      "n_tasks": "23",
+      "model": "ai-forever/FRIDA+Qwen/Qwen3-Reranker-0.6B",
+      "row_date": "2026-08-01",
+      "stage": "reranker",
+      "top_k": "20",
+      "NDCG@10": "0.53521",
+      "MRR@10": "0.61398",
+      "Recall@10": "0.5114",
+      "MAP@10": "0.39789",
+      "P@5": "0.27958",
+      "verified_by_board": "True",
+      "line": "40",
+      "source": "https://huggingface.co/spaces/sergeyzh/rusBEIR-lite/raw/a8fb7255285e52ef1eefbecd0399cb4a1517db2e/results.jsonl",
+      "snapshot_date": "2026-12-11"
+    },
+    {
+      "board": "rusBEIR-lite",
+      "n_tasks": "23",
+      "model": "ai-forever/FRIDA+Qwen/Qwen3-Reranker-4B",
+      "row_date": "2026-08-06",
+      "stage": "reranker",
+      "top_k": "20",
+      "NDCG@10": "0.55988",
+      "MRR@10": "0.64518",
+      "Recall@10": "0.5196",
+      "MAP@10": "0.42266",
+      "P@5": "0.29609",
+      "verified_by_board": "True",
+      "line": "42",
+      "source": "https://huggingface.co/spaces/sergeyzh/rusBEIR-lite/raw/a8fb7255285e52ef1eefbecd0399cb4a1517db2e/results.jsonl",
+      "snapshot_date": "2026-12-11"
+    },
+    {
+      "board": "rusBEIR-lite",
+      "n_tasks": "23",
+      "model": "ai-forever/FRIDA+Qwen/Qwen3-Reranker-8B",
+      "row_date": "2026-08-08",
+      "stage": "reranker",
+      "top_k": "20",
+      "NDCG@10": "0.56115",
+      "MRR@10": "0.64553",
+      "Recall@10": "0.52041",
+      "MAP@10": "0.42619",
+      "P@5": "0.29348",
+      "verified_by_board": "True",
+      "line": "43",
+      "source": "https://huggingface.co/spaces/sergeyzh/rusBEIR-lite/raw/a8fb7255285e52ef1eefbecd0399cb4a1517db2e/results.jsonl",
+      "snapshot_date": "2026-12-11"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "model": "royokong/e5-v",
+  "revision": "0c1f22679417b3ae925d779442221c40cd1861ab",
+  "task": "XM3600T2IRetrieval",
+  "split": "test",
+  "subset": "ru",
+  "hf_score": 0.82675,
+  "path": "results/royokong__e5-v/0c1f22679417b3ae925d779442221c40cd1861ab/XM3600T2IRetrieval.json",
+  "commit": "de7d977ae8cf3f189e721516af2b0e83b9542636",
+  "date": "2025-02-23",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "1.14.15",
+  "dataset_revision": "8d3e5665526c55a5855cd6ddfbaba2032bc7cee4",
+  "sha256": "cfe177609298300ce25e305caab68e4c2aa03073d0f9218a4e20ba3047109649"
+}

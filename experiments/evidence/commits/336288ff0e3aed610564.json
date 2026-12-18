@@ -1,0 +1,16 @@
+{
+  "model": "ai-sage/Giga-Embeddings-instruct-480M-0826",
+  "revision": "f85e3c09fb4bf55cf370e322b97ac454c716f79d",
+  "task": "MIRACLRetrievalHardNegatives.v2",
+  "split": "dev",
+  "subset": "ru",
+  "hf_score": 0.71046,
+  "path": "results/ai-sage__Giga-Embeddings-instruct-480M-0826/f85e3c09fb4bf55cf370e322b97ac454c716f79d/MIRACLRetrievalHardNegatives.v2.json",
+  "commit": "3e824bae476b65be63f365dd2b667968ec3f395d",
+  "date": "2026-08-24",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "2.12.26",
+  "dataset_revision": "d7d94fa4b946cec4a27c84653aa0cf6b33f74a3c",
+  "sha256": "1f47f4837182922b049e30bcd5a90eb5573028b9983bbc5d09a819ff6c9ee9b3"
+}

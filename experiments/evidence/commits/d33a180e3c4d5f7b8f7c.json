@@ -1,0 +1,16 @@
+{
+  "model": "ai-sage/Giga-Embeddings-instruct",
+  "revision": "0ad5b29bfecd806cecc9d66b927d828a736594dc",
+  "task": "RiaNewsRetrievalHardNegatives.v2",
+  "split": "test",
+  "subset": "default",
+  "hf_score": 0.88852,
+  "path": "results/ai-sage__Giga-Embeddings-instruct/0ad5b29bfecd806cecc9d66b927d828a736594dc/RiaNewsRetrievalHardNegatives.v2.json",
+  "commit": "8e4773d5466a2f89d60718700c576f04c9f7baaf",
+  "date": "2025-11-28",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "2.1.7",
+  "dataset_revision": "d42860a6c15f0a2c4485bda10c6e5b641fdfe479",
+  "sha256": "ad1088fe8637c073bb207cc1cefaf8a470743e838a282bfbe1bd88d31f5e029f"
+}

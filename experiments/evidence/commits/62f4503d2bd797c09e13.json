@@ -1,0 +1,16 @@
+{
+  "model": "sergeyzh/rubert-mini-frida",
+  "revision": "19b279b78afd945b5ccae78f63e284909814adc2",
+  "task": "MIRACLRetrievalHardNegatives.v2",
+  "split": "dev",
+  "subset": "ru",
+  "hf_score": 0.56093,
+  "path": "results/sergeyzh__rubert-mini-frida/19b279b78afd945b5ccae78f63e284909814adc2/MIRACLRetrievalHardNegatives.v2.json",
+  "commit": "8e4773d5466a2f89d60718700c576f04c9f7baaf",
+  "date": "2025-11-28",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "2.1.7",
+  "dataset_revision": "d7d94fa4b946cec4a27c84653aa0cf6b33f74a3c",
+  "sha256": "e7cc4dc4ccafbf810131692658e72e445e149e29602a8c62da8a0736e603d7f3"
+}

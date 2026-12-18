@@ -1,0 +1,51 @@
+#!/bin/bash
+# Restart only the local Memdex service for this workspace and check the new scope.
+set -euo pipefail
+scope="${1:-validation}"
+[[ "$scope" == validation || "$scope" == full ]]
+device="${2:-gpu}"
+env_args=()
+case "$device" in
+  gpu) ;;
+  cpu) env_args+=(--setenv=CUDA_VISIBLE_DEVICES=) ;;
+  cpu-all) env_args+=(--setenv=CUDA_VISIBLE_DEVICES= --setenv=MEMDEX_CPU_ALL=1) ;;
+  *) exit 2 ;;
+esac
+lan_interface=""
+case "${3:-local}" in
+  local) ;;
+  lan) lan_interface=$(.venv/bin/python -m experiments.lan --address) ;;
+  *) exit 2 ;;
+esac
+env_args+=(--setenv=MEMDEX_LAN="$lan_interface")
+test -s "artifacts/indexes/$scope/meta.json"
+if systemctl --user is-active --quiet memdex-web; then
+    [[ "$(systemctl --user show memdex-web --value -p WorkingDirectory)" == "$PWD" ]]
+    systemctl --user stop memdex-web
+fi
+systemd-run --user --collect --unit memdex-web --working-directory="$PWD" "${env_args[@]}" "$PWD"/experiments/serve.sh "$scope"
+for i in {1..95};do
+  if curl --max-time 2 --noproxy '*' -fs "http://127.0.0.1:8731/api/info" >results/web-info.tmp;then
+    .venv/bin/python - "$scope" "$device" <<'PY'
+import json,sys
+data=json.load(open("results/web-info.tmp"))
+assert data["scope"]==sys.argv[1]
+assert len(data["examples"])==8
+if sys.argv[2]!="cpu":
+    assert data["mistral"] and data["rerank"]
+    assert data["vision"] == (sys.argv[1]=="validation")
+print({k:v for k,v in data.items() if k!="examples"})
+PY
+    if [[ -n "$lan_interface" ]]; then
+      url="http://${lan_interface%/*}:8731/"
+      curl --max-time 5 --noproxy '*' -fsS "$url" >/dev/null
+      echo "$url"
+      .venv/bin/python experiments/lan_qr.py "$url"
+    fi
+    exit 0
+  fi
+  if ! systemctl --user is-active --quiet memdex-web; then break; fi
+  sleep 1
+done
+journalctl --user -u memdex-web -n 25 --no-pager
+exit 1

@@ -1,0 +1,20 @@
+[
+  {
+    "repo": "PaddlePaddle/PP-OCRv5_mobile_det",
+    "url": "https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det/blob/0d63e78e2b680928f6b1747d76a08db6e645efb7/README.md",
+    "sha256": "4cc20ad6d41af86b3ce9885ffb0956e152574a2eb14179aeb07fd2d3956161ca",
+    "license": "apache-2.0"
+  },
+  {
+    "repo": "PaddlePaddle/PP-OCRv6_small_det",
+    "url": "https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det/blob/106c97591b235f607453300d9fc8c1cad1b25488/README.md",
+    "sha256": "525eef5858b48c009772cd9df422e8a440e1cc3d0cd7e0b5d4fbe8400dc2ecd1",
+    "license": "apache-2.0"
+  },
+  {
+    "repo": "PaddlePaddle/eslav_PP-OCRv5_mobile_rec",
+    "url": "https://huggingface.co/PaddlePaddle/eslav_PP-OCRv5_mobile_rec/blob/7553801264d3379d8d2e854971989e5e26c22e03/README.md",
+    "sha256": "94d07e4ca7feb869cad02e41dece52ed64ad93df4340bd8dd901d644067090e5",
+    "license": "apache-2.0"
+  }
+]

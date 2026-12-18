@@ -1,0 +1,16 @@
+{
+  "model": "ai-sage/Giga-Embeddings-instruct-10B-A1.8B-0826",
+  "revision": "025be2d75c0f5d978c4945749e8125f12cf6e9d9",
+  "task": "RuBQReranking",
+  "split": "test",
+  "subset": "default",
+  "hf_score": 0.80881,
+  "path": "results/ai-sage__Giga-Embeddings-instruct-10B-A1.8B-0826/025be2d75c0f5d978c4945749e8125f12cf6e9d9/RuBQReranking.json",
+  "commit": "3e824bae476b65be63f365dd2b667968ec3f395d",
+  "date": "2026-08-24",
+  "verified": true,
+  "matching_metrics": "map_at_100 map_at_1000",
+  "version": "2.18.0",
+  "dataset_revision": "e8233e2234f8b24ab47f203b69d1161c3c0bc5a1",
+  "sha256": "7aeac96b24b6caccba64f7f3b87d12c48acd065458b6dd35e585701b003636f2"
+}

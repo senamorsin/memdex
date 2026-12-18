@@ -1,0 +1,16 @@
+{
+  "model": "BAAI/bge-m3",
+  "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+  "task": "RiaNewsRetrievalHardNegatives.v2",
+  "split": "test",
+  "subset": "default",
+  "hf_score": 0.84068,
+  "path": "results/BAAI__bge-m3/5617a9f61b028005a4858fdac845db406aefb181/RiaNewsRetrievalHardNegatives.v2.json",
+  "commit": "8e4773d5466a2f89d60718700c576f04c9f7baaf",
+  "date": "2025-11-28",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "2.1.7",
+  "dataset_revision": "d42860a6c15f0a2c4485bda10c6e5b641fdfe479",
+  "sha256": "554e3a3db17ddba8e6ed92c27b91bbd3627d9cd9b272194344082015c74f9976"
+}

@@ -1,0 +1,2811 @@
+{
+  "as_of": "2026-12-17",
+  "sources": {
+    "ru": {
+      "repo": "metrika-labs/ru-ocr-benchmark-hard",
+      "kind": "datasets",
+      "commit": "35c69fc442c92fd9d208e74ac679b8989cea2751",
+      "title": "Update",
+      "date": "2026-12-13T09:42:46.000Z",
+      "url": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/blob/35c69fc442c92fd9d208e74ac679b8989cea2751/README.md",
+      "raw": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/raw/35c69fc442c92fd9d208e74ac679b8989cea2751/README.md",
+      "cache": "metrika-labs_ru-ocr-benchmark-hard/35c69fc_README.md",
+      "sha256": "80557fdda4d5750d16d7111d88c4dd88dd346a5f12cf54ad38e6204cf39d00c0"
+    },
+    "ru_small_added": {
+      "repo": "metrika-labs/ru-ocr-benchmark-hard",
+      "kind": "datasets",
+      "commit": "99dfa26fade698908d2562a6105f04f73809a4ab",
+      "title": "Upload README.md with huggingface_hub",
+      "date": "2026-12-13T05:20:14.000Z",
+      "url": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/blob/99dfa26fade698908d2562a6105f04f73809a4ab/README.md",
+      "raw": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/raw/99dfa26fade698908d2562a6105f04f73809a4ab/README.md",
+      "cache": "metrika-labs_ru-ocr-benchmark-hard/99dfa26_README.md",
+      "sha256": "37fc899bd497ebcfcb1ab91708421e8bf2b8ec92b42c20345d74d7808a7644ee"
+    },
+    "ru_earlier": {
+      "repo": "metrika-labs/ru-ocr-benchmark-hard",
+      "kind": "datasets",
+      "commit": "156bb5715af1c51f03d45d1277e7efe299e50e63",
+      "title": "Upload folder using huggingface_hub (part 2)",
+      "date": "2026-12-08T07:17:23.000Z",
+      "url": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/blob/156bb5715af1c51f03d45d1277e7efe299e50e63/README.md",
+      "raw": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/raw/156bb5715af1c51f03d45d1277e7efe299e50e63/README.md",
+      "cache": "metrika-labs_ru-ocr-benchmark-hard/156bb57_README.md",
+      "sha256": "fc3dcb6f2a8592ca89166f78f36deeac475338e272cd7084f862ffc649399b50"
+    },
+    "ru_dec_preceding": {
+      "repo": "metrika-labs/ru-ocr-benchmark-hard",
+      "kind": "datasets",
+      "commit": "70eefa038bffa5781262af72c4512dd16c63c6fc",
+      "title": "Upload folder using huggingface_hub",
+      "date": "2026-12-08T07:17:03.000Z",
+      "url": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/blob/70eefa038bffa5781262af72c4512dd16c63c6fc/README.md",
+      "raw": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/raw/70eefa038bffa5781262af72c4512dd16c63c6fc/README.md",
+      "cache": "metrika-labs_ru-ocr-benchmark-hard/70eefa0_README.md",
+      "sha256": "0249fd56a2eedb1f8688f3fdd28eca16aede552de4360b3cc09a825e889a9fde"
+    },
+    "ru_november": {
+      "repo": "metrika-labs/ru-ocr-benchmark-hard",
+      "kind": "datasets",
+      "commit": "0b94b3042f616ccce008e6c64099795f6c8e8895",
+      "title": "Update dataset",
+      "date": "2026-11-19T10:24:05.000Z",
+      "url": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/blob/0b94b3042f616ccce008e6c64099795f6c8e8895/README.md",
+      "raw": "https://huggingface.co/datasets/metrika-labs/ru-ocr-benchmark-hard/raw/0b94b3042f616ccce008e6c64099795f6c8e8895/README.md",
+      "cache": "metrika-labs_ru-ocr-benchmark-hard/0b94b30_README.md",
+      "sha256": "0249fd56a2eedb1f8688f3fdd28eca16aede552de4360b3cc09a825e889a9fde"
+    },
+    "bhl": {
+      "repo": "finebooks/bhl-ocr-leaderboard",
+      "kind": "spaces",
+      "commit": "3ceff6fb5ecad722bb9ab954a28f98dd59f52d0b",
+      "title": "Sync board from bhl-ocr-eval 4dccad5",
+      "date": "2026-12-15T19:29:50.000Z",
+      "url": "https://huggingface.co/spaces/finebooks/bhl-ocr-leaderboard/blob/3ceff6fb5ecad722bb9ab954a28f98dd59f52d0b/index.html",
+      "raw": "https://huggingface.co/spaces/finebooks/bhl-ocr-leaderboard/raw/3ceff6fb5ecad722bb9ab954a28f98dd59f52d0b/index.html",
+      "cache": "finebooks_bhl-ocr-leaderboard/3ceff6f_index.html",
+      "sha256": "24fd2ae32c0e9abbaf2fd02227da9a49967ef1dd22bbf50c956f7c8b382c17dd"
+    },
+    "bhl_earlier": {
+      "repo": "finebooks/bhl-ocr-leaderboard",
+      "kind": "spaces",
+      "commit": "d0ba8b9c564b95e7cfd62de33271e2867201cf3e",
+      "title": "Sync board from bhl-ocr-eval 21acf32",
+      "date": "2026-12-03T17:36:36.000Z",
+      "url": "https://huggingface.co/spaces/finebooks/bhl-ocr-leaderboard/blob/d0ba8b9c564b95e7cfd62de33271e2867201cf3e/index.html",
+      "raw": "https://huggingface.co/spaces/finebooks/bhl-ocr-leaderboard/raw/d0ba8b9c564b95e7cfd62de33271e2867201cf3e/index.html",
+      "cache": "finebooks_bhl-ocr-leaderboard/d0ba8b9_index.html",
+      "sha256": "1e54cd6173ee30123db92e3727724fb42149eff044ec65ed99fc86d44ac04908"
+    },
+    "omni": {
+      "repo": "wentongai/omnidocbench-v16-technical-report",
+      "kind": "spaces",
+      "commit": "7dbce33ca402fc040704c5a2188d2acec79578c9",
+      "title": "Upload 2 files",
+      "date": "2026-12-09T08:18:26.000Z",
+      "url": "https://huggingface.co/spaces/wentongai/omnidocbench-v16-technical-report/blob/7dbce33ca402fc040704c5a2188d2acec79578c9/index.html",
+      "raw": "https://huggingface.co/spaces/wentongai/omnidocbench-v16-technical-report/raw/7dbce33ca402fc040704c5a2188d2acec79578c9/index.html",
+      "cache": "wentongai_omnidocbench-v16-technical-report/7dbce33_index.html",
+      "sha256": "848580aad06ae4fe5016ccb8c1a8c424acd43feccd55698c769d60f109a51df5"
+    },
+    "detector": {
+      "repo": "PaddlePaddle/PP-OCRv6_medium_det",
+      "kind": "models",
+      "commit": "8e0f56fb2ef86b461d99cfc7ac5c137738985f61",
+      "title": "Upload README.md with huggingface_hub",
+      "date": "2026-06-12T03:10:45.000Z",
+      "url": "https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_det/blob/8e0f56fb2ef86b461d99cfc7ac5c137738985f61/README.md",
+      "raw": "https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_det/raw/8e0f56fb2ef86b461d99cfc7ac5c137738985f61/README.md",
+      "cache": "PaddlePaddle_PP-OCRv6_medium_det/8e0f56f_README.md",
+      "sha256": "59f37b08a9a49aa6c1275e7b0363991353582f4dc7676539a5d2b05aab57e744"
+    },
+    "detector_earlier": {
+      "repo": "PaddlePaddle/PP-OCRv6_medium_det",
+      "kind": "models",
+      "commit": "697db18a322723bd2836b06ccc4071e687ccd78a",
+      "title": "Update README.md",
+      "date": "2026-06-11T08:05:53.000Z",
+      "url": "https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_det/blob/697db18a322723bd2836b06ccc4071e687ccd78a/README.md",
+      "raw": "https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_det/raw/697db18a322723bd2836b06ccc4071e687ccd78a/README.md",
+      "cache": "PaddlePaddle_PP-OCRv6_medium_det/697db18_README.md",
+      "sha256": "f431ea479a6a6cdd5e4c03a5fa20ab04746c1f90af75840b46e7deff9054d1b8"
+    },
+    "ocrbench_en": {
+      "repo": "ling99/OCRBench-v2-leaderboard",
+      "kind": "spaces",
+      "commit": "c543c1da2bc46477281e0f60dba89c67559a2d85",
+      "title": "Update OCRBench_en.csv",
+      "date": "2025-06-04T01:10:29.000Z",
+      "url": "https://huggingface.co/spaces/ling99/OCRBench-v2-leaderboard/blob/c543c1da2bc46477281e0f60dba89c67559a2d85/OCRBench_en.csv",
+      "raw": "https://huggingface.co/spaces/ling99/OCRBench-v2-leaderboard/raw/c543c1da2bc46477281e0f60dba89c67559a2d85/OCRBench_en.csv",
+      "cache": "ling99_OCRBench-v2-leaderboard/c543c1d_OCRBench_en.csv",
+      "sha256": "7544c265a28b76dc8db36dd762aa839685fe367a739413a631a35a895b3ecbbe"
+    },
+    "ocrbench_head": {
+      "repo": "ling99/OCRBench-v2-leaderboard",
+      "kind": "spaces",
+      "commit": "2012fa9ff8136611c99fb8b4aedd4ae550ed9b83",
+      "title": "Update OCRBench_cn.csv",
+      "date": "2025-06-04T01:10:54.000Z",
+      "url": "https://huggingface.co/spaces/ling99/OCRBench-v2-leaderboard/blob/2012fa9ff8136611c99fb8b4aedd4ae550ed9b83/OCRBench_en.csv",
+      "raw": "https://huggingface.co/spaces/ling99/OCRBench-v2-leaderboard/raw/2012fa9ff8136611c99fb8b4aedd4ae550ed9b83/OCRBench_en.csv",
+      "cache": "ling99_OCRBench-v2-leaderboard/2012fa9_OCRBench_en.csv",
+      "sha256": "7544c265a28b76dc8db36dd762aa839685fe367a739413a631a35a895b3ecbbe"
+    }
+  },
+  "ru_hard": {
+    "dataset_revision": "0b94b3042f616ccce008e6c64099795f6c8e8895",
+    "n_pages": 145,
+    "n_documents": 29,
+    "n_crops": 3182,
+    "pages": [
+      {
+        "model": "PP-OCRv6 Medium Cyrillic",
+        "detector": "PP-OCRv6 Medium",
+        "one_minus_ned": 0.974024,
+        "ser_pct": 15.8,
+        "wer_pct": 5.89,
+        "accuracy_pct": 13.79
+      },
+      {
+        "model": "PP-OCRv6 Small Cyrillic",
+        "detector": "PP-OCRv6 Small",
+        "one_minus_ned": 0.971835,
+        "ser_pct": 22.35,
+        "wer_pct": 9.17,
+        "accuracy_pct": 6.21
+      },
+      {
+        "model": "Yandex Vision OCR",
+        "detector": null,
+        "one_minus_ned": 0.967687,
+        "ser_pct": 20.21,
+        "wer_pct": 6.74,
+        "accuracy_pct": 18.06
+      },
+      {
+        "model": "PP-OCRv6 Tiny Cyrillic",
+        "detector": "PP-OCRv6 Small",
+        "one_minus_ned": 0.966145,
+        "ser_pct": 33.33,
+        "wer_pct": 10.66,
+        "accuracy_pct": 0.0
+      },
+      {
+        "model": "PP-OCRv5 Cyrillic",
+        "detector": "PP-OCRv5 Server",
+        "one_minus_ned": 0.841356,
+        "ser_pct": 50.28,
+        "wer_pct": 27.1,
+        "accuracy_pct": 0.0
+      },
+      {
+        "model": "PP-OCRv5 ESlav",
+        "detector": "PP-OCRv5 Server",
+        "one_minus_ned": 0.83381,
+        "ser_pct": 57.5,
+        "wer_pct": 30.78,
+        "accuracy_pct": 0.0
+      },
+      {
+        "model": "Tesseract 5 Best",
+        "detector": null,
+        "one_minus_ned": 0.761598,
+        "ser_pct": 61.68,
+        "wer_pct": 36.37,
+        "accuracy_pct": 0.0
+      }
+    ],
+    "crops": [
+      {
+        "model": "PP-OCRv6 Medium Cyrillic",
+        "detector": null,
+        "one_minus_ned": 0.944979,
+        "ser_pct": 32.75,
+        "wer_pct": 16.51,
+        "accuracy_pct": 67.25
+      },
+      {
+        "model": "PP-OCRv6 Small Cyrillic",
+        "detector": null,
+        "one_minus_ned": 0.940662,
+        "ser_pct": 36.74,
+        "wer_pct": 21.01,
+        "accuracy_pct": 63.26
+      },
+      {
+        "model": "PP-OCRv6 Tiny Cyrillic",
+        "detector": null,
+        "one_minus_ned": 0.902047,
+        "ser_pct": 50.85,
+        "wer_pct": 28.95,
+        "accuracy_pct": 49.15
+      },
+      {
+        "model": "Yandex Vision OCR",
+        "detector": null,
+        "one_minus_ned": 0.84565,
+        "ser_pct": 39.25,
+        "wer_pct": 22.29,
+        "accuracy_pct": 60.75
+      },
+      {
+        "model": "PP-OCRv5 Cyrillic",
+        "detector": null,
+        "one_minus_ned": 0.803864,
+        "ser_pct": 67.13,
+        "wer_pct": 46.66,
+        "accuracy_pct": 32.87
+      },
+      {
+        "model": "PP-OCRv5 ESlav",
+        "detector": null,
+        "one_minus_ned": 0.790004,
+        "ser_pct": 69.58,
+        "wer_pct": 50.21,
+        "accuracy_pct": 30.42
+      },
+      {
+        "model": "Tesseract 5 Best",
+        "detector": null,
+        "one_minus_ned": 0.659237,
+        "ser_pct": 78.13,
+        "wer_pct": 60.65,
+        "accuracy_pct": 21.87
+      }
+    ],
+    "categories": {
+      "Distortions (29 pages)": [
+        {
+          "model": "PP-OCRv6 Medium Cyrillic + UVDoc",
+          "one_minus_ned": 0.946538,
+          "ser_pct": 18.34,
+          "wer_pct": 11.33,
+          "accuracy_pct": 6.9
+        },
+        {
+          "model": "PP-OCRv6 Small Cyrillic + UVDoc",
+          "one_minus_ned": 0.96254,
+          "ser_pct": 29.09,
+          "wer_pct": 17.74,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "PP-OCRv6 Tiny Cyrillic + UVDoc",
+          "one_minus_ned": 0.971906,
+          "ser_pct": 35.62,
+          "wer_pct": 11.61,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "Yandex Vision OCR",
+          "one_minus_ned": 0.900997,
+          "ser_pct": 40.81,
+          "wer_pct": 18.8,
+          "accuracy_pct": 6.45
+        },
+        {
+          "model": "PP-OCRv5 Cyrillic + UVDoc",
+          "one_minus_ned": 0.843278,
+          "ser_pct": 50.82,
+          "wer_pct": 25.02,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "PP-OCRv5 ESlav + UVDoc",
+          "one_minus_ned": 0.837129,
+          "ser_pct": 58.43,
+          "wer_pct": 28.46,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "Tesseract 5 Best",
+          "one_minus_ned": 0.602607,
+          "ser_pct": 85.89,
+          "wer_pct": 59.98,
+          "accuracy_pct": 0.0
+        }
+      ],
+      "Originals (29 pages)": [
+        {
+          "model": "PP-OCRv6 Medium Cyrillic",
+          "one_minus_ned": 0.99161,
+          "ser_pct": 6.04,
+          "wer_pct": 1.52,
+          "accuracy_pct": 20.69
+        },
+        {
+          "model": "Yandex Vision OCR",
+          "one_minus_ned": 0.995442,
+          "ser_pct": 6.34,
+          "wer_pct": 1.25,
+          "accuracy_pct": 35.48
+        },
+        {
+          "model": "PP-OCRv6 Small Cyrillic",
+          "one_minus_ned": 0.96706,
+          "ser_pct": 9.06,
+          "wer_pct": 5.01,
+          "accuracy_pct": 6.9
+        },
+        {
+          "model": "PP-OCRv6 Tiny Cyrillic",
+          "one_minus_ned": 0.960188,
+          "ser_pct": 17.67,
+          "wer_pct": 6.7,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "Tesseract 5 Best",
+          "one_minus_ned": 0.963236,
+          "ser_pct": 25.94,
+          "wer_pct": 7.23,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "PP-OCRv5 Cyrillic",
+          "one_minus_ned": 0.83857,
+          "ser_pct": 28.85,
+          "wer_pct": 21.08,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "PP-OCRv5 ESlav",
+          "one_minus_ned": 0.83336,
+          "ser_pct": 36.49,
+          "wer_pct": 23.24,
+          "accuracy_pct": 0.0
+        }
+      ],
+      "Scans (29 pages)": [
+        {
+          "model": "PP-OCRv6 Medium Cyrillic",
+          "one_minus_ned": 0.989184,
+          "ser_pct": 8.84,
+          "wer_pct": 2.65,
+          "accuracy_pct": 24.14
+        },
+        {
+          "model": "Yandex Vision OCR",
+          "one_minus_ned": 0.993804,
+          "ser_pct": 9.09,
+          "wer_pct": 1.92,
+          "accuracy_pct": 22.58
+        },
+        {
+          "model": "PP-OCRv6 Small Cyrillic",
+          "one_minus_ned": 0.993443,
+          "ser_pct": 11.25,
+          "wer_pct": 3.29,
+          "accuracy_pct": 13.79
+        },
+        {
+          "model": "PP-OCRv6 Tiny Cyrillic",
+          "one_minus_ned": 0.986944,
+          "ser_pct": 24.09,
+          "wer_pct": 6.02,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "Tesseract 5 Best",
+          "one_minus_ned": 0.916912,
+          "ser_pct": 42.79,
+          "wer_pct": 15.43,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "PP-OCRv5 Cyrillic",
+          "one_minus_ned": 0.848345,
+          "ser_pct": 44.91,
+          "wer_pct": 24.21,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "PP-OCRv5 ESlav",
+          "one_minus_ned": 0.84075,
+          "ser_pct": 53.67,
+          "wer_pct": 28.07,
+          "accuracy_pct": 0.0
+        }
+      ],
+      "Low quality (29 pages)": [
+        {
+          "model": "Yandex Vision OCR",
+          "one_minus_ned": 0.974547,
+          "ser_pct": 17.21,
+          "wer_pct": 4.69,
+          "accuracy_pct": 25.81
+        },
+        {
+          "model": "PP-OCRv6 Medium Cyrillic",
+          "one_minus_ned": 0.973357,
+          "ser_pct": 19.92,
+          "wer_pct": 6.82,
+          "accuracy_pct": 17.24
+        },
+        {
+          "model": "PP-OCRv6 Small Cyrillic",
+          "one_minus_ned": 0.972538,
+          "ser_pct": 25.38,
+          "wer_pct": 9.13,
+          "accuracy_pct": 10.34
+        },
+        {
+          "model": "PP-OCRv6 Tiny Cyrillic",
+          "one_minus_ned": 0.960978,
+          "ser_pct": 38.37,
+          "wer_pct": 13.45,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "PP-OCRv5 Cyrillic",
+          "one_minus_ned": 0.851886,
+          "ser_pct": 53.1,
+          "wer_pct": 28.19,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "Tesseract 5 Best",
+          "one_minus_ned": 0.877041,
+          "ser_pct": 55.26,
+          "wer_pct": 23.97,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "PP-OCRv5 ESlav",
+          "one_minus_ned": 0.840663,
+          "ser_pct": 59.73,
+          "wer_pct": 31.89,
+          "accuracy_pct": 0.0
+        }
+      ],
+      "Print defects (29 pages)": [
+        {
+          "model": "PP-OCRv6 Medium Cyrillic",
+          "one_minus_ned": 0.969432,
+          "ser_pct": 25.77,
+          "wer_pct": 7.15,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "Yandex Vision OCR",
+          "one_minus_ned": 0.973643,
+          "ser_pct": 27.55,
+          "wer_pct": 7.02,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "PP-OCRv6 Small Cyrillic",
+          "one_minus_ned": 0.963595,
+          "ser_pct": 36.67,
+          "wer_pct": 10.68,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "PP-OCRv6 Tiny Cyrillic",
+          "one_minus_ned": 0.950707,
+          "ser_pct": 50.59,
+          "wer_pct": 15.49,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "PP-OCRv5 Cyrillic",
+          "one_minus_ned": 0.824699,
+          "ser_pct": 73.38,
+          "wer_pct": 36.99,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "PP-OCRv5 ESlav",
+          "one_minus_ned": 0.817147,
+          "ser_pct": 79.01,
+          "wer_pct": 42.24,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "Tesseract 5 Best",
+          "one_minus_ned": 0.448197,
+          "ser_pct": 96.06,
+          "wer_pct": 75.24,
+          "accuracy_pct": 0.0
+        }
+      ]
+    },
+    "results_before_small": {
+      "pages": [
+        {
+          "model": "PP-OCRv6 Medium Cyrillic",
+          "detector": "PP-OCRv6 Medium",
+          "one_minus_ned": 0.974024,
+          "ser_pct": 15.8,
+          "wer_pct": 5.89,
+          "accuracy_pct": 13.79
+        },
+        {
+          "model": "Yandex Vision OCR",
+          "detector": null,
+          "one_minus_ned": 0.967687,
+          "ser_pct": 20.21,
+          "wer_pct": 6.74,
+          "accuracy_pct": 18.06
+        },
+        {
+          "model": "PP-OCRv6 Tiny Cyrillic",
+          "detector": "PP-OCRv6 Small",
+          "one_minus_ned": 0.966145,
+          "ser_pct": 33.33,
+          "wer_pct": 10.66,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "PP-OCRv5 Cyrillic",
+          "detector": "PP-OCRv5 Server",
+          "one_minus_ned": 0.841356,
+          "ser_pct": 50.28,
+          "wer_pct": 27.1,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "PP-OCRv5 ESlav",
+          "detector": "PP-OCRv5 Server",
+          "one_minus_ned": 0.83381,
+          "ser_pct": 57.5,
+          "wer_pct": 30.78,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "Tesseract 5 Best",
+          "detector": null,
+          "one_minus_ned": 0.761598,
+          "ser_pct": 61.68,
+          "wer_pct": 36.37,
+          "accuracy_pct": 0.0
+        }
+      ],
+      "crops": [
+        {
+          "model": "PP-OCRv6 Medium Cyrillic",
+          "detector": null,
+          "one_minus_ned": 0.944979,
+          "ser_pct": 32.75,
+          "wer_pct": 16.51,
+          "accuracy_pct": 67.25
+        },
+        {
+          "model": "PP-OCRv6 Tiny Cyrillic",
+          "detector": null,
+          "one_minus_ned": 0.902047,
+          "ser_pct": 50.85,
+          "wer_pct": 28.95,
+          "accuracy_pct": 49.15
+        },
+        {
+          "model": "Yandex Vision OCR",
+          "detector": null,
+          "one_minus_ned": 0.84565,
+          "ser_pct": 39.25,
+          "wer_pct": 22.29,
+          "accuracy_pct": 60.75
+        },
+        {
+          "model": "PP-OCRv5 Cyrillic",
+          "detector": null,
+          "one_minus_ned": 0.803864,
+          "ser_pct": 67.13,
+          "wer_pct": 46.66,
+          "accuracy_pct": 32.87
+        },
+        {
+          "model": "PP-OCRv5 ESlav",
+          "detector": null,
+          "one_minus_ned": 0.790004,
+          "ser_pct": 69.58,
+          "wer_pct": 50.21,
+          "accuracy_pct": 30.42
+        },
+        {
+          "model": "Tesseract 5 Best",
+          "detector": null,
+          "one_minus_ned": 0.659237,
+          "ser_pct": 78.13,
+          "wer_pct": 60.65,
+          "accuracy_pct": 21.87
+        }
+      ]
+    },
+    "results_november": {
+      "pages": [
+        {
+          "model": "PP-OCRv6 Medium Cyrillic",
+          "detector": "PP-OCRv6 Medium",
+          "one_minus_ned": 0.979572,
+          "ser_pct": 14.96,
+          "wer_pct": 4.99,
+          "accuracy_pct": 14.84
+        },
+        {
+          "model": "PP-OCRv6 Tiny Cyrillic",
+          "detector": "PP-OCRv6 Small",
+          "one_minus_ned": 0.973093,
+          "ser_pct": 25.42,
+          "wer_pct": 8.06,
+          "accuracy_pct": 7.74
+        },
+        {
+          "model": "Yandex Vision OCR",
+          "detector": null,
+          "one_minus_ned": 0.967687,
+          "ser_pct": 20.21,
+          "wer_pct": 6.74,
+          "accuracy_pct": 18.06
+        },
+        {
+          "model": "PP-OCRv5 Cyrillic",
+          "detector": "PP-OCRv5 Server",
+          "one_minus_ned": 0.841356,
+          "ser_pct": 50.28,
+          "wer_pct": 27.1,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "PP-OCRv5 ESlav",
+          "detector": "PP-OCRv5 Server",
+          "one_minus_ned": 0.83381,
+          "ser_pct": 57.5,
+          "wer_pct": 30.78,
+          "accuracy_pct": 0.0
+        },
+        {
+          "model": "Tesseract 5 Best",
+          "detector": null,
+          "one_minus_ned": 0.761598,
+          "ser_pct": 61.68,
+          "wer_pct": 36.37,
+          "accuracy_pct": 0.0
+        }
+      ],
+      "crops": [
+        {
+          "model": "PP-OCRv6 Medium Cyrillic",
+          "detector": null,
+          "one_minus_ned": 0.954874,
+          "ser_pct": 27.62,
+          "wer_pct": 15.32,
+          "accuracy_pct": 72.38
+        },
+        {
+          "model": "PP-OCRv6 Tiny Cyrillic",
+          "detector": null,
+          "one_minus_ned": 0.910143,
+          "ser_pct": 47.86,
+          "wer_pct": 27.38,
+          "accuracy_pct": 52.14
+        },
+        {
+          "model": "Yandex Vision OCR",
+          "detector": null,
+          "one_minus_ned": 0.84565,
+          "ser_pct": 39.25,
+          "wer_pct": 22.29,
+          "accuracy_pct": 60.75
+        },
+        {
+          "model": "PP-OCRv5 Cyrillic",
+          "detector": null,
+          "one_minus_ned": 0.803864,
+          "ser_pct": 67.13,
+          "wer_pct": 46.66,
+          "accuracy_pct": 32.87
+        },
+        {
+          "model": "PP-OCRv5 ESlav",
+          "detector": null,
+          "one_minus_ned": 0.790004,
+          "ser_pct": 69.58,
+          "wer_pct": 50.21,
+          "accuracy_pct": 30.42
+        },
+        {
+          "model": "Tesseract 5 Best",
+          "detector": null,
+          "one_minus_ned": 0.659237,
+          "ser_pct": 78.13,
+          "wer_pct": 60.65,
+          "accuracy_pct": 21.87
+        }
+      ]
+    },
+    "data_files": {
+      "snapshot": "35c69fc442c92fd9d208e74ac679b8989cea2751",
+      "api": "https://huggingface.co/api/datasets/metrika-labs/ru-ocr-benchmark-hard/tree/35c69fc442c92fd9d208e74ac679b8989cea2751/{split}?expand=true",
+      "files": [
+        {
+          "path": "crops/images",
+          "type": "directory",
+          "oid": "772118ca94b4fa9f8f59a46e815f517436e04233",
+          "sha256": null,
+          "revision": "0b94b3042f616ccce008e6c64099795f6c8e8895",
+          "date": "2026-11-19T10:24:05.000Z"
+        },
+        {
+          "path": "crops/metadata.csv",
+          "type": "file",
+          "oid": "07a909d155feb6234c14d72be680ee1666deb04b",
+          "sha256": null,
+          "revision": "0b94b3042f616ccce008e6c64099795f6c8e8895",
+          "date": "2026-11-19T10:24:05.000Z"
+        },
+        {
+          "path": "pages/images",
+          "type": "directory",
+          "oid": "0eaa37658013e1ea5329c6fd8424cad199d542ea",
+          "sha256": null,
+          "revision": "0b94b3042f616ccce008e6c64099795f6c8e8895",
+          "date": "2026-11-19T10:24:05.000Z"
+        },
+        {
+          "path": "pages/geometry.json",
+          "type": "file",
+          "oid": "2271ea473c97a0f95516692899c1e2d9ef8027f3",
+          "sha256": "81c912605cf6bf72914e24307a0da42be2540998325c6fcb68a929b3418ad6e4",
+          "revision": "0b94b3042f616ccce008e6c64099795f6c8e8895",
+          "date": "2026-11-19T10:24:05.000Z"
+        },
+        {
+          "path": "pages/metadata.parquet",
+          "type": "file",
+          "oid": "3ff9d7cc049cadf6b258f89d8496f3ac26051618",
+          "sha256": "7720cc978c6ec1cda4e2e768574920c566f605c639edd378e19400b753fcb95b",
+          "revision": "0b94b3042f616ccce008e6c64099795f6c8e8895",
+          "date": "2026-11-19T10:24:05.000Z"
+        }
+      ]
+    }
+  },
+  "bhl": {
+    "prov": {
+      "norm": "2026-11-30a",
+      "scorer": "3.0",
+      "postproc": "3",
+      "grapheme": "codepoint",
+      "volumes": 6,
+      "full_pages": 2165,
+      "baked": "2026-12-15",
+      "version": "board-2026-12-15"
+    },
+    "data": [
+      {
+        "name": "Chandra-OCR-2",
+        "org": "datalab-to",
+        "model_id": "datalab-to/chandra-ocr-2",
+        "repo": "datalab-to/chandra-ocr-2",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 5.296,
+        "cer_read": 0.0213,
+        "cer_all": 0.0213,
+        "ci_all": [
+          0.0151,
+          0.0278
+        ],
+        "cer_dip": 0.093,
+        "ci": [
+          0.0151,
+          0.0278
+        ],
+        "recall": 0.981,
+        "overx": 0.0236,
+        "furn": 0.2361,
+        "lang": {
+          "de": 0.032,
+          "en": 0.0176,
+          "fr": 0.0148,
+          "la": 0.053
+        },
+        "n": 2163,
+        "err": 0,
+        "looped": 2,
+        "loop": 0.00092,
+        "eligible": true,
+        "content_cer": 0.0184,
+        "sparse_cer": 3.1353
+      },
+      {
+        "name": "PaddleOCR-VL-1.8",
+        "org": "PaddlePaddle",
+        "model_id": "PaddlePaddle/PaddleOCR-VL-1.8",
+        "repo": "PaddlePaddle/PaddleOCR-VL-1.8",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 0.959,
+        "cer_read": 0.0236,
+        "cer_all": 0.0236,
+        "ci_all": [
+          0.0153,
+          0.0293
+        ],
+        "cer_dip": 0.1205,
+        "ci": [
+          0.0153,
+          0.0293
+        ],
+        "recall": 0.9736,
+        "overx": 0.0266,
+        "furn": 0.2508,
+        "lang": {
+          "de": 0.0318,
+          "en": 0.0223,
+          "fr": 0.0163,
+          "la": 0.0447
+        },
+        "n": 2165,
+        "err": 0,
+        "looped": 0,
+        "loop": 0.0,
+        "eligible": true,
+        "content_cer": 0.02,
+        "sparse_cer": 3.7811
+      },
+      {
+        "name": "Granite Docling V2 2B",
+        "org": "ibm-granite",
+        "model_id": "ibm-granite/granite-docling-v2-2b",
+        "repo": "ibm-granite/granite-docling-v2-2b",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 2.684,
+        "cer_read": 0.0302,
+        "cer_all": 0.0302,
+        "ci_all": [
+          0.0173,
+          0.0396
+        ],
+        "cer_dip": 0.0564,
+        "ci": [
+          0.0173,
+          0.0396
+        ],
+        "recall": 0.9605,
+        "overx": 0.0427,
+        "furn": 0.2352,
+        "lang": {
+          "de": 0.0496,
+          "en": 0.0285,
+          "fr": 0.0137,
+          "la": 0.0547
+        },
+        "n": 2165,
+        "err": 0,
+        "looped": 0,
+        "loop": 0.0,
+        "eligible": true,
+        "content_cer": 0.0283,
+        "sparse_cer": 2.0267
+      },
+      {
+        "name": "LightOnOCR-3-4B",
+        "org": "lightonai",
+        "model_id": "lightonai/LightOnOCR-3-4B",
+        "repo": "lightonai/LightOnOCR-3-4B",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 4.539,
+        "cer_read": 0.0246,
+        "cer_all": 0.0307,
+        "ci_all": [
+          0.0225,
+          0.0389
+        ],
+        "cer_dip": 0.0546,
+        "ci": [
+          0.0184,
+          0.0303
+        ],
+        "recall": 0.9711,
+        "overx": 0.0305,
+        "furn": 0.5969,
+        "lang": {
+          "de": 0.0319,
+          "en": 0.0231,
+          "fr": 0.0182,
+          "la": 0.0494
+        },
+        "n": 2156,
+        "err": 0,
+        "looped": 9,
+        "loop": 0.00416,
+        "eligible": true,
+        "content_cer": 0.0225,
+        "sparse_cer": 2.2799
+      },
+      {
+        "name": "OvisOCR2",
+        "org": "ATH-MaaS",
+        "model_id": "ATH-MaaS/OvisOCR2",
+        "repo": "ATH-MaaS/OvisOCR2",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 0.853,
+        "cer_read": 0.03,
+        "cer_all": 0.0325,
+        "ci_all": [
+          0.0246,
+          0.039
+        ],
+        "cer_dip": 0.057,
+        "ci": [
+          0.0232,
+          0.0356
+        ],
+        "recall": 0.9614,
+        "overx": 0.0465,
+        "furn": 0.8878,
+        "lang": {
+          "de": 0.036,
+          "en": 0.0269,
+          "fr": 0.0257,
+          "la": 0.0661
+        },
+        "n": 2110,
+        "err": 0,
+        "looped": 55,
+        "loop": 0.0254,
+        "eligible": true,
+        "content_cer": 0.0275,
+        "sparse_cer": 2.794
+      },
+      {
+        "name": "Unlimited-OCR-2",
+        "org": "baidu",
+        "model_id": "baidu/Unlimited-OCR-2",
+        "repo": "baidu/Unlimited-OCR-2",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 3.344,
+        "cer_read": 0.0328,
+        "cer_all": 0.0328,
+        "ci_all": [
+          0.0258,
+          0.0415
+        ],
+        "cer_dip": 0.0558,
+        "ci": [
+          0.0258,
+          0.0415
+        ],
+        "recall": 0.9675,
+        "overx": 0.0336,
+        "furn": 0.8566,
+        "lang": {
+          "de": 0.0507,
+          "en": 0.0268,
+          "fr": 0.024,
+          "la": 0.0643
+        },
+        "n": 2162,
+        "err": 0,
+        "looped": 3,
+        "loop": 0.00139,
+        "eligible": true,
+        "content_cer": 0.031,
+        "sparse_cer": 1.9037
+      },
+      {
+        "name": "dots.mocr",
+        "org": "rednote-hilab",
+        "model_id": "rednote-hilab/dots.mocr",
+        "repo": "rednote-hilab/dots.mocr",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 3.039,
+        "cer_read": 0.021,
+        "cer_all": 0.0329,
+        "ci_all": [
+          0.0137,
+          0.0532
+        ],
+        "cer_dip": 0.0503,
+        "ci": [
+          0.0136,
+          0.0281
+        ],
+        "recall": 0.9837,
+        "overx": 0.0176,
+        "furn": 0.201,
+        "lang": {
+          "de": 0.0259,
+          "en": 0.0234,
+          "fr": 0.0095,
+          "la": 0.0488
+        },
+        "n": 2146,
+        "err": 0,
+        "looped": 19,
+        "loop": 0.00878,
+        "eligible": true,
+        "content_cer": 0.0188,
+        "sparse_cer": 2.2343
+      },
+      {
+        "name": "MiniCPM-OCR-1.0",
+        "org": "openbmb",
+        "model_id": "openbmb/MiniCPM-OCR-1.0",
+        "repo": "openbmb/MiniCPM-OCR-1.0",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 1.3,
+        "cer_read": 0.0333,
+        "cer_all": 0.0333,
+        "ci_all": [
+          0.0151,
+          0.0468
+        ],
+        "cer_dip": 0.0604,
+        "ci": [
+          0.0151,
+          0.0468
+        ],
+        "recall": 0.9634,
+        "overx": 0.0328,
+        "furn": 0.2307,
+        "lang": {
+          "de": 0.0538,
+          "en": 0.033,
+          "fr": 0.0124,
+          "la": 0.0678
+        },
+        "n": 2165,
+        "err": 0,
+        "looped": 0,
+        "loop": 0.0,
+        "eligible": true,
+        "content_cer": 0.0312,
+        "sparse_cer": 2.2889
+      },
+      {
+        "name": "Falcon-OCR 1.5",
+        "org": "tiiuae",
+        "model_id": "tiiuae/Falcon-OCR@v1.5",
+        "repo": "tiiuae/Falcon-OCR",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 0.3,
+        "cer_read": 0.0301,
+        "cer_all": 0.0335,
+        "ci_all": [
+          0.0254,
+          0.0425
+        ],
+        "cer_dip": 0.0764,
+        "ci": [
+          0.0241,
+          0.0365
+        ],
+        "recall": 0.9713,
+        "overx": 0.0344,
+        "furn": 0.8962,
+        "lang": {
+          "de": 0.039,
+          "en": 0.0257,
+          "fr": 0.0264,
+          "la": 0.062
+        },
+        "n": 2146,
+        "err": 0,
+        "looped": 19,
+        "loop": 0.00878,
+        "eligible": true,
+        "content_cer": 0.0281,
+        "sparse_cer": 2.3105
+      },
+      {
+        "name": "kraken PP-OCRv6",
+        "org": "kraken",
+        "model_id": "kraken/PP-OCRv6-medium",
+        "repo": null,
+        "pipeline": {
+          "seg": "kraken blla — bundled with kraken, pinned by the kraken commit",
+          "rec": "doi:10.5281/zenodo.21788410 — PP-OCRv6 medium"
+        },
+        "type": "classical",
+        "params": 0.0159,
+        "cer_read": 0.0338,
+        "cer_all": 0.0338,
+        "ci_all": [
+          0.0238,
+          0.0442
+        ],
+        "cer_dip": 0.0405,
+        "ci": [
+          0.0238,
+          0.0442
+        ],
+        "recall": 0.9763,
+        "overx": 0.0324,
+        "furn": 0.8601,
+        "lang": {
+          "de": 0.028,
+          "en": 0.0381,
+          "fr": 0.0274,
+          "la": 0.064
+        },
+        "n": 2165,
+        "err": 0,
+        "looped": 0,
+        "loop": 0.0,
+        "eligible": true,
+        "content_cer": 0.0316,
+        "sparse_cer": 2.3366
+      },
+      {
+        "name": "Surya OCR 2.5",
+        "org": "datalab-to",
+        "model_id": "datalab-to/surya-ocr-2.5",
+        "repo": "datalab-to/surya-ocr-2.5",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 0.689,
+        "cer_read": 0.035,
+        "cer_all": 0.035,
+        "ci_all": [
+          0.0299,
+          0.0412
+        ],
+        "cer_dip": 0.1113,
+        "ci": [
+          0.0299,
+          0.0412
+        ],
+        "recall": 0.9672,
+        "overx": 0.0392,
+        "furn": 0.8851,
+        "lang": {
+          "de": 0.0438,
+          "en": 0.0302,
+          "fr": 0.0319,
+          "la": 0.0673
+        },
+        "n": 2165,
+        "err": 0,
+        "looped": 0,
+        "loop": 0.0,
+        "eligible": true,
+        "content_cer": 0.0326,
+        "sparse_cer": 2.6241
+      },
+      {
+        "name": "olmOCR-2",
+        "org": "allenai",
+        "model_id": "allenai/olmOCR-2-7B-1025-FP8",
+        "repo": "allenai/olmOCR-2-7B-1025-FP8",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 8.294,
+        "cer_read": 0.0278,
+        "cer_all": 0.037,
+        "ci_all": [
+          0.0128,
+          0.0543
+        ],
+        "cer_dip": 0.0576,
+        "ci": [
+          0.0121,
+          0.0439
+        ],
+        "recall": 0.9573,
+        "overx": 0.0451,
+        "furn": 0.2642,
+        "lang": {
+          "de": 0.0281,
+          "en": 0.0369,
+          "fr": 0.0089,
+          "la": 0.0529
+        },
+        "n": 2153,
+        "err": 0,
+        "looped": 12,
+        "loop": 0.00554,
+        "eligible": true,
+        "content_cer": 0.0259,
+        "sparse_cer": 1.9557
+      },
+      {
+        "name": "OvisOCR3",
+        "org": "ATH-MaaS",
+        "model_id": "ATH-MaaS/OvisOCR3",
+        "repo": "ATH-MaaS/OvisOCR3",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 0.853,
+        "cer_read": 0.0373,
+        "cer_all": 0.0377,
+        "ci_all": [
+          0.0291,
+          0.0467
+        ],
+        "cer_dip": 0.0718,
+        "ci": [
+          0.028,
+          0.0466
+        ],
+        "recall": 0.965,
+        "overx": 0.0486,
+        "furn": 0.9032,
+        "lang": {
+          "de": 0.0332,
+          "en": 0.0449,
+          "fr": 0.0241,
+          "la": 0.0674
+        },
+        "n": 2155,
+        "err": 0,
+        "looped": 10,
+        "loop": 0.00462,
+        "eligible": true,
+        "content_cer": 0.0275,
+        "sparse_cer": 10.3792
+      },
+      {
+        "name": "LightOnOCR-3-0.8B",
+        "org": "lightonai",
+        "model_id": "lightonai/LightOnOCR-3-0.8B",
+        "repo": "lightonai/LightOnOCR-3-0.8B",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 0.853,
+        "cer_read": 0.0364,
+        "cer_all": 0.0437,
+        "ci_all": [
+          0.0343,
+          0.0514
+        ],
+        "cer_dip": 0.0896,
+        "ci": [
+          0.0259,
+          0.0463
+        ],
+        "recall": 0.966,
+        "overx": 0.0425,
+        "furn": 0.9028,
+        "lang": {
+          "de": 0.0441,
+          "en": 0.038,
+          "fr": 0.0239,
+          "la": 0.0624
+        },
+        "n": 2146,
+        "err": 0,
+        "looped": 19,
+        "loop": 0.00878,
+        "eligible": true,
+        "content_cer": 0.0337,
+        "sparse_cer": 2.7961
+      },
+      {
+        "name": "LiteParse + OCRia-nano-1",
+        "org": "llamaindex",
+        "model_id": "llamaindex/OCRia-nano-1",
+        "repo": "llamaindex/OCRia-nano-1",
+        "pipeline": null,
+        "type": "classical",
+        "params": 0.00816,
+        "cer_read": 0.0462,
+        "cer_all": 0.0462,
+        "ci_all": [
+          0.0285,
+          0.0598
+        ],
+        "cer_dip": 0.0765,
+        "ci": [
+          0.0285,
+          0.0598
+        ],
+        "recall": 0.9335,
+        "overx": 0.0725,
+        "furn": 0.2529,
+        "lang": {
+          "de": 0.0599,
+          "en": 0.0493,
+          "fr": 0.0254,
+          "la": 0.0776
+        },
+        "n": 2165,
+        "err": 0,
+        "looped": 0,
+        "loop": 0.0,
+        "eligible": true,
+        "content_cer": 0.0441,
+        "sparse_cer": 2.2736
+      },
+      {
+        "name": "PaddleOCR-VL-1.6",
+        "org": "PaddlePaddle",
+        "model_id": "PaddlePaddle/PaddleOCR-VL-1.6",
+        "repo": "PaddlePaddle/PaddleOCR-VL-1.6",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 0.959,
+        "cer_read": 0.0392,
+        "cer_all": 0.0476,
+        "ci_all": [
+          0.0332,
+          0.0606
+        ],
+        "cer_dip": 0.0513,
+        "ci": [
+          0.0258,
+          0.0499
+        ],
+        "recall": 0.9415,
+        "overx": 0.06,
+        "furn": 0.8092,
+        "lang": {
+          "de": 0.0434,
+          "en": 0.0418,
+          "fr": 0.0278,
+          "la": 0.0666
+        },
+        "n": 2025,
+        "err": 0,
+        "looped": 140,
+        "loop": 0.06467,
+        "eligible": true,
+        "content_cer": 0.0366,
+        "sparse_cer": 2.6933
+      },
+      {
+        "name": "dots.ocr",
+        "org": "rednote-hilab",
+        "model_id": "rednote-hilab/dots.ocr",
+        "repo": "rednote-hilab/dots.ocr",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 3.039,
+        "cer_read": 0.0223,
+        "cer_all": 0.0483,
+        "ci_all": [
+          0.0265,
+          0.0762
+        ],
+        "cer_dip": 0.056,
+        "ci": [
+          0.0155,
+          0.0294
+        ],
+        "recall": 0.9704,
+        "overx": 0.033,
+        "furn": 0.3289,
+        "lang": {
+          "de": 0.0214,
+          "en": 0.0277,
+          "fr": 0.0106,
+          "la": 0.0481
+        },
+        "n": 2081,
+        "err": 0,
+        "looped": 84,
+        "loop": 0.0388,
+        "eligible": true,
+        "content_cer": 0.0207,
+        "sparse_cer": 1.7869
+      },
+      {
+        "name": "Indra OCR 1.2",
+        "org": "datalab-to",
+        "model_id": "datalab-to/indra-ocr@v1.2.0",
+        "repo": "datalab-to/indra-ocr",
+        "pipeline": null,
+        "type": "classical",
+        "params": 0.0169,
+        "cer_read": 0.0513,
+        "cer_all": 0.0513,
+        "ci_all": [
+          0.0248,
+          0.0732
+        ],
+        "cer_dip": 0.1066,
+        "ci": [
+          0.0248,
+          0.0732
+        ],
+        "recall": 0.9554,
+        "overx": 0.0473,
+        "furn": 0.2473,
+        "lang": {
+          "de": 0.0761,
+          "en": 0.0608,
+          "fr": 0.0134,
+          "la": 0.0586
+        },
+        "n": 2165,
+        "err": 0,
+        "looped": 0,
+        "loop": 0.0,
+        "eligible": true,
+        "content_cer": 0.0492,
+        "sparse_cer": 2.2686
+      },
+      {
+        "name": "GLM-OCR",
+        "org": "zai-org",
+        "model_id": "zai-org/GLM-OCR",
+        "repo": "zai-org/GLM-OCR",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 1.325,
+        "cer_read": 0.0491,
+        "cer_all": 0.0527,
+        "ci_all": [
+          0.0284,
+          0.0733
+        ],
+        "cer_dip": 0.0669,
+        "ci": [
+          0.0256,
+          0.072
+        ],
+        "recall": 0.9674,
+        "overx": 0.0584,
+        "furn": 0.3657,
+        "lang": {
+          "de": 0.0535,
+          "en": 0.0674,
+          "fr": 0.0116,
+          "la": 0.0705
+        },
+        "n": 2154,
+        "err": 0,
+        "looped": 11,
+        "loop": 0.00508,
+        "eligible": true,
+        "content_cer": 0.0235,
+        "sparse_cer": 26.929
+      },
+      {
+        "name": "Indra Tiny",
+        "org": "datalab-to",
+        "model_id": "datalab-to/indra-ocr@tiny-v1",
+        "repo": "datalab-to/indra-ocr",
+        "pipeline": null,
+        "type": "classical",
+        "params": 0.000983,
+        "cer_read": 0.0537,
+        "cer_all": 0.0537,
+        "ci_all": [
+          0.0277,
+          0.0725
+        ],
+        "cer_dip": 0.1126,
+        "ci": [
+          0.0277,
+          0.0725
+        ],
+        "recall": 0.9387,
+        "overx": 0.0612,
+        "furn": 0.2222,
+        "lang": {
+          "de": 0.0864,
+          "en": 0.0578,
+          "fr": 0.017,
+          "la": 0.0712
+        },
+        "n": 2165,
+        "err": 0,
+        "looped": 0,
+        "loop": 0.0,
+        "eligible": true,
+        "content_cer": 0.0515,
+        "sparse_cer": 2.3479
+      },
+      {
+        "name": "LightOnOCR-2",
+        "org": "lightonai",
+        "model_id": "lightonai/LightOnOCR-2-1B",
+        "repo": "lightonai/LightOnOCR-2-1B",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 1.006,
+        "cer_read": 0.0407,
+        "cer_all": 0.0556,
+        "ci_all": [
+          0.035,
+          0.0854
+        ],
+        "cer_dip": 0.0864,
+        "ci": [
+          0.0247,
+          0.0569
+        ],
+        "recall": 0.9688,
+        "overx": 0.0547,
+        "furn": 0.4849,
+        "lang": {
+          "de": 0.0397,
+          "en": 0.0553,
+          "fr": 0.0157,
+          "la": 0.0521
+        },
+        "n": 2120,
+        "err": 0,
+        "looped": 45,
+        "loop": 0.02079,
+        "eligible": true,
+        "content_cer": 0.027,
+        "sparse_cer": 15.792
+      },
+      {
+        "name": "Unlimited-OCR",
+        "org": "baidu",
+        "model_id": "baidu/Unlimited-OCR",
+        "repo": "baidu/Unlimited-OCR",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 3.336,
+        "cer_read": 0.0575,
+        "cer_all": 0.0575,
+        "ci_all": [
+          0.0327,
+          0.0772
+        ],
+        "cer_dip": 0.0885,
+        "ci": [
+          0.0327,
+          0.0772
+        ],
+        "recall": 0.9537,
+        "overx": 0.0628,
+        "furn": 0.8145,
+        "lang": {
+          "de": 0.0674,
+          "en": 0.0641,
+          "fr": 0.0328,
+          "la": 0.0998
+        },
+        "n": 2155,
+        "err": 0,
+        "looped": 10,
+        "loop": 0.00462,
+        "eligible": true,
+        "content_cer": 0.0422,
+        "sparse_cer": 16.1853
+      },
+      {
+        "name": "Nemotron-3.5-Parse",
+        "org": "nvidia",
+        "model_id": "nvidia/Nemotron-3.5-Parse",
+        "repo": "nvidia/Nemotron-3.5-Parse",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 0.631,
+        "cer_read": 0.0577,
+        "cer_all": 0.0584,
+        "ci_all": [
+          0.0485,
+          0.0682
+        ],
+        "cer_dip": 0.0962,
+        "ci": [
+          0.0478,
+          0.0676
+        ],
+        "recall": 0.9202,
+        "overx": 0.1024,
+        "furn": 0.8547,
+        "lang": {
+          "de": 0.0646,
+          "en": 0.0595,
+          "fr": 0.0448,
+          "la": 0.0891
+        },
+        "n": 2023,
+        "err": 0,
+        "looped": 142,
+        "loop": 0.06559,
+        "eligible": true,
+        "content_cer": 0.0446,
+        "sparse_cer": 13.8794
+      },
+      {
+        "name": "Indra OCR (v1.1)",
+        "org": "datalab-to",
+        "model_id": "datalab-to/indra-ocr",
+        "repo": "datalab-to/indra-ocr",
+        "pipeline": null,
+        "type": "classical",
+        "params": 0.00125,
+        "cer_read": 0.062,
+        "cer_all": 0.062,
+        "ci_all": [
+          0.0256,
+          0.0989
+        ],
+        "cer_dip": 0.1277,
+        "ci": [
+          0.0256,
+          0.0989
+        ],
+        "recall": 0.9493,
+        "overx": 0.0544,
+        "furn": 0.2469,
+        "lang": {
+          "de": 0.0705,
+          "en": 0.0856,
+          "fr": 0.0155,
+          "la": 0.058
+        },
+        "n": 2165,
+        "err": 0,
+        "looped": 0,
+        "loop": 0.0,
+        "eligible": true,
+        "content_cer": 0.0599,
+        "sparse_cer": 2.2956
+      },
+      {
+        "name": "Tesseract 5",
+        "org": "—",
+        "model_id": "tesseract-5",
+        "repo": null,
+        "pipeline": {
+          "engine": "tesseract 5 — CPU binary, no Hub repo"
+        },
+        "type": "classical",
+        "params": null,
+        "cer_read": 0.0642,
+        "cer_all": 0.0642,
+        "ci_all": [
+          0.0421,
+          0.0794
+        ],
+        "cer_dip": 0.0788,
+        "ci": [
+          0.0421,
+          0.0794
+        ],
+        "recall": 0.921,
+        "overx": 0.0838,
+        "furn": 0.6827,
+        "lang": {
+          "de": 0.0863,
+          "en": 0.0672,
+          "fr": 0.0364,
+          "la": 0.0961
+        },
+        "n": 2165,
+        "err": 0,
+        "looped": 0,
+        "loop": 0.0,
+        "eligible": true,
+        "content_cer": 0.059,
+        "sparse_cer": 5.5052
+      },
+      {
+        "name": "DeepSeek-OCR-2",
+        "org": "deepseek-ai",
+        "model_id": "deepseek-ai/DeepSeek-OCR-2",
+        "repo": "deepseek-ai/DeepSeek-OCR-2",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 3.389,
+        "cer_read": 0.0613,
+        "cer_all": 0.0663,
+        "ci_all": [
+          0.045,
+          0.0951
+        ],
+        "cer_dip": 0.0801,
+        "ci": [
+          0.0449,
+          0.0832
+        ],
+        "recall": 0.9262,
+        "overx": 0.0642,
+        "furn": 0.1859,
+        "lang": {
+          "de": 0.1072,
+          "en": 0.0481,
+          "fr": 0.0388,
+          "la": 0.1212
+        },
+        "n": 2158,
+        "err": 0,
+        "looped": 7,
+        "loop": 0.00323,
+        "eligible": true,
+        "content_cer": 0.0594,
+        "sparse_cer": 2.0926
+      },
+      {
+        "name": "Qianfan-OCR",
+        "org": "baidu",
+        "model_id": "baidu/Qianfan-OCR",
+        "repo": "baidu/Qianfan-OCR",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 4.741,
+        "cer_read": 0.0574,
+        "cer_all": 0.0669,
+        "ci_all": [
+          0.0397,
+          0.0937
+        ],
+        "cer_dip": 0.0734,
+        "ci": [
+          0.0311,
+          0.0876
+        ],
+        "recall": 0.954,
+        "overx": 0.0658,
+        "furn": 0.8491,
+        "lang": {
+          "de": 0.0419,
+          "en": 0.0723,
+          "fr": 0.0253,
+          "la": 0.2129
+        },
+        "n": 2142,
+        "err": 0,
+        "looped": 23,
+        "loop": 0.01062,
+        "eligible": true,
+        "content_cer": 0.0403,
+        "sparse_cer": 17.894
+      },
+      {
+        "name": "DeepSeek-OCR",
+        "org": "deepseek-ai",
+        "model_id": "deepseek-ai/DeepSeek-OCR",
+        "repo": "deepseek-ai/DeepSeek-OCR",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 3.336,
+        "cer_read": 0.0615,
+        "cer_all": 0.0676,
+        "ci_all": [
+          0.0471,
+          0.084
+        ],
+        "cer_dip": 0.0899,
+        "ci": [
+          0.0466,
+          0.0751
+        ],
+        "recall": 0.9206,
+        "overx": 0.0891,
+        "furn": 0.1868,
+        "lang": {
+          "de": 0.0909,
+          "en": 0.0581,
+          "fr": 0.0372,
+          "la": 0.1074
+        },
+        "n": 2153,
+        "err": 0,
+        "looped": 12,
+        "loop": 0.00554,
+        "eligible": true,
+        "content_cer": 0.0588,
+        "sparse_cer": 2.963
+      },
+      {
+        "name": "Qwen3.5-9B",
+        "org": "Qwen",
+        "model_id": "Qwen/Qwen3.5-9B",
+        "repo": "Qwen/Qwen3.5-9B",
+        "pipeline": null,
+        "type": "VLM",
+        "params": 9.653,
+        "cer_read": 0.0499,
+        "cer_all": 0.0704,
+        "ci_all": [
+          0.0402,
+          0.0949
+        ],
+        "cer_dip": 0.0674,
+        "ci": [
+          0.0287,
+          0.0759
+        ],
+        "recall": 0.9587,
+        "overx": 0.0631,
+        "furn": 0.6215,
+        "lang": {
+          "de": 0.0379,
+          "en": 0.0677,
+          "fr": 0.0234,
+          "la": 0.0963
+        },
+        "n": 2132,
+        "err": 0,
+        "looped": 33,
+        "loop": 0.01524,
+        "eligible": true,
+        "content_cer": 0.0306,
+        "sparse_cer": 19.984
+      },
+      {
+        "name": "OXR-1.0",
+        "org": "SoMarkAI",
+        "model_id": "SoMarkAI/OXR-1.0",
+        "repo": "SoMarkAI/OXR-1.0",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 1.534,
+        "cer_read": 0.1104,
+        "cer_all": 0.1104,
+        "ci_all": [
+          0.033,
+          0.1762
+        ],
+        "cer_dip": 0.1385,
+        "ci": [
+          0.033,
+          0.1762
+        ],
+        "recall": 0.9551,
+        "overx": 0.0904,
+        "furn": 0.2662,
+        "lang": {
+          "de": 0.1366,
+          "en": 0.1512,
+          "fr": 0.0245,
+          "la": 0.0663
+        },
+        "n": 2165,
+        "err": 0,
+        "looped": 0,
+        "loop": 0.0,
+        "eligible": true,
+        "content_cer": 0.1085,
+        "sparse_cer": 2.1076
+      },
+      {
+        "name": "SmolDocling",
+        "org": "ds4sd",
+        "model_id": "ds4sd/SmolDocling-256M-preview",
+        "repo": "ds4sd/SmolDocling-256M-preview",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 0.256,
+        "cer_read": 0.0661,
+        "cer_all": 0.1252,
+        "ci_all": [
+          0.069,
+          0.1719
+        ],
+        "cer_dip": 0.0796,
+        "ci": [
+          0.0342,
+          0.1007
+        ],
+        "recall": 0.8892,
+        "overx": 0.1153,
+        "furn": 0.7548,
+        "lang": {
+          "de": 0.0517,
+          "en": 0.0837,
+          "fr": 0.0429,
+          "la": 0.1144
+        },
+        "n": 2052,
+        "err": 0,
+        "looped": 113,
+        "loop": 0.05219,
+        "eligible": true,
+        "content_cer": 0.0649,
+        "sparse_cer": 1.2146
+      },
+      {
+        "name": "Falcon-OCR (v1)",
+        "org": "tiiuae",
+        "model_id": "tiiuae/Falcon-OCR",
+        "repo": "tiiuae/Falcon-OCR",
+        "pipeline": null,
+        "type": "specialist",
+        "params": 0.3,
+        "cer_read": 0.1383,
+        "cer_all": 0.1383,
+        "ci_all": [
+          0.0891,
+          0.1835
+        ],
+        "cer_dip": 0.1816,
+        "ci": [
+          0.0891,
+          0.1835
+        ],
+        "recall": 0.9564,
+        "overx": 0.1235,
+        "furn": 0.8367,
+        "lang": {
+          "de": 0.1574,
+          "en": 0.1588,
+          "fr": 0.0574,
+          "la": 0.3821
+        },
+        "n": 2165,
+        "err": 0,
+        "looped": 0,
+        "loop": 0.0,
+        "eligible": true,
+        "content_cer": 0.1123,
+        "sparse_cer": 27.6561
+      }
+    ],
+    "previous_version": {
+      "norm": "2026-11-30a",
+      "scorer": "3.0",
+      "postproc": "3",
+      "grapheme": "codepoint",
+      "volumes": 6,
+      "full_pages": 2165,
+      "baked": "2026-12-03",
+      "version": "board-2026-12-03"
+    },
+    "new_labels": [
+      "LiteParse + OCRia-nano-1",
+      "Indra OCR 1.2",
+      "Indra Tiny",
+      "Indra OCR (v1.1)"
+    ],
+    "same_rows": [
+      "Chandra-OCR-2",
+      "PaddleOCR-VL-1.8",
+      "Granite Docling V2 2B",
+      "LightOnOCR-3-4B",
+      "OvisOCR2",
+      "Unlimited-OCR-2",
+      "dots.mocr",
+      "MiniCPM-OCR-1.0",
+      "Falcon-OCR 1.5",
+      "kraken PP-OCRv6",
+      "Surya OCR 2.5",
+      "olmOCR-2",
+      "OvisOCR3",
+      "LightOnOCR-3-0.8B",
+      "PaddleOCR-VL-1.6",
+      "dots.ocr",
+      "GLM-OCR",
+      "LightOnOCR-2",
+      "Unlimited-OCR",
+      "Nemotron-3.5-Parse",
+      "Tesseract 5",
+      "DeepSeek-OCR-2",
+      "Qianfan-OCR",
+      "DeepSeek-OCR",
+      "Qwen3.5-9B",
+      "OXR-1.0",
+      "SmolDocling",
+      "Falcon-OCR (v1)"
+    ]
+  },
+  "omni_v1_6": {
+    "n_pages": 1651,
+    "measured": "2026-11-20",
+    "scope": "Wentong self-report, selected baselines",
+    "rows": [
+      {
+        "model": "Wentong Cloud OCR Platform v32",
+        "overall": 96.7503,
+        "text_edit": 0.02547,
+        "formula_cdm": 97.7548,
+        "table_teds": 95.0426,
+        "table_teds_s": 97.4519,
+        "reading_order_edit": 0.11447
+      },
+      {
+        "model": "PaddleOCR-VL-1.6",
+        "overall": 96.34,
+        "text_edit": 0.0326,
+        "formula_cdm": 97.5304,
+        "table_teds": 94.7619,
+        "table_teds_s": 97.1002,
+        "reading_order_edit": 0.1278
+      },
+      {
+        "model": "MinerU 2.5 Pro",
+        "overall": 95.75,
+        "text_edit": 0.036,
+        "formula_cdm": 97.45,
+        "table_teds": 93.42,
+        "table_teds_s": 95.92,
+        "reading_order_edit": 0.12
+      },
+      {
+        "model": "GLM-OCR",
+        "overall": 95.22,
+        "text_edit": 0.044,
+        "formula_cdm": 97.18,
+        "table_teds": 92.83,
+        "table_teds_s": 95.39,
+        "reading_order_edit": 0.133
+      },
+      {
+        "model": "DeepSeek-OCR 2",
+        "overall": 90.25,
+        "text_edit": 0.05,
+        "formula_cdm": 91.84,
+        "table_teds": 83.89,
+        "table_teds_s": 87.75,
+        "reading_order_edit": 0.144
+      }
+    ]
+  },
+  "paddle_detector_hmean_pct": [
+    {
+      "model": "PP-OCRv5_server",
+      "Average": 81.6,
+      "Handwritten CN": 80.3,
+      "Handwritten EN": 84.1,
+      "Printed CN": 94.5,
+      "Printed EN": 91.7,
+      "Traditional Chinese": 81.5,
+      "Ancient Text": 67.6,
+      "Japanese": 77.2,
+      "Blur": 90.1,
+      "Emoji": 96.2,
+      "Warp": 87.6,
+      "Pinyin": 67.1,
+      "Artistic": 67.3,
+      "Table": 97.1,
+      "Rotation": 80.0,
+      "Industrial": 64.3,
+      "General": 79.7
+    },
+    {
+      "model": "PP-OCRv5_mobile",
+      "Average": 75.2,
+      "Handwritten CN": 74.4,
+      "Handwritten EN": 77.7,
+      "Printed CN": 90.5,
+      "Printed EN": 91.0,
+      "Traditional Chinese": 82.3,
+      "Ancient Text": 58.1,
+      "Japanese": 72.7,
+      "Blur": 87.4,
+      "Emoji": 93.6,
+      "Warp": 82.7,
+      "Pinyin": 57.5,
+      "Artistic": 52.5,
+      "Table": 92.8,
+      "Rotation": 64.7,
+      "Industrial": 52.8,
+      "General": 72.1
+    },
+    {
+      "model": "PP-OCRv6_medium",
+      "Average": 86.2,
+      "Handwritten CN": 83.7,
+      "Handwritten EN": 84.0,
+      "Printed CN": 95.1,
+      "Printed EN": 93.7,
+      "Traditional Chinese": 86.3,
+      "Ancient Text": 80.2,
+      "Japanese": 84.3,
+      "Blur": 94.1,
+      "Emoji": 99.6,
+      "Warp": 88.6,
+      "Pinyin": 74.0,
+      "Artistic": 69.0,
+      "Table": 96.8,
+      "Rotation": 93.8,
+      "Industrial": 73.3,
+      "General": 82.8
+    },
+    {
+      "model": "PP-OCRv6_small",
+      "Average": 84.1,
+      "Handwritten CN": 80.5,
+      "Handwritten EN": 87.1,
+      "Printed CN": 94.2,
+      "Printed EN": 93.6,
+      "Traditional Chinese": 85.7,
+      "Ancient Text": 72.6,
+      "Japanese": 82.3,
+      "Blur": 92.6,
+      "Emoji": 99.7,
+      "Warp": 87.6,
+      "Pinyin": 69.6,
+      "Artistic": 65.3,
+      "Table": 95.6,
+      "Rotation": 93.7,
+      "Industrial": 67.6,
+      "General": 78.2
+    },
+    {
+      "model": "PP-OCRv6_tiny",
+      "Average": 80.6,
+      "Handwritten CN": 79.4,
+      "Handwritten EN": 85.9,
+      "Printed CN": 93.1,
+      "Printed EN": 92.3,
+      "Traditional Chinese": 83.7,
+      "Ancient Text": 63.0,
+      "Japanese": 76.6,
+      "Blur": 89.3,
+      "Emoji": 99.8,
+      "Warp": 86.1,
+      "Pinyin": 59.0,
+      "Artistic": 60.1,
+      "Table": 94.7,
+      "Rotation": 91.0,
+      "Industrial": 62.0,
+      "General": 73.8
+    }
+  ],
+  "ocrbench_v2_en": [
+    {
+      "Model": "Llama Nemotron Nano VL 8B",
+      "Open Source": "Yes",
+      "Text Recognition": 70.2,
+      "Text Referring": 69.1,
+      "Text Spotting": 61.8,
+      "Relation Extraction": 81.4,
+      "Element Parsing": 39.2,
+      "Mathematical Calculation": 31.9,
+      "Visual Text Understanding": 73.1,
+      "Knowledge Reasoning": 54.7,
+      "Average Score": 60.2,
+      "Link": "-"
+    },
+    {
+      "Model": "InternVL-3-14B",
+      "Open Source": "Yes",
+      "Text Recognition": 67.3,
+      "Text Referring": 36.9,
+      "Text Spotting": 11.2,
+      "Relation Extraction": 89.0,
+      "Element Parsing": 38.4,
+      "Mathematical Calculation": 38.4,
+      "Visual Text Understanding": 79.2,
+      "Knowledge Reasoning": 60.5,
+      "Average Score": 52.6,
+      "Link": "https://arxiv.org/pdf/2412.05271"
+    },
+    {
+      "Model": "Gemini-Pro",
+      "Open Source": "No",
+      "Text Recognition": 61.2,
+      "Text Referring": 39.5,
+      "Text Spotting": 13.5,
+      "Relation Extraction": 79.3,
+      "Element Parsing": 39.2,
+      "Mathematical Calculation": 47.7,
+      "Visual Text Understanding": 75.5,
+      "Knowledge Reasoning": 59.3,
+      "Average Score": 51.9,
+      "Link": "https://arxiv.org/abs/2312.11805"
+    },
+    {
+      "Model": "Qwen2-VL-7B",
+      "Open Source": "Yes",
+      "Text Recognition": 72.1,
+      "Text Referring": 47.9,
+      "Text Spotting": 17.5,
+      "Relation Extraction": 82.5,
+      "Element Parsing": 25.5,
+      "Mathematical Calculation": 25.4,
+      "Visual Text Understanding": 78.4,
+      "Knowledge Reasoning": 61.5,
+      "Average Score": 51.4,
+      "Link": "https://arxiv.org/abs/2409.12191"
+    },
+    {
+      "Model": "InternVL2.5-26B",
+      "Open Source": "Yes",
+      "Text Recognition": 65.6,
+      "Text Referring": 26.1,
+      "Text Spotting": 1.6,
+      "Relation Extraction": 86.9,
+      "Element Parsing": 36.2,
+      "Mathematical Calculation": 37.4,
+      "Visual Text Understanding": 78.3,
+      "Knowledge Reasoning": 62.9,
+      "Average Score": 49.4,
+      "Link": "https://arxiv.org/abs/2412.05271"
+    },
+    {
+      "Model": "InternVL-3-8B",
+      "Open Source": "Yes",
+      "Text Recognition": 68.6,
+      "Text Referring": 30.4,
+      "Text Spotting": 8.8,
+      "Relation Extraction": 85.3,
+      "Element Parsing": 34.0,
+      "Mathematical Calculation": 27.1,
+      "Visual Text Understanding": 77.5,
+      "Knowledge Reasoning": 60.3,
+      "Average Score": 49.0,
+      "Link": "https://arxiv.org/pdf/2412.05271"
+    },
+    {
+      "Model": "GPT-4V",
+      "Open Source": "No",
+      "Text Recognition": 69.7,
+      "Text Referring": 26.9,
+      "Text Spotting": 0.3,
+      "Relation Extraction": 75.6,
+      "Element Parsing": 36.7,
+      "Mathematical Calculation": 42.9,
+      "Visual Text Understanding": 71.5,
+      "Knowledge Reasoning": 57.9,
+      "Average Score": 47.7,
+      "Link": "https://openai.com/index/gpt-4v-system-card/"
+    },
+    {
+      "Model": "Ovis2-8B",
+      "Open Source": "Yes",
+      "Text Recognition": 73.2,
+      "Text Referring": 24.6,
+      "Text Spotting": 0.7,
+      "Relation Extraction": 62.4,
+      "Element Parsing": 44.8,
+      "Mathematical Calculation": 40.6,
+      "Visual Text Understanding": 72.7,
+      "Knowledge Reasoning": 62.6,
+      "Average Score": 47.7,
+      "Link": "https://arxiv.org/pdf/2405.20797"
+    },
+    {
+      "Model": "InternVL2-26B",
+      "Open Source": "Yes",
+      "Text Recognition": 63.4,
+      "Text Referring": 26.1,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 76.8,
+      "Element Parsing": 37.8,
+      "Mathematical Calculation": 32.3,
+      "Visual Text Understanding": 79.4,
+      "Knowledge Reasoning": 58.9,
+      "Average Score": 46.8,
+      "Link": "https://arxiv.org/abs/2312.14238"
+    },
+    {
+      "Model": "Step-1V",
+      "Open Source": "No",
+      "Text Recognition": 67.8,
+      "Text Referring": 31.3,
+      "Text Spotting": 7.2,
+      "Relation Extraction": 73.6,
+      "Element Parsing": 37.2,
+      "Mathematical Calculation": 27.8,
+      "Visual Text Understanding": 69.8,
+      "Knowledge Reasoning": 58.6,
+      "Average Score": 46.7,
+      "Link": "https://www.stepfun.com/#step1v"
+    },
+    {
+      "Model": "Qwen2.5-VL-7B",
+      "Open Source": "Yes",
+      "Text Recognition": 68.8,
+      "Text Referring": 25.7,
+      "Text Spotting": 1.2,
+      "Relation Extraction": 80.2,
+      "Element Parsing": 30.4,
+      "Mathematical Calculation": 38.2,
+      "Visual Text Understanding": 73.2,
+      "Knowledge Reasoning": 56.2,
+      "Average Score": 46.7,
+      "Link": "https://qwenlm.github.io/blog/qwen2.5-vl/"
+    },
+    {
+      "Model": "GPT-4o",
+      "Open Source": "No",
+      "Text Recognition": 61.2,
+      "Text Referring": 26.7,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 77.5,
+      "Element Parsing": 36.3,
+      "Mathematical Calculation": 43.4,
+      "Visual Text Understanding": 71.1,
+      "Knowledge Reasoning": 55.5,
+      "Average Score": 46.5,
+      "Link": "https://arxiv.org/abs/2303.08774"
+    },
+    {
+      "Model": "Claude3.5-sonnet",
+      "Open Source": "No",
+      "Text Recognition": 62.2,
+      "Text Referring": 28.4,
+      "Text Spotting": 1.3,
+      "Relation Extraction": 56.6,
+      "Element Parsing": 37.8,
+      "Mathematical Calculation": 40.8,
+      "Visual Text Understanding": 73.5,
+      "Knowledge Reasoning": 60.9,
+      "Average Score": 45.2,
+      "Link": "https://www.anthropic.com/news/claude-3-5-sonnet"
+    },
+    {
+      "Model": "MiniCPM-o-2.6",
+      "Open Source": "Yes",
+      "Text Recognition": 66.9,
+      "Text Referring": 29.5,
+      "Text Spotting": 0.5,
+      "Relation Extraction": 70.8,
+      "Element Parsing": 33.4,
+      "Mathematical Calculation": 31.9,
+      "Visual Text Understanding": 69.9,
+      "Knowledge Reasoning": 57.9,
+      "Average Score": 45.1,
+      "Link": "https://arxiv.org/abs/2408.01800"
+    },
+    {
+      "Model": "InternVL2.5-8B",
+      "Open Source": "Yes",
+      "Text Recognition": 59.0,
+      "Text Referring": 25.0,
+      "Text Spotting": 1.4,
+      "Relation Extraction": 77.5,
+      "Element Parsing": 35.1,
+      "Mathematical Calculation": 29.4,
+      "Visual Text Understanding": 75.3,
+      "Knowledge Reasoning": 57.2,
+      "Average Score": 45.0,
+      "Link": "https://arxiv.org/abs/2412.05271"
+    },
+    {
+      "Model": "SAIL-VL-1.6-8B",
+      "Open Source": "Yes",
+      "Text Recognition": 67.7,
+      "Text Referring": 28.6,
+      "Text Spotting": 2.8,
+      "Relation Extraction": 70.5,
+      "Element Parsing": 25.9,
+      "Mathematical Calculation": 29.5,
+      "Visual Text Understanding": 73.9,
+      "Knowledge Reasoning": 59.7,
+      "Average Score": 44.8,
+      "Link": "https://arxiv.org/pdf/2407.11691"
+    },
+    {
+      "Model": "Deepseek-VL2-Small",
+      "Open Source": "Yes",
+      "Text Recognition": 62.7,
+      "Text Referring": 28.0,
+      "Text Spotting": 0.1,
+      "Relation Extraction": 77.5,
+      "Element Parsing": 32.7,
+      "Mathematical Calculation": 14.3,
+      "Visual Text Understanding": 77.1,
+      "Knowledge Reasoning": 53.9,
+      "Average Score": 43.3,
+      "Link": "https://arxiv.org/pdf/2412.10302"
+    },
+    {
+      "Model": "GPT-4o-mini",
+      "Open Source": "No",
+      "Text Recognition": 57.9,
+      "Text Referring": 23.3,
+      "Text Spotting": 0.6,
+      "Relation Extraction": 70.8,
+      "Element Parsing": 31.5,
+      "Mathematical Calculation": 38.8,
+      "Visual Text Understanding": 65.9,
+      "Knowledge Reasoning": 55.1,
+      "Average Score": 43.0,
+      "Link": "https://openai.com/index/gpt-4o-mini-advancing-cost-efficient-intelligence/"
+    },
+    {
+      "Model": "GLM-4V-Plus",
+      "Open Source": "No",
+      "Text Recognition": 60.3,
+      "Text Referring": 25.2,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 74.7,
+      "Element Parsing": 37.6,
+      "Mathematical Calculation": 26.4,
+      "Visual Text Understanding": 61.4,
+      "Knowledge Reasoning": 57.2,
+      "Average Score": 42.9,
+      "Link": "https://arxiv.org/abs/2406.12793"
+    },
+    {
+      "Model": "GLM-4V-9B",
+      "Open Source": "Yes",
+      "Text Recognition": 61.8,
+      "Text Referring": 22.6,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 71.7,
+      "Element Parsing": 31.6,
+      "Mathematical Calculation": 22.6,
+      "Visual Text Understanding": 72.1,
+      "Knowledge Reasoning": 58.4,
+      "Average Score": 42.6,
+      "Link": "https://arxiv.org/abs/2406.12793"
+    },
+    {
+      "Model": "Kimi-VL-A3-16B",
+      "Open Source": "Yes",
+      "Text Recognition": 56.5,
+      "Text Referring": 13.8,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 59.2,
+      "Element Parsing": 33.8,
+      "Mathematical Calculation": 32.9,
+      "Visual Text Understanding": 75.5,
+      "Knowledge Reasoning": 56.7,
+      "Average Score": 41.1,
+      "Link": "https://arxiv.org/abs/2504.07491"
+    },
+    {
+      "Model": "Ovis1.6-3B",
+      "Open Source": "Yes",
+      "Text Recognition": 59.2,
+      "Text Referring": 14.3,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 65.0,
+      "Element Parsing": 32.1,
+      "Mathematical Calculation": 29.0,
+      "Visual Text Understanding": 69.8,
+      "Knowledge Reasoning": 56.8,
+      "Average Score": 40.8,
+      "Link": "https://arxiv.org/abs/2405.20797"
+    },
+    {
+      "Model": "MiniCPM-V-2.6",
+      "Open Source": "Yes",
+      "Text Recognition": 66.8,
+      "Text Referring": 6.0,
+      "Text Spotting": 0.8,
+      "Relation Extraction": 62.0,
+      "Element Parsing": 28.8,
+      "Mathematical Calculation": 32.4,
+      "Visual Text Understanding": 73.7,
+      "Knowledge Reasoning": 52.1,
+      "Average Score": 40.3,
+      "Link": "https://arxiv.org/abs/2408.01800"
+    },
+    {
+      "Model": "Pixtral-12B",
+      "Open Source": "Yes",
+      "Text Recognition": 48.9,
+      "Text Referring": 21.6,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 66.3,
+      "Element Parsing": 35.5,
+      "Mathematical Calculation": 29.8,
+      "Visual Text Understanding": 66.9,
+      "Knowledge Reasoning": 53.7,
+      "Average Score": 40.3,
+      "Link": "https://arxiv.org/abs/2410.07073"
+    },
+    {
+      "Model": "InternVL2-8B",
+      "Open Source": "Yes",
+      "Text Recognition": 49.9,
+      "Text Referring": 23.1,
+      "Text Spotting": 0.5,
+      "Relation Extraction": 65.2,
+      "Element Parsing": 24.8,
+      "Mathematical Calculation": 26.7,
+      "Visual Text Understanding": 73.5,
+      "Knowledge Reasoning": 52.9,
+      "Average Score": 39.6,
+      "Link": "https://arxiv.org/abs/2312.14238"
+    },
+    {
+      "Model": "LLaVA-OV-7B",
+      "Open Source": "Yes",
+      "Text Recognition": 46.0,
+      "Text Referring": 20.8,
+      "Text Spotting": 0.1,
+      "Relation Extraction": 58.3,
+      "Element Parsing": 25.3,
+      "Mathematical Calculation": 23.3,
+      "Visual Text Understanding": 64.4,
+      "Knowledge Reasoning": 53.0,
+      "Average Score": 36.4,
+      "Link": "https://arxiv.org/abs/2408.03326"
+    },
+    {
+      "Model": "Phi-4-MultiModal",
+      "Open Source": "Yes",
+      "Text Recognition": 63.7,
+      "Text Referring": 16.4,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 40.4,
+      "Element Parsing": 19.1,
+      "Mathematical Calculation": 18.3,
+      "Visual Text Understanding": 69.8,
+      "Knowledge Reasoning": 53.9,
+      "Average Score": 35.2,
+      "Link": "https://arxiv.org/pdf/2503.01743"
+    },
+    {
+      "Model": "Cambrian-1-8B",
+      "Open Source": "Yes",
+      "Text Recognition": 45.3,
+      "Text Referring": 21.5,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 53.6,
+      "Element Parsing": 19.2,
+      "Mathematical Calculation": 19.5,
+      "Visual Text Understanding": 63.5,
+      "Knowledge Reasoning": 55.5,
+      "Average Score": 34.7,
+      "Link": "https://arxiv.org/abs/2406.16860"
+    },
+    {
+      "Model": "Molmo-7B",
+      "Open Source": "Yes",
+      "Text Recognition": 52.4,
+      "Text Referring": 21.3,
+      "Text Spotting": 0.1,
+      "Relation Extraction": 45.5,
+      "Element Parsing": 7.6,
+      "Mathematical Calculation": 28.5,
+      "Visual Text Understanding": 65.3,
+      "Knowledge Reasoning": 55.0,
+      "Average Score": 34.5,
+      "Link": "https://arxiv.org/abs/2409.17146"
+    },
+    {
+      "Model": "Idefics3-8B",
+      "Open Source": "Yes",
+      "Text Recognition": 23.8,
+      "Text Referring": 13.2,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 63.2,
+      "Element Parsing": 23.8,
+      "Mathematical Calculation": 23.0,
+      "Visual Text Understanding": 65.8,
+      "Knowledge Reasoning": 44.9,
+      "Average Score": 32.2,
+      "Link": "https://arxiv.org/abs/2408.12637"
+    },
+    {
+      "Model": "LLaVA-Next-8B",
+      "Open Source": "Yes",
+      "Text Recognition": 41.3,
+      "Text Referring": 18.8,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 49.5,
+      "Element Parsing": 21.2,
+      "Mathematical Calculation": 17.3,
+      "Visual Text Understanding": 55.2,
+      "Knowledge Reasoning": 48.9,
+      "Average Score": 31.5,
+      "Link": "https://github.com/Darren-greenhand/LLaVA-Next"
+    },
+    {
+      "Model": "XComposer2-4KHD",
+      "Open Source": "Yes",
+      "Text Recognition": 45.1,
+      "Text Referring": 21.8,
+      "Text Spotting": 0.1,
+      "Relation Extraction": 15.9,
+      "Element Parsing": 11.7,
+      "Mathematical Calculation": 15.7,
+      "Visual Text Understanding": 66.8,
+      "Knowledge Reasoning": 45.9,
+      "Average Score": 27.9,
+      "Link": "https://arxiv.org/abs/2404.06512"
+    },
+    {
+      "Model": "Eagle-X5-7B",
+      "Open Source": "Yes",
+      "Text Recognition": 34.7,
+      "Text Referring": 17.8,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 21.7,
+      "Element Parsing": 20.6,
+      "Mathematical Calculation": 21.5,
+      "Visual Text Understanding": 61.0,
+      "Knowledge Reasoning": 42.6,
+      "Average Score": 27.5,
+      "Link": "https://arxiv.org/abs/2408.15998"
+    },
+    {
+      "Model": "Deepseek-VL-7B",
+      "Open Source": "Yes",
+      "Text Recognition": 37.1,
+      "Text Referring": 15.4,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 23.5,
+      "Element Parsing": 14.6,
+      "Mathematical Calculation": 20.8,
+      "Visual Text Understanding": 53.3,
+      "Knowledge Reasoning": 52.9,
+      "Average Score": 27.2,
+      "Link": "https://arxiv.org/abs/2403.05525"
+    },
+    {
+      "Model": "mPLUG-Owl3",
+      "Open Source": "Yes",
+      "Text Recognition": 41.6,
+      "Text Referring": 14.0,
+      "Text Spotting": 0.6,
+      "Relation Extraction": 24.4,
+      "Element Parsing": 10.9,
+      "Mathematical Calculation": 11.1,
+      "Visual Text Understanding": 52.2,
+      "Knowledge Reasoning": 46.0,
+      "Average Score": 25.1,
+      "Link": "https://arxiv.org/abs/2408.04840"
+    },
+    {
+      "Model": "TextMonkey",
+      "Open Source": "Yes",
+      "Text Recognition": 39.1,
+      "Text Referring": 0.7,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 19.0,
+      "Element Parsing": 12.2,
+      "Mathematical Calculation": 19.0,
+      "Visual Text Understanding": 61.1,
+      "Knowledge Reasoning": 40.2,
+      "Average Score": 23.9,
+      "Link": "https://arxiv.org/abs/2403.04473"
+    },
+    {
+      "Model": "VILA1.5-8B",
+      "Open Source": "Yes",
+      "Text Recognition": 35.3,
+      "Text Referring": 15.5,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 21.1,
+      "Element Parsing": 12.7,
+      "Mathematical Calculation": 17.3,
+      "Visual Text Understanding": 46.3,
+      "Knowledge Reasoning": 40.3,
+      "Average Score": 23.6,
+      "Link": "https://arxiv.org/abs/2412.04468"
+    },
+    {
+      "Model": "Qwen-VL-chat",
+      "Open Source": "Yes",
+      "Text Recognition": 34.5,
+      "Text Referring": 4.1,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 25.9,
+      "Element Parsing": 14.0,
+      "Mathematical Calculation": 13.8,
+      "Visual Text Understanding": 55.7,
+      "Knowledge Reasoning": 39.5,
+      "Average Score": 23.4,
+      "Link": "https://arxiv.org/abs/2308.12966"
+    },
+    {
+      "Model": "Qwen-VL",
+      "Open Source": "Yes",
+      "Text Recognition": 34.6,
+      "Text Referring": 7.5,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 18.2,
+      "Element Parsing": 20.0,
+      "Mathematical Calculation": 8.1,
+      "Visual Text Understanding": 57.2,
+      "Knowledge Reasoning": 41.1,
+      "Average Score": 23.3,
+      "Link": "https://arxiv.org/abs/2308.12966"
+    },
+    {
+      "Model": "Monkey",
+      "Open Source": "Yes",
+      "Text Recognition": 35.2,
+      "Text Referring": 0.0,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 16.6,
+      "Element Parsing": 16.3,
+      "Mathematical Calculation": 14.4,
+      "Visual Text Understanding": 59.8,
+      "Knowledge Reasoning": 42.3,
+      "Average Score": 23.1,
+      "Link": "https://arxiv.org/abs/2311.06607"
+    },
+    {
+      "Model": "CogVLM-chat",
+      "Open Source": "Yes",
+      "Text Recognition": 50.9,
+      "Text Referring": 0.0,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 0.2,
+      "Element Parsing": 8.4,
+      "Mathematical Calculation": 15.0,
+      "Visual Text Understanding": 58.1,
+      "Knowledge Reasoning": 41.7,
+      "Average Score": 21.8,
+      "Link": "https://arxiv.org/abs/2311.03079"
+    },
+    {
+      "Model": "DocOwl2",
+      "Open Source": "Yes",
+      "Text Recognition": 24.0,
+      "Text Referring": 9.7,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 13.4,
+      "Element Parsing": 13.5,
+      "Mathematical Calculation": 8.8,
+      "Visual Text Understanding": 53.7,
+      "Knowledge Reasoning": 32.0,
+      "Average Score": 19.4,
+      "Link": "https://arxiv.org/abs/2409.03420"
+    },
+    {
+      "Model": "EMU2-chat",
+      "Open Source": "Yes",
+      "Text Recognition": 42.1,
+      "Text Referring": 0.2,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 12.5,
+      "Element Parsing": 8.1,
+      "Mathematical Calculation": 11.2,
+      "Visual Text Understanding": 42.7,
+      "Knowledge Reasoning": 33.4,
+      "Average Score": 18.8,
+      "Link": "https://arxiv.org/abs/2312.13286"
+    },
+    {
+      "Model": "Janus-1.3B",
+      "Open Source": "Yes",
+      "Text Recognition": 46.1,
+      "Text Referring": 0.0,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 0.2,
+      "Element Parsing": 14.5,
+      "Mathematical Calculation": 13.5,
+      "Visual Text Understanding": 36.0,
+      "Knowledge Reasoning": 39.1,
+      "Average Score": 18.7,
+      "Link": "https://arxiv.org/abs/2410.13848"
+    },
+    {
+      "Model": "Yi-VL-6B",
+      "Open Source": "Yes",
+      "Text Recognition": 28.9,
+      "Text Referring": 2.9,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 9.7,
+      "Element Parsing": 12.9,
+      "Mathematical Calculation": 15.8,
+      "Visual Text Understanding": 36.1,
+      "Knowledge Reasoning": 32.0,
+      "Average Score": 17.3,
+      "Link": "https://arxiv.org/abs/2403.04652"
+    },
+    {
+      "Model": "TextHarmony",
+      "Open Source": "Yes",
+      "Text Recognition": 25.8,
+      "Text Referring": 2.5,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 1.8,
+      "Element Parsing": 8.5,
+      "Mathematical Calculation": 10.4,
+      "Visual Text Understanding": 46.1,
+      "Knowledge Reasoning": 33.1,
+      "Average Score": 16.0,
+      "Link": "https://arxiv.org/abs/2407.16364"
+    },
+    {
+      "Model": "LLaVAR",
+      "Open Source": "Yes",
+      "Text Recognition": 37.3,
+      "Text Referring": 0.0,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 1.0,
+      "Element Parsing": 9.9,
+      "Mathematical Calculation": 12.3,
+      "Visual Text Understanding": 34.6,
+      "Knowledge Reasoning": 27.0,
+      "Average Score": 15.3,
+      "Link": "https://arxiv.org/abs/2306.17107"
+    },
+    {
+      "Model": "UReader",
+      "Open Source": "Yes",
+      "Text Recognition": 22.4,
+      "Text Referring": 0.1,
+      "Text Spotting": 0.0,
+      "Relation Extraction": 0.0,
+      "Element Parsing": 9.2,
+      "Mathematical Calculation": 7.9,
+      "Visual Text Understanding": 41.0,
+      "Knowledge Reasoning": 29.1,
+      "Average Score": 13.7,
+      "Link": "https://arxiv.org/abs/2310.05126"
+    }
+  ]
+}

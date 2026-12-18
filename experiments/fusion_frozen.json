@@ -1,0 +1,37 @@
+{
+  "pool": {
+    "method": "z",
+    "weights": {
+      "nf40": 9,
+      "image": 9,
+      "nf_caption": 2
+    }
+  },
+  "rank": {
+    "method": "z",
+    "weights": {
+      "nf30": 7,
+      "image": 13
+    }
+  },
+  "depth": 20,
+  "alpha": 0.25,
+  "keep_first": true,
+  "batch_size": 4,
+  "ids_sha256": "7bd34a1bfe099dd738d20393d45ea213fc5503fd1498d6d1b044ac144d11dfce",
+  "candidate_count": 100,
+  "fetch": 4,
+  "selection": "dev known Hit@100, then mean(Hit@1,Hit@4,MRR@10,NDCG@4)",
+  "backbone": {
+    "model": "nf4",
+    "vlm": "qwen3vl4_q4_balanced_cyr_small",
+    "ocr": "v5_mobile_cyr_small_original_512_cpu",
+    "method": "mix40"
+  },
+  "visual": "mistral-image-448-1024",
+  "grids": {
+    "grid.csv": "eb3991b143307047af9d67c347f576d6e833be074192ae8a88ec82310cba5ef2",
+    "ranking_grid.csv": "b09d5836c8aa574f7c26491b14a5baa4e5b09db3a53150a6fe8f5ef4d66e2f5e",
+    "edge_grid.csv": "7dfb8c9606beab537ae544e9ae2febd7977786c8a68a75b2ed77b1d118a2ffb6"
+  }
+}

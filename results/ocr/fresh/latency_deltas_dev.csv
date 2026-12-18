@@ -1,0 +1,4 @@
+series,variant,baseline,mean_diff_ms,ci025,ci975,ratio_of_means,faster_images
+latency_medium_rows_dev,v5_mobile_cyr_medium_original_512_cpu,v5_mobile_cyr_small_original_512_cpu,424.0628097583567,332.83702247359906,526.941350687238,3.0910003776628905,1
+latency_rows_dev,v5_mobile_cyr_small_dynamic_original_512_cpu,v5_mobile_cyr_small_original_512_cpu,5.780300038880646,-2.9049505312554516,14.370559845641287,1.0271352219471384,25
+latency_rows_dev,v5_mobile_cyr_small_int8_original_512_cpu,v5_mobile_cyr_small_original_512_cpu,-0.2906161611513703,-7.782765682260333,7.719501586503843,0.9986357223705993,33

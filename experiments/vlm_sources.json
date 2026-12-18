@@ -1,0 +1,38 @@
+{
+  "mdp.json": {
+    "url": "https://huggingface.co/spaces/Delores-Lin/MDPBench-leaderboard/raw/6bfa827607a57a39aa06d13df982a3cd8b69e0a9/leaderboard.json",
+    "sha256": "463772c760ab9e05508633743e38c38343bdf1d74e969410c28faa25d6d6fa90"
+  },
+  "pure.json": {
+    "url": "https://huggingface.co/spaces/zhihengli-casia/PureDocBench-Leaderboard/raw/34c5e68810789a669131fdc401c5c34680de4741/data/leaderboard.json",
+    "sha256": "81891eb3ba004f05a73bd040127df52dd03fd2a479576b4e220bf46ad2d910bd"
+  },
+  "mera-multi.html": {
+    "url": "https://mera.a-ai.ru/ru/multi/leaderboard",
+    "sha256": "c117f095d4ccba62d794434bc53716720dbf598dd9ecfbc26712f02d60b24b77"
+  },
+  "arena.parquet": {
+    "url": "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/resolve/9c49d29675fecb931b3b50f51d2730fe62fd5dc0/vision/latest-00000-of-00001.parquet",
+    "sha256": "156e7af3f9c4a71b440f7f126c447a8660dd1e11cd6f45f1c8d18e05cff867ef"
+  },
+  "decision.parquet": {
+    "url": "https://huggingface.co/datasets/multimodalart/decision-index-vision-leaderboard/resolve/037e0913f9634a0944f79b6009431b0685886854/leaderboard.parquet",
+    "sha256": "d42c22aceb11e87d2643ab683b51b00568fc5981265e4eda74f11e7391b488ba"
+  },
+  "decision-bm.parquet": {
+    "url": "https://huggingface.co/datasets/multimodalart/decision-index-vision-leaderboard/resolve/037e0913f9634a0944f79b6009431b0685886854/benchmarks.parquet",
+    "sha256": "16ecce0e2a3a1b35b31aea5b6a1624ebc7cc482ffec0f750ac2cd2ec2961b5ed"
+  },
+  "lfm3nov.md": {
+    "url": "https://huggingface.co/LiquidAI/LFM3-VL-2B/raw/71d8e745d97c224984e0f20412f532a5ce9dfd3e/README.md",
+    "sha256": "004851409c73e3204e0a3ba013def05f732a99444d42a1a5814db49a09ae0a98"
+  },
+  "openhallu.js": {
+    "url": "https://huggingface.co/spaces/MM-Hallu/OpenHallu/raw/1fbaf8ccce4eca0c524abe693bf879027a05b247/assets/index-BODaJuEK.js",
+    "sha256": "a1639baccaf29d815c3d2fbc27b5c61b1a2edf3661ab97628e27185b843e4ec1"
+  },
+  "affective.json": {
+    "url": "https://huggingface.co/spaces/ACG-AMU/affective-vlm-leaderboard/raw/469787921272f07d96009a3770d397d35ad3ddc4/leaderboard.json",
+    "sha256": "1254076a7b829d0b6f2c44d3a049d9fcb7774221b7933d7b32faed4724276dd9"
+  }
+}

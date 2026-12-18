@@ -1,0 +1,31 @@
+{
+  "model": "cyr_small",
+  "device": "cpu",
+  "batch": 8,
+  "threads": 2,
+  "limit": 512,
+  "mode": "original",
+  "workers": 1,
+  "version": 1,
+  "det_params": {},
+  "detector": "PP-OCRv5_mobile_det",
+  "recognizer": "PP-OCRv6_small_rec_cyrillic_onnx",
+  "min_width": 640,
+  "padding": 1.5,
+  "models": {
+    "PP-OCRv5_mobile_det/inference.pdiparams": "afa1820cb16c1fd0dad589d0f8b389139061c1ef6d68019685fd07be997dda5b",
+    "PP-OCRv5_mobile_det/inference.json": "05feef1acb00aa4cd7362b15f7f501fc4f99d7b1fa73c1c871e0c7b1504b0f5c",
+    "PP-OCRv5_mobile_det/inference.yml": "98069072e1b6b37d727fd9d9f11725faa46d6ea0de012f2ed26caea011c37699",
+    "PP-OCRv6_small_rec_cyrillic_onnx/inference.onnx": "2a65cb1e61be839195045783d6d85413374232cbaa7c9713a0c163c0ebf76e53",
+    "PP-OCRv6_small_rec_cyrillic_onnx/inference.yml": "37370895cba74f07da393c4f099a4f8967bb478b068cf541769ab083aae2b822"
+  },
+  "libraries": {
+    "paddleocr": "3.3.2",
+    "paddlex": "3.3.13",
+    "paddlepaddle": "3.2.2",
+    "onnxruntime": "1.32.0",
+    "numpy": "2.5.5",
+    "pyarrow": "26.0.1",
+    "opencv": "5.1.0"
+  }
+}

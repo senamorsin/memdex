@@ -1,0 +1,16 @@
+{
+  "model": "Snowflake/snowflake-arctic-embed-l-v2.0",
+  "revision": "edc2df7b6c25794b340229ca082e7c78782e6374",
+  "task": "RiaNewsRetrievalHardNegatives.v2",
+  "split": "test",
+  "subset": "default",
+  "hf_score": 0.82361,
+  "path": "results/Snowflake__snowflake-arctic-embed-l-v2.0/edc2df7b6c25794b340229ca082e7c78782e6374/RiaNewsRetrievalHardNegatives.v2.json",
+  "commit": "8e4773d5466a2f89d60718700c576f04c9f7baaf",
+  "date": "2025-11-28",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "2.1.7",
+  "dataset_revision": "d42860a6c15f0a2c4485bda10c6e5b641fdfe479",
+  "sha256": "055b431143582fcc5cdf1dfbe64711b57bd50d31e5c1640296575aa36a821bc0"
+}

@@ -1,0 +1,16 @@
+{
+  "model": "sshalimov04/ru-reranker-edge-150m",
+  "revision": "d3f4bbf84c4f180696a06a1565981ea37c65fc06",
+  "task": "MIRACLReranking",
+  "split": "dev",
+  "subset": "ru",
+  "hf_score": 0.68479,
+  "path": "results/sshalimov04__ru-reranker-edge-150m/d3f4bbf84c4f180696a06a1565981ea37c65fc06/MIRACLReranking.json",
+  "commit": "476d40d469258b008d315e666f5b5aedf7e64494",
+  "date": "2026-09-06",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "2.20.10",
+  "dataset_revision": "d11a14c74e8bd448cedab0c1d9a720040535f228",
+  "sha256": "a128a52df427b873c7c3512e32751acfae4c2a8e77ad1ffcc4e631a890441cb5"
+}

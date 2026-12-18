@@ -1,0 +1,229 @@
+{
+  "software": {
+    "torch": "2.15.0",
+    "transformers": "5.27.1",
+    "onnxruntime": "1.32.0",
+    "numpy": "2.4.1",
+    "pyarrow": "26.0.1",
+    "bm25s": "0.3.17",
+    "pymorphy3": "2.0.6",
+    "tokenizers": "0.23.3"
+  },
+  "models": {
+    "bge": {
+      "repo": "BAAI/bge-m3",
+      "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+      "precision": "FP16",
+      "pooling": "CLS",
+      "dimension": 1024,
+      "sha256": {
+        "tokenizer_config.json": "a62b2b6784f990259fddef5f16388693a8043be4f69179e6a5257eeb3f9abac4",
+        "config_sentence_transformers.json": "1eef72430e7194a1e59680e635aed81ffa083f05668dbc5bb1c56c04c0999c38",
+        "config.json": "26159e7ad065073448460117eb24b7a4572f6f4e78eadff65dc0a11c052449fa",
+        "pytorch_model.bin": "b5e0ce3470abf5ef3831aa1bd5553b486803e83251590ab7ff35a117cf6aad38",
+        "tokenizer.json": "21106b6d7dab2952c1d496fb21d5dc9db75c28ed361a05f5020bbba27810dd08",
+        "special_tokens_map.json": "8c785abebea9ae3257b61681b4e6fd8365ceafde980c21970d001e834cf10835",
+        "modules.json": "84e40c8e006c9b1d6c122e02cba9b02458120b5fb0c87b746c41e0207cf642cf",
+        "sentencepiece.bpe.model": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865",
+        "sentence_bert_config.json": "eb9b44b13c0f52a3b3685c3b1cbdea1ba8b04bea123b98f61610048940776eb1",
+        "onnx/tokenizer_config.json": "7e4c1cc848840aeccdd763458c18dd525eb0f795c992e00ebe9c28554e7db2d4",
+        "onnx/config.json": "f24afd5de914fba8c668426c43d208a1a54022500c63b2c160be20891686fce8",
+        "onnx/tokenizer.json": "6710678b12670bc442b99edc952c4d996ae309a7020c1fa0096dd245c2faf790",
+        "onnx/special_tokens_map.json": "8c785abebea9ae3257b61681b4e6fd8365ceafde980c21970d001e834cf10835",
+        "1_Pooling/config.json": "e54c164a07274f2eb45bb724f54a79d1efcc90c41573887cd9a29aeee0597352"
+      }
+    },
+    "bgecpu": {
+      "repo": "BAAI/bge-m3",
+      "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+      "precision": "FP32",
+      "pooling": "CLS",
+      "dimension": 1024,
+      "sha256": {
+        "tokenizer_config.json": "a62b2b6784f990259fddef5f16388693a8043be4f69179e6a5257eeb3f9abac4",
+        "config_sentence_transformers.json": "1eef72430e7194a1e59680e635aed81ffa083f05668dbc5bb1c56c04c0999c38",
+        "config.json": "26159e7ad065073448460117eb24b7a4572f6f4e78eadff65dc0a11c052449fa",
+        "pytorch_model.bin": "b5e0ce3470abf5ef3831aa1bd5553b486803e83251590ab7ff35a117cf6aad38",
+        "tokenizer.json": "21106b6d7dab2952c1d496fb21d5dc9db75c28ed361a05f5020bbba27810dd08",
+        "special_tokens_map.json": "8c785abebea9ae3257b61681b4e6fd8365ceafde980c21970d001e834cf10835",
+        "modules.json": "84e40c8e006c9b1d6c122e02cba9b02458120b5fb0c87b746c41e0207cf642cf",
+        "sentencepiece.bpe.model": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865",
+        "sentence_bert_config.json": "eb9b44b13c0f52a3b3685c3b1cbdea1ba8b04bea123b98f61610048940776eb1",
+        "onnx/tokenizer_config.json": "7e4c1cc848840aeccdd763458c18dd525eb0f795c992e00ebe9c28554e7db2d4",
+        "onnx/config.json": "f24afd5de914fba8c668426c43d208a1a54022500c63b2c160be20891686fce8",
+        "onnx/tokenizer.json": "6710678b12670bc442b99edc952c4d996ae309a7020c1fa0096dd245c2faf790",
+        "onnx/special_tokens_map.json": "8c785abebea9ae3257b61681b4e6fd8365ceafde980c21970d001e834cf10835",
+        "1_Pooling/config.json": "e54c164a07274f2eb45bb724f54a79d1efcc90c41573887cd9a29aeee0597352"
+      }
+    },
+    "bge8": {
+      "repo": "BAAI/bge-m3",
+      "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+      "precision": "dynamic Linear INT8",
+      "pooling": "CLS",
+      "dimension": 1024,
+      "sha256": {
+        "tokenizer_config.json": "a62b2b6784f990259fddef5f16388693a8043be4f69179e6a5257eeb3f9abac4",
+        "config_sentence_transformers.json": "1eef72430e7194a1e59680e635aed81ffa083f05668dbc5bb1c56c04c0999c38",
+        "config.json": "26159e7ad065073448460117eb24b7a4572f6f4e78eadff65dc0a11c052449fa",
+        "pytorch_model.bin": "b5e0ce3470abf5ef3831aa1bd5553b486803e83251590ab7ff35a117cf6aad38",
+        "tokenizer.json": "21106b6d7dab2952c1d496fb21d5dc9db75c28ed361a05f5020bbba27810dd08",
+        "special_tokens_map.json": "8c785abebea9ae3257b61681b4e6fd8365ceafde980c21970d001e834cf10835",
+        "modules.json": "84e40c8e006c9b1d6c122e02cba9b02458120b5fb0c87b746c41e0207cf642cf",
+        "sentencepiece.bpe.model": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865",
+        "sentence_bert_config.json": "eb9b44b13c0f52a3b3685c3b1cbdea1ba8b04bea123b98f61610048940776eb1",
+        "onnx/tokenizer_config.json": "7e4c1cc848840aeccdd763458c18dd525eb0f795c992e00ebe9c28554e7db2d4",
+        "onnx/config.json": "f24afd5de914fba8c668426c43d208a1a54022500c63b2c160be20891686fce8",
+        "onnx/tokenizer.json": "6710678b12670bc442b99edc952c4d996ae309a7020c1fa0096dd245c2faf790",
+        "onnx/special_tokens_map.json": "8c785abebea9ae3257b61681b4e6fd8365ceafde980c21970d001e834cf10835",
+        "1_Pooling/config.json": "e54c164a07274f2eb45bb724f54a79d1efcc90c41573887cd9a29aeee0597352"
+      }
+    },
+    "arctic": {
+      "repo": "Snowflake/snowflake-arctic-embed-l-v2.0",
+      "revision": "ac6544c8a46e00af67e330e85a9028c66b8cfd9a",
+      "precision": "ONNX INT8",
+      "pooling": "CLS",
+      "dimension": 1024,
+      "sha256": {
+        "tokenizer_config.json": "cb058b4c5c0c08738eb028c2ae82ed55cd84ce8999ece76b13472af80f0f77f1",
+        "config.json": "706f5d1eb9ddf64b5d3067c562b893b80ad1022db7f68c20eb07ff24d33b6c15",
+        "hf.json": "5e85c3de6db96dcc9f6ed40a907e533df620344e35da25757570c42e2895e576",
+        "tokenizer.json": "39feb9863a378165ab9c5c689047203d789422966c0c58721c5309fd039a8edc",
+        "model_int8.onnx": "4b164a8bd09dd9806e035bdf3c34a2d81848b3db9642ba2e342b8367c00872d8",
+        "special_tokens_map.json": "8c785abebea9ae3257b61681b4e6fd8365ceafde980c21970d001e834cf10835",
+        "sentencepiece.bpe.model": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865"
+      }
+    },
+    "e5": {
+      "repo": "intfloat/multilingual-e5-small",
+      "revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+      "precision": "ONNX QINT8",
+      "pooling": "mean",
+      "dimension": 384,
+      "sha256": {
+        "tokenizer_config.json": "a1d6bc8734a6f635dc158508bef000f8e2e5a759c7d92f984b2c86e5ff53425b",
+        "config.json": "69137736cab8b8903a07fe8afaafdda25aac55415a12a55d1bffa9f581abf959",
+        "hf.json": "8fad14ae7c0d075422bc851a459f6111baf3bfc4a9b4a1d7c70de9a8b9967ec3",
+        "tokenizer.json": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+        "special_tokens_map.json": "d05497f1da52c5e09554c0cd874037a083e1dc1b9cfd48034d1c717f1afc07a7",
+        "model_qint8_avx512_vnni.onnx": "dd476dd0c2514e9b9be83aeb3853fac0763e0bdf4a71645407587d77c48a2d88",
+        "sentencepiece.bpe.model": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865"
+      }
+    },
+    "giga": {
+      "repo": "ai-sage/Giga-Embeddings-instruct-480M-0826",
+      "revision": "1763d603adac8057bd6482a708001b0ed2e0a903",
+      "precision": "BF16",
+      "pooling": "mean",
+      "dimension": 1024,
+      "sha256": {
+        "tokenizer_config.json": "57981f331fd010c7be87f58e7570b2061dd14d98be53063ad8972e9c4db0b644",
+        "config.json": "99968b29efb4dafdd3ba88da19677a2b7046b6c761d8f9deb078c4eed49ddfeb",
+        "tokenizer.json": "0870f9c0f06a677f7e939e7765ae3a5d9582f2a6d7e7258176ecd1a3eab96cef",
+        "configuration_gigarembed.py": "96e135d1ca3ae77d456b7bbc4973d74277b495f3e664e0c12855f2d642e14b5d",
+        "model.safetensors": "9ce03c6c5ae02baebb42ce3015b6f3e628c5fec7b7745bc2490f6ff961a654a5",
+        "special_tokens_map.json": "82d96d7a9e6ced037f12394b7ea6a5b02e6ca87e0d11edaa8d60d9be857ce7db",
+        "modeling_gigarembed.py": "2e3160131a46ab8a65649d514a84fc2a2002404c106c2e81548883c062a63418"
+      }
+    },
+    "kasya": {
+      "repo": "Quakeer444/Kasya-embed-150M",
+      "revision": "852321007b9259b88526f6146ca6ed85a1acf139",
+      "precision": "ONNX W8A32",
+      "pooling": "mean + linear",
+      "dimension": 768,
+      "sha256": {
+        "model.fp16.safetensors": "d8e478512ba8ee5c4d99c104fc81a0f1a9cd2c073ef09f5a4ed09df0dbd27595",
+        "tokenizer_config.json": "0baf4a16a8d0a19e36c8219910a5597ae93efba99458df95b9b2cb2380219c6c",
+        "config.json": "8324cc9eafaf5e883752eb8980cd3573c9e16a685016340e65429439d0c6eee1",
+        "tokenizer.json": "80b5e9920825385afbd78c184405ecb611a710d542f99dff7798dd7474f4c4da",
+        "special_tokens_map.json": "2ea3c1eb27baf06d75115d453c067c1832d7101a97243b298a4af8d59c916d62",
+        "model_int8_weights.onnx": "c25dedb01d5b1de26639a205ab890b3e4a7141bd4a18d31eb5a964851a686280",
+        "2_Dense/config.json": "5c98b47ce72d9e9bbb9133fd382bad92275e0d2a77441782bb05604668ccbcad",
+        "2_Dense/model.safetensors": "e58a11994534a4a899e1db67c24bfb62d6271e6c8d4ddf9a34b2aad93858d384"
+      }
+    },
+    "kasya16": {
+      "repo": "Quakeer444/Kasya-embed-150M",
+      "revision": "852321007b9259b88526f6146ca6ed85a1acf139",
+      "precision": "FP16",
+      "pooling": "mean + linear",
+      "dimension": 768,
+      "sha256": {
+        "model.fp16.safetensors": "d8e478512ba8ee5c4d99c104fc81a0f1a9cd2c073ef09f5a4ed09df0dbd27595",
+        "tokenizer_config.json": "0baf4a16a8d0a19e36c8219910a5597ae93efba99458df95b9b2cb2380219c6c",
+        "config.json": "8324cc9eafaf5e883752eb8980cd3573c9e16a685016340e65429439d0c6eee1",
+        "tokenizer.json": "80b5e9920825385afbd78c184405ecb611a710d542f99dff7798dd7474f4c4da",
+        "special_tokens_map.json": "2ea3c1eb27baf06d75115d453c067c1832d7101a97243b298a4af8d59c916d62",
+        "model_int8_weights.onnx": "c25dedb01d5b1de26639a205ab890b3e4a7141bd4a18d31eb5a964851a686280",
+        "2_Dense/config.json": "5c98b47ce72d9e9bbb9133fd382bad92275e0d2a77441782bb05604668ccbcad",
+        "2_Dense/model.safetensors": "e58a11994534a4a899e1db67c24bfb62d6271e6c8d4ddf9a34b2aad93858d384"
+      }
+    },
+    "mini": {
+      "repo": "sergeyzh/rubert-mini-frida",
+      "revision": "bca23f9a824edac256234f60193345cf299356e1",
+      "precision": "FP16",
+      "pooling": "mean",
+      "dimension": 312,
+      "sha256": {
+        "tokenizer_config.json": "3e741fa769b1f026ea1752f224a73c78d74053c2de6871155c8d54d94b5c0894",
+        "config.json": "f50373ed9239505d535398ccba70e3e7185ccbe3f32831cc9aa56051c4c9c772",
+        "tokenizer.json": "139995a730139fb2158226e69c5879159c020a71c33c87d65124914663f618ad",
+        "model.safetensors": "4f7f7e9866e57e7f19f76d3960373177f30c6ac627a8c6a677472d526f44d1cd",
+        "special_tokens_map.json": "5aa43c2f985a25296d5a5ce621c2f77376ca8091a47993c492fd5460b895b140",
+        "vocab.txt": "922e683050fe99b6c458e2cde448bd7e090846afe5f4a66db5207b139d5a226f"
+      }
+    },
+    "qv": {
+      "repo": "Qwen/Qwen3-VL-Embedding-2B",
+      "revision": "9f2f7e710d6d81056aa5c0a4f04764fec6bb7bda",
+      "precision": "BF16",
+      "pooling": "last attended token",
+      "dimension": 2048,
+      "sha256": {
+        "tokenizer_config.json": "355f2b4e5bad7b01f11ef6cb68ebc176f61b95c3276092ea225b1bea0e01e95c",
+        "config_sentence_transformers.json": "ab0d95430e4a88750bf613c7bea69cf878818a77c4047150599e1b586a7e8ab0",
+        "config.json": "9172f55b0b9cce70b7f67b10c58a408ccf3ec15c587e6efd4d5f41631237fded",
+        "added_tokens.json": "c0284b582e14987fbd3d5a2cb2bd139084371ed9acbae488829a1c900833c680",
+        "video_preprocessor_config.json": "59c5c9eb52182eb14c06ffb10ca9effd29adce5f238a95de23ca14a38dbd2cb1",
+        "chat_template.jinja": "a47e6afb389f86f45be7810f17d2686fd42b2bec7ba6e6958abf85845af258c5",
+        "tokenizer.json": "def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a",
+        "model.safetensors": "c73fa9caeddeb3ff831d46c085a7a5708343248ca777e90f2d486964464509c1",
+        "special_tokens_map.json": "76862e765266b85aa9459767e33cbaf13970f327a0e88d1c65846c2ddd3a1ecd",
+        "modules.json": "fa7d796a215e1b2416773062891923b191fc5a4849bc44e322997433c90f459c",
+        "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+        "merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+        "preprocessor_config.json": "d75c1f9f474add87cb0188d43c4fbf5c232d2af64f156fcefc5311089049100d",
+        "sentence_bert_config.json": "2c9dac0bf11e4282254502891eb84082debd7a68a775564c75303392f63787f8",
+        "scripts/qwen3_vl_embedding.py": "8ffa74a1a6bb759610c57865ea416fd4daf9936cb787520e1112a3e1d547f36a",
+        "1_Pooling/config.json": "de764e01a063fc5f2e96100099bf745695edaaf904107fb3d24fbf4b106f488b"
+      }
+    },
+    "nf4": {
+      "repo": "iMiW/Giga-Embeddings-instruct-4bit-nf4",
+      "revision": "5293b92a33f94e5ee52707af4b37e5b7fb13b835",
+      "precision": "NF4",
+      "pooling": "latent attention",
+      "dimension": 2048,
+      "sha256": {
+        "tokenizer_config.json": "a903febd7a49167f53e7e30abd4be00c407b24ea2e0afd241c3472105708048c",
+        "config.json": "63eec367c72db19c1b4232e0ba9d26808b020e897ce373b27b124527aabce97e",
+        "tokenizer.json": "0ec0a1cffcc9192f5ee3d7b273673a062918055238bda3d23cfb6d2512e947ff",
+        "configuration_gigarembed.py": "0b34786d1c8ee25c2df02d427657a89b2bfad4c4cf8f4858f2007bb223668962",
+        "model.safetensors": "4fde33de39f7749887f5487b85af2672683bf875d68b40c46039b1ac435691e2",
+        "special_tokens_map.json": "7df9ebc543a0f1a8ac54fd979387f97e324f99c8339da718243fd58889ee8060",
+        "modeling_gigarembed.py": "823a719bae64cc7d032e24592f6ccca417a9fed2d672dbc670a4487ed9897e46"
+      }
+    }
+  },
+  "encoding": {
+    "batch": 32,
+    "query_batch": 1,
+    "max_length": 256,
+    "dtype": "float32",
+    "l2": true
+  },
+  "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 595.112.07, 8151 MiB"
+}

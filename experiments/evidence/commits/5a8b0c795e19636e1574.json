@@ -1,0 +1,16 @@
+{
+  "model": "Snowflake/snowflake-arctic-embed-l-v2.0",
+  "revision": "edc2df7b6c25794b340229ca082e7c78782e6374",
+  "task": "RuBQRetrieval",
+  "split": "test",
+  "subset": "default",
+  "hf_score": 0.71543,
+  "path": "results/Snowflake__snowflake-arctic-embed-l-v2.0/edc2df7b6c25794b340229ca082e7c78782e6374/RuBQRetrieval.json",
+  "commit": "bbfb3059169b857d26baf5a1ca803377abcca060",
+  "date": "2025-01-03",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "1.18.0",
+  "dataset_revision": "e19b6ffa60b3bc248e0b41f4cc37c26a55c2a67b",
+  "sha256": "bf54a5734cce9dd35370436203df2dca8c529eccbe1bdfd41b67cdbe98b59a1f"
+}

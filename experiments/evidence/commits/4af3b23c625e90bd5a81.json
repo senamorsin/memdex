@@ -1,0 +1,16 @@
+{
+  "model": "mistralai/Mistral-Multimodal-Embed-1B",
+  "revision": "bfdaf7bd6fd65a1c3c5cbb3cecf884ce153751ff",
+  "task": "XM3600T2IRetrieval",
+  "split": "test",
+  "subset": "ru",
+  "hf_score": 0.87352,
+  "path": "results/mistralai__Mistral-Multimodal-Embed-1B/bfdaf7bd6fd65a1c3c5cbb3cecf884ce153751ff/XM3600T2IRetrieval.json",
+  "commit": "dc5568aed4d0351d48384b63f8ef3444069ffd98",
+  "date": "2026-12-12",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "2.28.2",
+  "dataset_revision": "963e5fcdc6b2f222360cec3df3869cc9b8343cb0",
+  "sha256": "dfacca064be3c9569e5ae9f01a50e74cd2d753807ade0ce6f38413de43baef80"
+}

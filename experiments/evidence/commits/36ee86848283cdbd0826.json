@@ -1,0 +1,16 @@
+{
+  "model": "ai-sage/Giga-Embeddings-instruct-10B-A1.8B-0826",
+  "revision": "025be2d75c0f5d978c4945749e8125f12cf6e9d9",
+  "task": "MIRACLReranking",
+  "split": "dev",
+  "subset": "ru",
+  "hf_score": 0.68174,
+  "path": "results/ai-sage__Giga-Embeddings-instruct-10B-A1.8B-0826/025be2d75c0f5d978c4945749e8125f12cf6e9d9/MIRACLReranking.json",
+  "commit": "3e824bae476b65be63f365dd2b667968ec3f395d",
+  "date": "2026-08-24",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "2.12.26",
+  "dataset_revision": "d11a14c74e8bd448cedab0c1d9a720040535f228",
+  "sha256": "1e8b9d79c88900f73339b8c2023fa13468e26649ffab3754ff64b07b96f40675"
+}

@@ -1,0 +1,16 @@
+{
+  "model": "intfloat/multilingual-e5-small",
+  "revision": "fd1525a9fd15316a2d503bf26ab031a61d056e98",
+  "task": "MIRACLRetrievalHardNegatives.v2",
+  "split": "dev",
+  "subset": "ru",
+  "hf_score": 0.59967,
+  "path": "results/intfloat__multilingual-e5-small/fd1525a9fd15316a2d503bf26ab031a61d056e98/MIRACLRetrievalHardNegatives.v2.json",
+  "commit": "f9f2f14513ddaf8998ecc404dfd69be511a65958",
+  "date": "2026-03-24",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "1.39.1",
+  "dataset_revision": "95c8db7d4a6e9c1d8a60601afd63d553ae20a2eb",
+  "sha256": "c4df464ef7c3d2e9120182ea4a313d0c394201e819ce2742e25589d8fb78b658"
+}

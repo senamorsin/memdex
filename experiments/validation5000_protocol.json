@@ -1,0 +1,12 @@
+{
+  "frozen": {"depth":20, "alpha":0.25, "keep_first":true},
+  "candidates": ["edge", "bge", "chopper", "jina"],
+  "dev_search": {
+    "alpha": [0.0,0.10,0.25,0.40,0.55,0.75,1.0],
+    "keep_first": [true,false],
+    "metrics": ["hit@1","hit@4","hit@12","mrr@10","ndcg@10"],
+    "objective": "Equal-weight arithmetic mean across these metrics on all 3000 dev queries. Hit@100 invariant. Exact ties favour a lower weight and then the locked first position. Report latency separately.",
+    "depth": 20
+  },
+  "test": "All 2000 held-out queries and separately the 210 with a visual check. Only the original target ID is judged. This is a new exploratory dev grid after the initial frozen Edge measurement."
+}

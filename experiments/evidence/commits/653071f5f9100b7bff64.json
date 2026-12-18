@@ -1,0 +1,16 @@
+{
+  "model": "royokong/e5-v",
+  "revision": "0c1f22679417b3ae925d779442221c40cd1861ab",
+  "task": "XFlickr30kCoT2IRetrieval",
+  "split": "test",
+  "subset": "ru",
+  "hf_score": 0.87573,
+  "path": "results/royokong__e5-v/0c1f22679417b3ae925d779442221c40cd1861ab/XFlickr30kCoT2IRetrieval.json",
+  "commit": "de7d977ae8cf3f189e721516af2b0e83b9542636",
+  "date": "2025-02-23",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "1.14.15",
+  "dataset_revision": "0af2c2eba58b27a71898787e286be04befdd7a20",
+  "sha256": "9e51159abb9042ba8b6319144093fb3f197952825b1cfce11c0dfffa31b97aaf"
+}

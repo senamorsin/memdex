@@ -1,0 +1,16 @@
+{
+  "model": "Snowflake/snowflake-arctic-embed-l-v2.0",
+  "revision": "edc2df7b6c25794b340229ca082e7c78782e6374",
+  "task": "MIRACLRetrievalHardNegatives.v2",
+  "split": "dev",
+  "subset": "ru",
+  "hf_score": 0.67478,
+  "path": "results/Snowflake__snowflake-arctic-embed-l-v2.0/edc2df7b6c25794b340229ca082e7c78782e6374/MIRACLRetrievalHardNegatives.v2.json",
+  "commit": "8e4773d5466a2f89d60718700c576f04c9f7baaf",
+  "date": "2025-11-28",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "1.39.1",
+  "dataset_revision": "95c8db7d4a6e9c1d8a60601afd63d553ae20a2eb",
+  "sha256": "d40606b9aa2cf5e70eca7f27116985108600845c4797aae7506056db3359f823"
+}

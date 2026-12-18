@@ -1,0 +1,8 @@
+{
+  "model": "nf4",
+  "vlm": "qwen3vl4_q4_balanced_cyr_small",
+  "ocr": "v5_mobile_cyr_small_original_512_cpu",
+  "mix": 40,
+  "top_k": 20,
+  "alpha": 0.25
+}

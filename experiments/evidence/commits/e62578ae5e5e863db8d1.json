@@ -1,0 +1,16 @@
+{
+  "model": "intfloat/multilingual-e5-small",
+  "revision": "fd1525a9fd15316a2d503bf26ab031a61d056e98",
+  "task": "RuBQRetrieval",
+  "split": "test",
+  "subset": "default",
+  "hf_score": 0.68529,
+  "path": "results/intfloat__multilingual-e5-small/fd1525a9fd15316a2d503bf26ab031a61d056e98/RuBQRetrieval.json",
+  "commit": "6fbbd2e05d759b7e9d08e04093d0116197f5353d",
+  "date": "2024-12-20",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "1.19.4",
+  "dataset_revision": "e19b6ffa60b3bc248e0b41f4cc37c26a55c2a67b",
+  "sha256": "147960bfe8ce13c38aea79d0dc7ac03151804198f573c625d2483920c79f1437"
+}

@@ -1,0 +1,46 @@
+{
+  "snapshot": "35c69fc442c92fd9d208e74ac679b8989cea2751",
+  "api": "https://huggingface.co/api/datasets/metrika-labs/ru-ocr-benchmark-hard/tree/35c69fc442c92fd9d208e74ac679b8989cea2751/{split}?expand=true",
+  "files": [
+    {
+      "path": "crops/images",
+      "type": "directory",
+      "oid": "772118ca94b4fa9f8f59a46e815f517436e04233",
+      "sha256": null,
+      "revision": "0b94b3042f616ccce008e6c64099795f6c8e8895",
+      "date": "2026-11-19T10:24:05.000Z"
+    },
+    {
+      "path": "crops/metadata.csv",
+      "type": "file",
+      "oid": "07a909d155feb6234c14d72be680ee1666deb04b",
+      "sha256": null,
+      "revision": "0b94b3042f616ccce008e6c64099795f6c8e8895",
+      "date": "2026-11-19T10:24:05.000Z"
+    },
+    {
+      "path": "pages/images",
+      "type": "directory",
+      "oid": "0eaa37658013e1ea5329c6fd8424cad199d542ea",
+      "sha256": null,
+      "revision": "0b94b3042f616ccce008e6c64099795f6c8e8895",
+      "date": "2026-11-19T10:24:05.000Z"
+    },
+    {
+      "path": "pages/geometry.json",
+      "type": "file",
+      "oid": "2271ea473c97a0f95516692899c1e2d9ef8027f3",
+      "sha256": "81c912605cf6bf72914e24307a0da42be2540998325c6fcb68a929b3418ad6e4",
+      "revision": "0b94b3042f616ccce008e6c64099795f6c8e8895",
+      "date": "2026-11-19T10:24:05.000Z"
+    },
+    {
+      "path": "pages/metadata.parquet",
+      "type": "file",
+      "oid": "3ff9d7cc049cadf6b258f89d8496f3ac26051618",
+      "sha256": "7720cc978c6ec1cda4e2e768574920c566f605c639edd378e19400b753fcb95b",
+      "revision": "0b94b3042f616ccce008e6c64099795f6c8e8895",
+      "date": "2026-11-19T10:24:05.000Z"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+{"status": "ok", "images": 5000, "reviewed_positives": 528, "previous_index_5000_overlap": 919, "generated_style": {"count": 5000, "median_words": 4.0, "at_most_three_words": 2018, "at_most_three_fraction": 0.4036}, "user_style_unique": {"count": 112, "median_words": 1.0, "at_most_three_words": 105, "at_most_three_fraction": 0.9375}}

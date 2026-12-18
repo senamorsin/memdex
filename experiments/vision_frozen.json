@@ -1,0 +1,8 @@
+{
+  "method": "visual-mix40-768-2048",
+  "mode": "mix40",
+  "side": 768,
+  "dimension": 2048,
+  "within_budget": true,
+  "ocr": "v5_mobile_cyr_small_original_512_cpu"
+}

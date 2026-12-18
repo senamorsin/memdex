@@ -1,0 +1,16 @@
+{
+  "model": "sshalimov04/ru-reranker-edge-150m",
+  "revision": "d3f4bbf84c4f180696a06a1565981ea37c65fc06",
+  "task": "RuBQReranking",
+  "split": "test",
+  "subset": "default",
+  "hf_score": 0.7706,
+  "path": "results/sshalimov04__ru-reranker-edge-150m/d3f4bbf84c4f180696a06a1565981ea37c65fc06/RuBQReranking.json",
+  "commit": "476d40d469258b008d315e666f5b5aedf7e64494",
+  "date": "2026-09-06",
+  "verified": true,
+  "matching_metrics": "map_at_100 map_at_1000",
+  "version": "2.20.10",
+  "dataset_revision": "e8233e2234f8b24ab47f203b69d1161c3c0bc5a1",
+  "sha256": "277ca01376f0172c696f9f671f1f8de879ddb461ead733e8f900bcbae1f035ad"
+}

@@ -1,0 +1,16 @@
+{
+  "model": "BAAI/bge-m3",
+  "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+  "task": "MIRACLRetrievalHardNegatives.v2",
+  "split": "dev",
+  "subset": "ru",
+  "hf_score": 0.70322,
+  "path": "results/BAAI__bge-m3/5617a9f61b028005a4858fdac845db406aefb181/MIRACLRetrievalHardNegatives.v2.json",
+  "commit": "b4f69286a83c04dcb4f5822ee0f8c7ae89e779cd",
+  "date": "2026-03-27",
+  "verified": true,
+  "matching_metrics": "ndcg_at_10",
+  "version": "1.39.1",
+  "dataset_revision": "95c8db7d4a6e9c1d8a60601afd63d553ae20a2eb",
+  "sha256": "b9657621658f4f0bd0374a867e1afd5cdbc1efba4418c26cff1f555ca5dbe414"
+}
