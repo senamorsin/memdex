@@ -4,6 +4,8 @@
 
 В Git есть исходники, интерфейс, тесты, разметка, результаты OCR и описания проверочной сотни, а также сводные метрики. Изображения, веса, векторы, индексы, полные выдачи, журналы и ответы участников хранятся локально. Для архивов Drive не установлена единая лицензия. Проверьте права на материалы перед распространением.
 
+Инструкции по [подключению редактора «Вписано»](#vpysano) приведены отдельно.
+
 ## 1. Общие шаги
 
 Проверено на Ubuntu 24.04 x86-64 с Python 3.12. Установите Git, curl и [uv](https://docs.astral.sh/uv/getting-started/installation/).
@@ -156,3 +158,32 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4 TOKENIZERS_PARALLELISM=false HF_
 ```
 
 Затем выполните [пересчёт метрик из README](README.md#бенчмарк-на-5-000-изображениях), начиная с `experiments.validation5000_metrics`. Файлы в `results/validation5000/run/` обновятся локально.
+
+<a id="vpysano"></a>
+## Замена текста через «Вписано»
+
+Сначала настройте один из каталогов Memdex. Для [Vpysano](https://github.com/Nayalaith/vpysano) нужно отдельное окружение Python 3.10, поскольку версии PyTorch и Transformers у проектов различаются. Интеграция рассчитана на CLI версии `8e0144d`. Если репозиторий уже лежит рядом с Memdex, пропустите клонирование.
+
+```bash
+git clone https://github.com/Nayalaith/vpysano.git ../vpysano
+uv venv --seed --python 3.10 ../vpysano/.venv
+../vpysano/.venv/bin/python -m pip install -r ../vpysano/requirements.txt
+mkdir -p models/vpysano/russian
+curl -fL https://huggingface.co/Shawerma/vpysano/resolve/main/russian/pytorch_lora_weights.safetensors \
+  -o models/vpysano/russian/pytorch_lora_weights.safetensors
+```
+
+Получите доступ к [FLUX.2 Klein base 9B](https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B) и скачайте модель целиком. Укажите путь к директории с `model_index.json`. Скрипт запуска Memdex включает автономный режим Hugging Face. Проверьте, что хватает видеопамяти для поиска и генерации одновременно. Переменная `CUDA_VISIBLE_DEVICES` наследуется обоими процессами.
+
+```bash
+export VPYSANO_HOME="$(cd ../vpysano && pwd)"
+export VPYSANO_PYTHON="$VPYSANO_HOME/.venv/bin/python"
+export VPYSANO_LORA="$PWD/models/vpysano/russian/pytorch_lora_weights.safetensors"
+export KLEIN_9B_BASE_MODEL_PATH="/absolute/path/to/FLUX.2-klein-base-9B"
+(cd "$VPYSANO_HOME" && "$VPYSANO_PYTHON" -m scripts.infer --help)
+experiments/serve.sh full  # или validation
+```
+
+Откройте [редактор](http://127.0.0.1:8731/editor). Он принимает одну строку до 64 символов и прямоугольник в долях ширины и высоты изображения. Для каждого задания сервер запускает отдельный процесс модели с тайм-аутом 15 минут. Загрузка весов входит в это время. Модель работает в разрешении 512 × 512. В итоговый PNG исходного размера переносится только выделенная область.
+
+Запускайте один процесс Uvicorn. Очередь в памяти принимает до 32 заданий, включая одно выполняемое. При переполнении API отвечает HTTP 429. Обновление страницы с параметром `job` восстанавливает статус. Ссылка даёт доступ к результату любому, кто её получил. Сервер хранит итоги до часа с общим лимитом 256 МиБ, при нехватке места удаляет старые первыми. Перезапуск сбрасывает очередь и серверные результаты. Сохранённые в IndexedDB копии остаются в браузере для того же адреса и порта.

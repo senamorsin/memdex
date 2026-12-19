@@ -14,6 +14,7 @@ from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from src.editor import EditQueue, Vpysano, router as editor_router
 from src.facets import PATH as FACETS_PATH
 from src.facets import Catalogue
 from src.leaders import dev_rows, leaders
@@ -291,14 +292,17 @@ class Search:
 async def startup(app):
     app.state.search_log = SearchLog()
     app.state.search = Search(os.getenv("MEMDEX_SCOPE", "validation"))
+    app.state.edits = EditQueue(Vpysano())
     try:
         yield
     finally:
+        app.state.edits.close()
         app.state.search.close()
         del app.state.search_log
 
 
 app = FastAPI(title="Memdex", lifespan=startup)
+app.include_router(editor_router)
 app.mount("/ui", StaticFiles(directory="web/ui"), name="ui")
 
 

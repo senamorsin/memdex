@@ -116,6 +116,7 @@ function show(i) {
  $('#source').hidden = !/^https?:\/\//i.test(r.source_url)
  if (!$('#source').hidden) $('#source').href = r.source_url
  $('#download').href = r.image
+ $('#edit-meme').href = '/editor?id=' + encodeURIComponent(r.id)
  $('#download').download = 'memdex-' + r.id
  const total = pageable ? filteredResults.length : items.length
  $('#position').textContent = ((pageable ? resultPage * pageSize : 0) + current + 1) + ' / ' + total

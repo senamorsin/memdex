@@ -91,6 +91,10 @@ dialog::backdrop{background:#141513b8;backdrop-filter:blur(4px)}
 #close:hover,#download:hover{background:var(--edge)}
 .actions{gap:10px;margin:20px 0 24px}#download{width:44px;height:44px}
 #like{flex:1}
+#edit-meme{background:var(--soft);margin:-8px 0 20px}
+#edit-meme:hover{background:var(--edge)}
+@media(max-width:560px){#favorites span,#editor svg{display:none}#editor{font-size:13px}}
+@media(max-width:375px){header .links #favorites{padding:8px}#favorites b{display:none}#editor{font-size:12px;padding:8px 2px}}
 h3{font-weight:660;font-size:20px;letter-spacing:-.045em}
 .side p{line-height:1.55;color:#454641;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere;margin:9px 0 22px}
 details{border-block:1px solid var(--edge);padding:15px 0}
