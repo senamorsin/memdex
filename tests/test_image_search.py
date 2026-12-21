@@ -66,6 +66,35 @@ class ImageSearchTest(unittest.TestCase):
         self.addCleanup(client.close)
         return client
 
+    def test_age_modes_are_isolated_across_cached_routes(self):
+        engine = self.engine
+        engine.age_hashes = {"red": engine.cleared.pop("red")}
+        engine.catalogue = Catalogue(None, engine.records, cleared=engine.cleared,
+                                     age_only=engine.age_hashes)
+        engine.catalogue.age_items["red"]["mood"] = ["Тест"]
+        engine._rank = lambda *args: ["held", "red", "blue"]
+        client = self.http_client()
+        self.addCleanup(engine.adult_view.adaptive.close)
+        for choice in (None, "adult", "under18", "invalid", "adult", None):
+            client.cookies.clear()
+            if choice:
+                client.cookies.set("memdex_age", choice)
+            adult = choice == "adult"
+            for path in ("/image/", "/thumbnail/", "/api/meme/"):
+                self.assertEqual(client.get(path + "red").status_code, 200 if adult else 404)
+                self.assertEqual(client.get(path + "held").status_code, 404)
+            for grid in (0, 1):
+                result = client.get(f"/api/search?q=test&grid={grid}").json()["items"]
+                self.assertEqual([r["id"] for r in result], ["red", "blue"] if adult else ["blue"])
+                if adult:
+                    self.assertTrue(result[0]["facets"]["adult"])
+            self.assertEqual(client.get("/api/info").json()["count"], 3 if adult else 2)
+            tag = client.get("/api/tag", params={"kind": "mood", "value": "Тест"}).json()
+            self.assertEqual(tag["total"], int(adult))
+            found = client.post("/api/search/image", content=encode(self.photo),
+                                headers={"content-type": "image/png"}).json()["items"]
+            self.assertEqual("red" in {r["id"] for r in found}, adult)
+
     def test_http_upload_public_only_and_not_logged(self):
         self.engine.catalogue.groups["emotion", "Восторг"] = ["red"]
         client = self.http_client()

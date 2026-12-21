@@ -6,6 +6,8 @@ import os
 import threading
 import time
 from contextlib import asynccontextmanager
+from copy import copy
+from dataclasses import replace
 from itertools import islice
 from pathlib import Path
 from typing import Literal
@@ -42,10 +44,10 @@ class CatalogueData:
     def __init__(self, scope):
         root = Path("artifacts/indexes") / scope
         self.meta = json.loads((root / "meta.json").read_text())
-        # A browser's age declaration never selects a different catalogue.
+        self.age_hashes = {}
         layer = clearance.overlay(scope)
         self.cleared = (
-            clearance.screened(layer, self.meta["file"])
+            clearance.screened(layer, self.meta["file"], age_only=self.age_hashes)
             if clearance.enabled() or layer.exists()
             else None
         )
@@ -80,6 +82,7 @@ class CatalogueData:
             ):
                 if hold is not False:
                     self.cleared.pop(key, None)
+                    self.age_hashes.pop(key, None)
             for key, text in texts.items():
                 self.records[key]["ocr_raw"] = text
         self.catalogue = Catalogue(
@@ -87,6 +90,7 @@ class CatalogueData:
             self.records,
             cleared=self.cleared,
             aliases=aliases,
+            age_only=self.age_hashes,
         )
         self.watermark_count = (
             watermark_filter.apply(self.catalogue, self.cleared)
@@ -131,7 +135,7 @@ class Search(CatalogueData):
                 self.unique_count is not None and name == "ocr"
             ):
                 self.lex[name] = Lexical(
-                    [(k, doc(self.records[k], name)) for k in self.catalogue.items],
+                    [(k, doc(self.records[k], name)) for k in (*self.catalogue.items, *self.catalogue.age_items)],
                     "lemma",
                 )
             else:
@@ -190,10 +194,11 @@ class Search(CatalogueData):
                 continue
             meta = json.loads((folder / "meta.json").read_text())
             ids, mat = self._vectors(folder, name)
-            expected = self.catalogue.items if self.final is not None else self.records
+            expected = (self.catalogue.items.keys() | self.catalogue.age_items.keys()
+                        if self.final is not None else self.records.keys())
             if (
                 len(ids) != len(expected)
-                or set(ids) != expected.keys()
+                or set(ids) != expected
                 or len(ids) != len(mat)
             ):
                 raise ValueError("Incomplete visual channel")
@@ -213,7 +218,8 @@ class Search(CatalogueData):
         ids = json.loads((folder / "ids.json").read_text())
         matrix = np.load(folder / "vectors.npy", mmap_mode="r")
         if self.final is not None:
-            return self.final.channel(ids, matrix, model, partial=partial)
+            release = replace(self.final, base=self.final.base | self.catalogue.age_items.keys())
+            return release.channel(ids, matrix, model, partial=partial)
         return ids, matrix
 
     def load_fusion(self, profile):
@@ -445,6 +451,20 @@ class Search(CatalogueData):
         self.image_index = ImageIndex.load(self, self.meta["scope"])
         self.image_slots = anyio.CapacityLimiter(6)
         self.search_slots = anyio.CapacityLimiter(6)
+        self._prepare_cards()
+        if getattr(self.catalogue, "age_items", None):
+            view = copy(self)
+            view.catalogue = self.catalogue.with_age_items()
+            if self.cleared is not None:
+                view.cleared = {**self.cleared, **self.age_hashes}
+            # Share the model owner, lock and GPU weights, never the result caches.
+            view.encode_query = self.encode_query
+            if self.image_index is not None:
+                view.image_index = self.image_index.extended(view)
+            view._prepare_cards()
+            self.adult_view = view
+
+    def _prepare_cards(self):
         if self.image_index is not None:
             self.cards = {}
             self.grid = {}
@@ -518,6 +538,8 @@ async def startup(app):
     finally:
         if hasattr(app.state.search, "adaptive"):
             app.state.search.adaptive.close()
+        if hasattr(app.state.search, "adult_view"):
+            app.state.search.adult_view.adaptive.close()
         app.state.edits.close()
         app.state.search.close()
         app.state.search_log.close()
@@ -538,9 +560,9 @@ def home():
 
 
 @app.get("/api/info")
-def info(response: Response):
+def info(response: Response, request: Request = None):
     response.headers["Cache-Control"] = "private, no-store"
-    engine = app.state.search
+    engine = clearance.for_request(app.state.search, request)
     meta = engine.meta
     release = getattr(engine, "final", None)
     choices = ["y35", "f350", "y40", "y58", "y31", "f305", "f444", "y95"]
@@ -637,7 +659,7 @@ async def search(
 ):
     if not normalize(q):
         raise HTTPException(422, "Введите запрос")
-    engine = app.state.search
+    engine = clearance.for_request(app.state.search, request)
     response.headers["Cache-Control"] = "no-store"
     return await anyio.to_thread.run_sync(
         run_search,
@@ -690,7 +712,7 @@ async def search_image(
     emotion: str | None = Query(default=None, min_length=1, max_length=128),
 ):
     """Accept an image body only. Never write uploads to disk or the query log."""
-    engine = app.state.search
+    engine = clearance.for_request(app.state.search, request)
     index = getattr(engine, "image_index", None)
     if index is None:
         raise HTTPException(503, "Индекс изображений недоступен")
@@ -731,7 +753,7 @@ def similar(
 ):
     """Find public neighbours locally. Viewing a card is not a text query."""
     response.headers["Cache-Control"] = "private, no-store"
-    engine = app.state.search
+    engine = clearance.for_request(app.state.search, request)
     start = time.perf_counter()
     ids = engine.similar(id, k, emotion)
     ms = round((time.perf_counter() - start) * 1000, 2)
@@ -741,6 +763,7 @@ def similar(
 @app.get("/api/tag")
 def browse_tag(
     response: Response,
+    request: Request,
     kind: Literal["audience", "templates", "mood", "topics", "emotion", "format"],
     value: str = Query(min_length=1, max_length=128),
     page: int = Query(default=1, ge=1),
@@ -748,7 +771,7 @@ def browse_tag(
 ):
     """Browse a public tag without creating a text-search log entry."""
     response.headers["Cache-Control"] = "private, no-store"
-    engine = app.state.search
+    engine = clearance.for_request(app.state.search, request)
     ids, total = engine.catalogue.page(kind, value, page, 12, emotion)
     return {
         "items": [engine.details(key) for key in ids],
@@ -759,15 +782,15 @@ def browse_tag(
 
 
 @app.get("/api/meme/{id}")
-def meme(id: str, response: Response):
+def meme(id: str, response: Response, request: Request):
     """Look up a saved image in the active index without sending a search query."""
     response.headers["Cache-Control"] = "private, no-store"
-    return app.state.search.details(id)
+    return clearance.for_request(app.state.search, request).details(id)
 
 
-def _image_response(key, width=None):
+def _image_response(key, width=None, request=None):
     try:
-        data, mime = previews.read(app.state.search, key, width)
+        data, mime = previews.read(clearance.for_request(app.state.search, request), key, width)
     except (OSError, ValueError, RuntimeError, Image.DecompressionBombError):
         raise HTTPException(404) from None
     return Response(
@@ -781,15 +804,15 @@ def _image_response(key, width=None):
 
 
 @app.get("/image/{id}")
-def image(id: str):
-    return _image_response(id)
+def image(id: str, request: Request = None):
+    return _image_response(id, request=request)
 
 
 @app.get("/thumbnail/{id}")
-def thumbnail(id: str, width: int = previews.WIDTHS[0]):
+def thumbnail(id: str, width: int = previews.WIDTHS[0], request: Request = None):
     if width not in previews.WIDTHS:
         raise HTTPException(422, "Неизвестный размер миниатюры")
-    return _image_response(id, width)
+    return _image_response(id, width, request)
 
 
 @app.get("/experiments")

@@ -147,6 +147,21 @@ class ImageIndex:
             return None
         return cls(public, ids, matrix, sizes)
 
+    def extended(self, engine):
+        """Reuse the public index without changing its on-disk signature."""
+        extra = list(engine.catalogue.age_items)
+        try:
+            matrix, sizes = _matrix(engine, extra)
+        except (OSError, ValueError, Image.DecompressionBombError) as exc:
+            logger.warning("Cannot extend image search with age-labelled images: %s", exc)
+            return self
+        return ImageIndex(
+            engine.catalogue.items,
+            self.ids + extra,
+            np.concatenate((self.matrix, matrix)),
+            np.concatenate((np.asarray(list(self.sizes.values())), sizes)),
+        )
+
     def search(self, data: bytes, k: int, allowed) -> list[str]:
         query = _query(data)
         if not allowed or k < 1:

@@ -17,6 +17,8 @@ from fastapi.responses import FileResponse
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field, model_validator
 
+from src import clearance
+
 router = APIRouter()
 PRIVATE = {"Cache-Control": "private, no-store"}
 
@@ -92,6 +94,7 @@ class Job:
     state: str = "queued"
     result: bytes = b""
     expires: float = 0
+    adult: bool = False
 
 
 class EditQueue:
@@ -126,27 +129,30 @@ class EditQueue:
                 if size > self.byte_limit:
                     del self.jobs[key]
 
-    def submit(self, path, edit):
+    def submit(self, path, edit, *, adult=False):
         with self.condition:
             if self.closed or len(self._active()) >= self.capacity:
                 raise HTTPException(429, "Очередь заполнена. Попробуйте позже.", headers={"Retry-After": "30"})
             key = secrets.token_urlsafe(24)
-            self.jobs[key] = Job(path, edit)
+            self.jobs[key] = Job(path, edit, adult=adult)
             self.condition.notify()
             return key
 
-    def read(self, key, result=False):
+    def read(self, key, result=False, *, allow_adult=False):
         with self.condition:
             self._expire()
             job = self.jobs.get(key)
-            if not job:
+            if not job or (job.adult and not allow_adult):
                 raise HTTPException(404, "Задание не найдено или срок хранения истёк.")
             if result:
                 if job.state != "done":
                     raise HTTPException(409, "Результат недоступен")
                 return Response(job.result, media_type="image/png", headers=PRIVATE)
             ahead = self._active().index(key) if job.state == "queued" else 0
-            return {"state": job.state, "ahead": ahead}
+            status = {"state": job.state, "ahead": ahead}
+            if job.adult:
+                status["adult"] = True
+            return status
 
     def _work(self):
         while True:
@@ -182,19 +188,21 @@ def editor():
 @router.post("/api/meme/{id}/edits", status_code=202)
 def create_edit(id: str, edit: Edit, request: Request):
     state = request.app.state
-    if id not in state.search.catalogue.items:
+    engine = clearance.for_request(state.search, request)
+    if id not in engine.catalogue.items:
         raise HTTPException(404, "Мем не найден")
     if not state.edits.generate.configured:
         raise HTTPException(503, "Модель «Вписано» пока не настроена на сервере.")
-    return {"job": state.edits.submit(state.search.records[id]["image_path"], edit)}
+    adult = id not in state.search.catalogue.items
+    return {"job": state.edits.submit(engine.records[id]["image_path"], edit, adult=adult)}
 
 
 @router.get("/api/edits/{key}")
 def edit_status(key: str, request: Request, response: Response):
     response.headers.update(PRIVATE)
-    return request.app.state.edits.read(key)
+    return request.app.state.edits.read(key, allow_adult=request.cookies.get("memdex_age") == "adult")
 
 
 @router.get("/api/edits/{key}/result")
 def edit_result(key: str, request: Request):
-    return request.app.state.edits.read(key, result=True)
+    return request.app.state.edits.read(key, result=True, allow_adult=request.cookies.get("memdex_age") == "adult")

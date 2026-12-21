@@ -2,6 +2,8 @@
 const $ = selector => document.querySelector(selector)
 const grid = $('main section'), dlg = $('#viewer'), input = $('#query')
 const welcome = $('#welcome')
+const ageCookie = () => document.cookie.split('; ').find(s => s.startsWith('memdex_age='))?.split('=')[1]
+let ageGroup = 'under18'
 const photoPick = $('#photo-pick'), photoFile = $('#photo-file'), photoClear = $('#photo-clear')
 const modes = [...document.querySelectorAll('input[name=mode]')], note = $('.toolbar small'), suggestions = [...document.querySelectorAll('.intro nav button')]
 let info, seq = 0, items = [], current = 0, saved = [], storageKey, controller
@@ -734,7 +736,16 @@ photoFile.onchange = async () => {
 async function get(path, signal, body) {
  const reply = await fetch(path, {signal, cache:'no-store', method:body ? 'POST' : 'GET', body})
  if (!reply.ok) throw Object.assign(Error(reply.status), {status:reply.status})
- return reply.json()
+ const data = await reply.json()
+ // The server's catalogue rules always apply. Also check the public card
+ // flags here before caching results, populating filters or opening a viewer.
+ if (ageGroup === 'under18') {
+  const allowed = row => row.adult !== true && row.facets?.adult !== true
+  if (!allowed(data)) throw Object.assign(Error('404'), {status:404})
+  if (data.items) data.items = data.items.filter(allowed)
+  if (data.examples) data.examples = data.examples.filter(allowed)
+ }
+ return data
 }
 async function search(q, origin, signal) {
  const params = new URLSearchParams({k:resultCount, grid:1})
@@ -941,15 +952,35 @@ function enterSearch() {
 }
 
 function firstVisit() {
- const key = 'memdex:welcome:v1'
- try {
-  if (localStorage.getItem(key) === 'seen') return enterSearch()
- } catch {}
- $('#enter-search').onclick = () => welcome.close()
- welcome.onclose = () => {
-  try { localStorage.setItem(key, 'seen') } catch {}
+ const settings = $('#age-settings')
+ function begin(group) {
+  ageGroup = group
+  settings.textContent = group === 'under18' ? 'Возраст · до 18 лет' : 'Возраст · 18+'
   enterSearch()
  }
+ function choose(group) {
+  document.cookie = 'memdex_age=' + group + '; Path=/; SameSite=Strict'
+  if (ageCookie() !== group && group === 'adult') {
+   $('#welcome-note').textContent = 'Чтобы подтвердить возраст, разрешите cookie для сайта или продолжите без мемов 18+.'
+   return
+  }
+  welcome.close()
+  if (info) location.reload()
+  else begin(group)
+ }
+ $('#enter-search').onclick = () => choose('under18')
+ $('#enter-adult').onclick = () => choose('adult')
+ settings.onclick = () => welcome.showModal()
+ welcome.oncancel = event => {
+  if (!info) event.preventDefault()
+ }
+ const syncAge = () => {
+  if (!welcome.open && (ageGroup === 'adult') !== (ageCookie() === 'adult')) location.reload()
+ }
+ window.addEventListener('pageshow', syncAge)
+ window.addEventListener('focus', syncAge)
+ const savedAge = ageCookie()
+ if (savedAge === 'under18' || savedAge === 'adult') return begin(savedAge)
  welcome.showModal()
 }
 firstVisit()

@@ -4,6 +4,7 @@ import json
 import math
 import re
 from collections import Counter, defaultdict
+from copy import copy
 from pathlib import Path
 
 import pyarrow as pa
@@ -110,39 +111,59 @@ def build(root=ROOT):
 
 
 class Catalogue:
-    def __init__(self, path, ids, *, cleared=None, aliases=None):
+    def __init__(self, path, ids, *, cleared=None, aliases=None, age_only=None):
         self.items = {}
         self.groups = defaultdict(list)
         self.by_emotion = None
         self.aliases = {}
+        self.age_items = {}
+        age_only = age_only or {}
         if path is None:
             # The separate 100-image demonstration has no full-corpus annotations.
             self.items = dict.fromkeys(
                 k for k in ids if cleared is None or k in cleared
             )
+            self.age_items = {k: {"adult": True} for k in age_only if k in ids}
             return
         rows = keyed(path, ["id", "visible", "review", *TAGS])
         if set(ids) != rows.keys():
             raise ValueError("Tag catalogue and search index differ")
         aliases = aliases or {}
-        # A hold on one copy applies to the whole group. Never turn a blocked
-        # result into a public record by resolving its old identifier.
-        blocked = {
-            aliases.get(k, k)
-            for k, row in rows.items()
-            if (cleared is not None and k not in cleared)
-            or row["visible"] is not True
-            or row["adult"] is not None
-            or row["review"]
-        }
+        # A review hold or withdrawal on a duplicate blocks the entire group.
+        # Only positive age labels can account for an otherwise hidden row.
+        held, marked = set(), set()
         for key, row in rows.items():
-            if key in aliases or key in blocked:
+            rep = aliases.get(key, key)
+            if (
+                row["review"]
+                or (cleared is not None and key not in cleared and key not in age_only)
+                or (row["visible"] is not True and row["adult"] is not True)
+                or (row["adult"] is not None and row["adult"] is not True)
+            ):
+                held.add(rep)
+            elif row["adult"] is True or key in age_only:
+                marked.add(rep)
+        for key, row in rows.items():
+            if key in aliases or key in held:
+                continue
+            if key in marked:
+                self.age_items[key] = {k: row[k] for k in KINDS} | {"adult": True}
                 continue
             self.items[key] = {k: row[k] for k in TAGS}
             for kind in KINDS:
                 for label in row[kind] or []:
                     self.groups[kind, label].append(key)
         self.aliases = {k: v for k, v in aliases.items() if v in self.items}
+
+    def with_age_items(self):
+        view = copy(self)
+        view.items = {**self.items, **self.age_items}
+        view.groups = defaultdict(list, {k: list(v) for k, v in self.groups.items()})
+        for key, fields in self.age_items.items():
+            for kind in KINDS:
+                for label in fields.get(kind) or []:
+                    view.groups[kind, label].append(key)
+        return view
 
     def add_labels(self, path, cleared, records):
         """Join optional annotations to exactly the active, approved release."""

@@ -9,8 +9,8 @@
 <script src="/ui/theme.js?v=2"></script>
 <link rel="stylesheet" href="/ui/common.css">
 <link rel="stylesheet" href="/ui/theme.css?v=1">
-<link rel="stylesheet" href="/ui/search.css?v=10">
-<script defer src="/ui/search.js?v=17"></script>
+<link rel="stylesheet" href="/ui/search.css?v=11">
+<script defer src="/ui/search.js?v=18"></script>
 <script defer src="/ui/actions.js?v=2"></script>
 </head>
 <body>
@@ -91,6 +91,7 @@
  <div id="empty" hidden><img src="/ui/cat.svg" alt=""><h3></h3><p></p><button class="action"></button></div>
  <button id="more" class="action" hidden>Показать ещё <svg><use href="#down"/></svg></button>
  <footer>
+  <button type="button" id="age-settings" aria-haspopup="dialog">Выбор возраста</button>
   <span>В мемах встречается грубая лексика.</span>
   <a href="/experiments">Сравнение моделей</a><a id="benchmark" href="/benchmark.pdf" hidden>Тест на 5 000 мемах · PDF</a><a href="/report.pdf">Общий отчёт · PDF</a><a href="/docs">API</a>
  </footer>
@@ -132,9 +133,11 @@
 </dialog>
 <dialog id="welcome" aria-labelledby="welcome-title" aria-describedby="welcome-note">
  <img width="44" height="44" src="/ui/logo.svg" alt="">
- <h2 id="welcome-title">Перед поиском</h2>
- <p id="welcome-note">Мемы с отметкой 18+ и карточки на проверке скрыты для всех. В мемах может встречаться грубая лексика.</p>
- <button class="action" id="enter-search" type="button" autofocus>Продолжить</button>
+ <h2 id="welcome-title">Вам уже есть 18 лет?</h2>
+ <p id="welcome-note">Мемы с отметкой 18+ появятся в поиске, только если вы подтвердите, что вам уже исполнилось 18 лет. Материалы на проверке скрыты для всех.</p>
+ <button class="action" id="enter-search" type="button" autofocus>Мне меньше 18 лет</button>
+ <button class="action" id="enter-adult" type="button">Мне 18 лет или больше</button>
+ <small>Выбор действует в этом браузере до конца сеанса. Изменить его можно внизу страницы.</small>
 </dialog>
 <div id="toast" hidden><span role="status" aria-live="polite" aria-atomic="true"></span><button type="button" hidden></button></div>
 </body>
