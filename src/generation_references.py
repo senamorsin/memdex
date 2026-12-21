@@ -13,10 +13,12 @@ from PIL import Image, ImageOps
 
 MAX_BYTES = 1 << 20
 MAX_BASE64 = 4 * ((MAX_BYTES + 2) // 3)
-# https://www.hse.ru/staff/esokolov/ and https://github.com/esokolov/ml-course-hse
-PORTRAIT_URL = "https://avatars.githubusercontent.com/u/1822514?v=4"
-PORTRAIT_SHA256 = "d8f0523504071e0d18c6161443353e811068c32b65eb4e06bd4bc00fc4f5a7d4"
-PORTRAIT_FILE = Path("data/private/references/sokolov.jpg")
+# Evgeny Sokolov © HSE University, https://www.hse.ru/news/life/1211467864.html
+PORTRAIT_URL = (
+    "https://www.hse.ru/pubs/share/thumb/1211512328:c1152x1152+492+56:r768x768!.jpeg"
+)
+PORTRAIT_SHA256 = "80ac5560a473087b4fec1acceeb2b3d7f2587ef73334ff65937cc6bbdb6abd1d"
+PORTRAIT_FILE = Path("data/private/references") / f"sokolov-{PORTRAIT_SHA256[:12]}.jpg"
 SURNAME = re.compile(r"\bсоколов(?:а|у|ым|е)?\b", re.IGNORECASE)
 
 
@@ -26,7 +28,7 @@ def mentions_sokolov(*texts):
 
 @lru_cache(maxsize=1)
 def portrait():
-    """Pin the exact public image so a later avatar change can't alter the subject."""
+    """Verify the published HSE portrait before using it as a reference."""
     cached = PORTRAIT_FILE.is_file()
     if cached:
         raw = PORTRAIT_FILE.read_bytes()

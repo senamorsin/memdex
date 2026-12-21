@@ -1,11 +1,13 @@
 """Private scene transport, captions and screening without a GPU or a network."""
 
 import base64
+import hashlib
 import io
 import json
 import os
 import tempfile
 import unittest
+from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -277,6 +279,30 @@ class FluxTests(unittest.TestCase):
                 self.assertRaises(ValueError),
             ):
                 refs.portrait.__wrapped__()
+
+    def test_new_portrait_ignores_old_avatar_and_can_be_reused_offline(self):
+        current = b"new portrait"
+        response = httpx.Response(
+            200, content=current, request=httpx.Request("GET", refs.PORTRAIT_URL)
+        )
+        self.assertIn(refs.PORTRAIT_SHA256[:12], refs.PORTRAIT_FILE.name)
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "sokolov.jpg").write_bytes(b"old avatar")
+            with (
+                patch.object(
+                    refs, "PORTRAIT_FILE", Path(tmp) / refs.PORTRAIT_FILE.name
+                ),
+                patch.object(
+                    refs, "PORTRAIT_SHA256", hashlib.sha256(current).hexdigest()
+                ),
+                patch.object(
+                    httpx, "stream", return_value=nullcontext(response)
+                ) as get,
+            ):
+                # Bypass the process cache to simulate a web service restart.
+                self.assertEqual(refs.portrait.__wrapped__(), current)
+                self.assertEqual(refs.portrait.__wrapped__(), current)
+                get.assert_called_once()
 
     def test_both_images_reach_only_a_capable_worker(self):
         primary = Mock(
