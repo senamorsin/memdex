@@ -1,4 +1,12 @@
 'use strict'
+const isAdult = () => document.cookie.split('; ').includes('memdex_age=adult')
+const initialAge = isAdult()
+for (const name of ['focus', 'pageshow']) {
+ window.addEventListener(name, () => {
+  if (initialAge !== isAdult()) location.reload()
+ })
+}
+let adultResult = false
 const $ = selector => document.querySelector(selector)
 const params = new URLSearchParams(location.search)
 const id = params.get('id')
@@ -122,6 +130,7 @@ async function poll() {
    view('settings')
    message('Не удалось заменить текст. Попробуйте ещё раз или обратитесь к администратору.')
   } else if (status.state === 'done') {
+   adultResult = status.adult === true
    result = await (await request(url + '/result')).blob()
    $('#download').href = $('#output').src = URL.createObjectURL(result)
    $('#save').disabled = false
@@ -169,7 +178,7 @@ function storage(operation) {
 }
 async function gallery() {
  try {
-  const images = await storage(store => store.getAll())
+  const images = (await storage(store => store.getAll())).filter(row => !row.adult || isAdult())
   for (const img of document.querySelectorAll('#gallery img')) URL.revokeObjectURL(img.src)
   $('#gallery').replaceChildren()
   $('#local').hidden = images.length > 0
@@ -193,7 +202,7 @@ async function gallery() {
 }
 $('#save').onclick = async () => {
  $('#save').disabled = true
- const record = {key:job, blob:result, time:Date.now()}
+ const record = {key:job, blob:result, time:Date.now(), adult:adultResult}
  try {
   await storage(store => store.put(record))
   if (job === record.key) $('#save').textContent = 'Сохранено в «Мои мемы»'

@@ -71,6 +71,24 @@ class EditorTests(unittest.TestCase):
             time.sleep(.01)
         self.fail("worker did not finish")
 
+    def test_age_restricted_job_requires_adult_session_for_result(self):
+        state = self.client.app.state
+        state.search.adult_view = SimpleNamespace(
+            catalogue=SimpleNamespace(items={"aged": None}),
+            records={"aged": {"image_path": "aged.png"}},
+        )
+        self.release.set()
+        path = "/api/meme/aged/edits"
+        self.assertEqual(self.client.post(path, json=BODY).status_code, 404)
+        self.client.cookies.set("memdex_age", "adult")
+        url = "/api/edits/" + self.client.post(path, json=BODY).json()["job"]
+        self.wait_done(url)
+        self.assertTrue(self.client.get(url).json()["adult"])
+        self.assertEqual(self.client.get(url + "/result").status_code, 200)
+        self.client.cookies.clear()
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.get(url + "/result").status_code, 404)
+
     def test_fifo_capacity_result_and_expiry(self):
         first = self.submit("Один")
         self.assertTrue(self.started.wait(1))

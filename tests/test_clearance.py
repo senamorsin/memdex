@@ -1,6 +1,7 @@
 """Access checks use a two-record synthetic archive, never the active search log."""
 
 import hashlib
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -80,6 +81,19 @@ class StricterCatalogue(unittest.TestCase):
         ):
             clearance.enabled()
 
+    def test_explicit_age_label_never_releases_reviewed_copies(self):
+        rows = [dict(r, adult=True, adult_evidence=["marker"], visible=False)
+                for r in self.rows]
+        self.write(rows)
+        extra = {}
+        public = clearance.screened(self.overlay, self.source, age_only=extra)
+        self.assertEqual(set(extra), {"clear", "old"})
+        self.assertFalse(public)
+        catalogue = Catalogue(self.overlay, self.ids, cleared=public, age_only=extra,
+                              aliases={"hidden": "old"})
+        self.assertFalse(catalogue.items)
+        self.assertEqual(set(catalogue.with_age_items().items), {"clear"})
+
     def test_search_tags_home_favorites_and_raw_path(self):
         search = object.__new__(Search)
         search.cleared = clearance.screened(self.overlay, self.source)
@@ -140,7 +154,7 @@ class StricterCatalogue(unittest.TestCase):
         with (
             patch.dict("os.environ", {"MEMDEX_CONTENT_FILTER": "0"}),
             patch.object(clearance, "overlay", return_value=self.overlay),
-            patch.object(Path, "read_text", return_value=f'{{"file":"{self.source}"}}'),
+            patch.object(Path, "read_text", return_value=json.dumps({"file": str(self.source)})),
             patch("src.api.load_encoder") as encoder,
         ):
             with self.assertRaisesRegex(ValueError, "screening version"):

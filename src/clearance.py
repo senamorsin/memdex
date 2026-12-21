@@ -27,7 +27,7 @@ def overlay(scope):
     return post if post.exists() else folder / "moderation.parquet"
 
 
-def screened(path, source):
+def screened(path, source, *, age_only=None):
     """Fail closed on mismatched versions, missing hashes or partial exports."""
     path = Path(path)
     expected = pq.read_table(source, columns=["id", "sha256"]).to_pylist()
@@ -76,9 +76,24 @@ def screened(path, source):
             and not r["review"]
         ):
             cleared[key] = ids[key]
+        elif (
+            age_only is not None
+            and r["visible"] is False
+            and r["adult"] is True
+            and r["adult_evidence"]
+            and not r["review"]
+        ):
+            age_only[key] = ids[key]
     if outstanding:
         raise ValueError("Incomplete screening file")
     return cleared
+
+
+def for_request(engine, request):
+    """Only explicit adult sessions can select the expanded read-only view."""
+    if request is not None and request.cookies.get("memdex_age") == "adult":
+        return getattr(engine, "adult_view", engine)
+    return engine
 
 
 def matches(path, expected):
