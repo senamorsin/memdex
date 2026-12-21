@@ -1,5 +1,6 @@
 """Memdex UI and API. The optional LAN listener is configured separately."""
 
+import gzip
 import json
 import os
 import threading
@@ -9,17 +10,21 @@ from itertools import islice
 from pathlib import Path
 from typing import Literal
 
+import anyio
 import numpy as np
 import pyarrow.parquet as pq
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
 from src import clearance, duplicates, final_catalogue, previews, watermark_filter
-from src.editor import EditQueue, Vpysano, router as editor_router
+from src.adaptive import AdaptiveSearch
+from src.editor import EditQueue, Vpysano
+from src.editor import router as editor_router
 from src.facets import PATH as FACETS_PATH
 from src.facets import PUBLIC_KINDS, Catalogue
+from src.image_search import MAX_BYTES, ImageIndex
 from src.leaders import dev_rows, leaders
 from src.normalize import normalize
 from src.query_worker import load_encoder
@@ -33,7 +38,7 @@ def _take(ranked, allowed, k):
     return list(islice((key for key in ranked if key in allowed), k))
 
 
-class Search:
+class CatalogueData:
     def __init__(self, scope):
         root = Path("artifacts/indexes") / scope
         self.meta = json.loads((root / "meta.json").read_text())
@@ -44,16 +49,6 @@ class Search:
             if clearance.enabled() or layer.exists()
             else None
         )
-        self.cpu = os.getenv("CUDA_VISIBLE_DEVICES") == ""
-        only_bge = self.cpu and os.getenv("MEMDEX_CPU_ALL") != "1"
-        if self.meta["model"] == "nf4" and only_bge:
-            # GPU is reserved for offline generation. Use both queries and documents from BGE.
-            compatibility = self.meta["canonical"]
-            self.meta.update(
-                model=compatibility["model"], vectors=compatibility["vectors"]
-            )
-        self.lock = threading.RLock()
-        self.image_query = None
         fields = [
             "id",
             "image_path",
@@ -111,6 +106,22 @@ class Search:
             self.catalogue.add_labels(
                 final_catalogue.CURRENT / "labels.parquet", self.cleared, self.records
             )
+
+
+class Search(CatalogueData):
+    def __init__(self, scope):
+        super().__init__(scope)
+        root = Path("artifacts/indexes") / scope
+        self.cpu = os.getenv("CUDA_VISIBLE_DEVICES") == ""
+        only_bge = self.cpu and os.getenv("MEMDEX_CPU_ALL") != "1"
+        if self.meta["model"] == "nf4" and only_bge:
+            # GPU is reserved for offline generation. Use both queries and documents from BGE.
+            compatibility = self.meta["canonical"]
+            self.meta.update(
+                model=compatibility["model"], vectors=compatibility["vectors"]
+            )
+        self.lock = threading.RLock()
+        self.image_query = None
         self.lex = {}
         self.vec = {}
         for name in ("ocr", "desc"):
@@ -229,7 +240,7 @@ class Search:
         self.hybrid = HybridIndex(profile, self.vec["desc"][0], channels)
         self.encode_query("прогрев", "mistral")
 
-    def search_fusion(self, q, rerank, allowed=None):
+    def search_fusion(self, q, rerank, allowed=None, shortlist=None):
         from src.vision import unit
 
         if self.hybrid is None:
@@ -240,6 +251,8 @@ class Search:
                 self.encode_query(q, "mistral"), self.visual["mistral"][3]["dimension"]
             )
             ids, scores = self.hybrid.retrieve(vec, image, allowed=allowed)
+            if shortlist is not None:
+                shortlist.set_result(tuple(ids))
             if rerank:
                 ids = self.hybrid.rerank(q, ids, scores, self.reranker, self.records)
             return ids
@@ -419,8 +432,79 @@ class Search:
                 )
                 or None
             )
-        item.update(previews.metadata(self, id))
+        index = getattr(self, "image_index", None)
+        if index is not None and id in index.sizes:
+            width, height = index.sizes[id]
+            item.update(thumbnail="/thumbnail/" + id, width=width, height=height)
+        else:
+            item.update(previews.metadata(self, id))
         return dict(image="/image/" + id, facets=facets, **item)
+
+    def prepare_search(self):
+        """Prepare immutable public card JSON once per catalogue snapshot."""
+        self.image_index = ImageIndex.load(self, self.meta["scope"])
+        self.image_slots = anyio.CapacityLimiter(6)
+        self.search_slots = anyio.CapacityLimiter(6)
+        if self.image_index is not None:
+            self.cards = {}
+            self.grid = {}
+            for key in self.catalogue.items:
+                card = self.details(key)
+                self.cards[key] = encode_card(card)
+                # The browser fetches fresh details on opening a card. Omit
+                # duplicate URLs and full text from the paginated results.
+                self.grid[key] = encode_card(
+                    {
+                        "id": key,
+                        "facets": card["facets"],
+                        "width": card["width"],
+                        "height": card["height"],
+                        "caption": card.get("caption") or card.get("ocr_raw"),
+                    }
+                )
+        self.adaptive = AdaptiveSearch(
+            self,
+            int(os.getenv("MEMDEX_MODEL_BUDGET_MS", "680" if self.hybrid else "450")),
+        )
+
+
+def encode_card(item):
+    return json.dumps(
+        item, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+    ).encode()
+
+
+def accepts_gzip(request):
+    for entry in request.headers.get("accept-encoding", "").lower().split(","):
+        coding, _, params = entry.strip().partition(";")
+        if coding.strip() == "gzip":
+            return not params or params.strip() in {"q=1", "q=1.0"}
+    return False
+
+
+def result_response(
+    engine, ids, ms, mode="auto", fallback=False, grid=False, compress=False
+):
+    cards = getattr(engine, "grid" if grid else "cards", None)
+    if cards is None or mode == "quality":
+        return {
+            "ms": ms,
+            "fallback": fallback,
+            "items": [engine.details(i, mode) for i in ids],
+        }
+    # Only trusted JSON fragments generated by json.dumps above are spliced.
+    prefix = json.dumps({"ms": ms, "fallback": fallback})[:-1].encode()
+    body = (
+        prefix
+        + b',"items":['
+        + b",".join(cards[i] for i in ids if i in engine.catalogue.items)
+        + b"]}"
+    )
+    headers = {"Cache-Control": "no-store", "Vary": "Accept-Encoding"}
+    if compress and len(body) >= 1024:
+        body = gzip.compress(body, compresslevel=1)
+        headers["Content-Encoding"] = "gzip"
+    return Response(body, media_type="application/json", headers=headers)
 
 
 @asynccontextmanager
@@ -429,10 +513,14 @@ async def startup(app):
     app.state.search = Search(os.getenv("MEMDEX_SCOPE", "validation"))
     app.state.edits = EditQueue(Vpysano())
     try:
+        app.state.search.prepare_search()
         yield
     finally:
+        if hasattr(app.state.search, "adaptive"):
+            app.state.search.adaptive.close()
         app.state.edits.close()
         app.state.search.close()
+        app.state.search_log.close()
         del app.state.search_log
 
 
@@ -486,6 +574,7 @@ def info(response: Response):
         "rerank": engine.reranker is not None,
         "vision": "vision" in engine.visual,
         "mistral": "mistral" in engine.visual,
+        "image_upload": getattr(engine, "image_index", None) is not None,
         "similar": getattr(engine, "related", None) is not None,
         "visual_profiles": {k: v[3]["method"] for k, v in engine.visual.items()},
         "examples": [engine.details(id) for id in ids],
@@ -524,8 +613,10 @@ def progress():
 
 
 @app.get("/api/search")
-def search(
+async def search(
+    request: Request,
     response: Response,
+    grid: bool = False,
     q: str = Query(min_length=1, max_length=512),
     mode: Literal[
         "auto",
@@ -548,6 +639,22 @@ def search(
         raise HTTPException(422, "Введите запрос")
     engine = app.state.search
     response.headers["Cache-Control"] = "no-store"
+    return await anyio.to_thread.run_sync(
+        run_search,
+        engine,
+        q,
+        mode,
+        k,
+        origin,
+        emotion,
+        time.perf_counter(),
+        grid,
+        accepts_gzip(request),
+        limiter=getattr(engine, "search_slots", None),
+    )
+
+
+def run_search(engine, q, mode, k, origin, emotion, arrived, grid, compress):
     log = getattr(app.state, "search_log", None)
     if log is not None:
         row = log.begin(q, mode, origin, engine.meta["scope"], k)
@@ -558,23 +665,66 @@ def search(
             raise HTTPException(
                 400, "Поиск с Qwen3.5-2B доступен только на валидационной сотне."
             )
-        ids = (
-            engine.search(q, mode, k)
-            if emotion is None
-            else engine.search(q, mode, k, emotion=emotion)
-        )
+        fallback = False
+        if hasattr(engine, "adaptive"):
+            ids, fallback = engine.adaptive.search(q, mode, k, emotion, arrived)
+        elif emotion is None:
+            ids = engine.search(q, mode, k)
+        else:
+            ids = engine.search(q, mode, k, emotion=emotion)
         ms = round((time.perf_counter() - start) * 1000, 2)
-        items = [engine.details(id, mode) for id in ids]
+        result = result_response(engine, ids, ms, mode, fallback, grid, compress)
         completed = ids
-        return {"ms": ms, "items": items}
+        return result
     finally:
         if log is not None:
             log.finish(row, completed, round((time.perf_counter() - start) * 1000, 2))
 
 
+@app.post("/api/search/image")
+async def search_image(
+    request: Request,
+    response: Response,
+    grid: bool = False,
+    k: int = Query(default=4, ge=1, le=100),
+    emotion: str | None = Query(default=None, min_length=1, max_length=128),
+):
+    """Accept an image body only. Never write uploads to disk or the query log."""
+    engine = app.state.search
+    index = getattr(engine, "image_index", None)
+    if index is None:
+        raise HTTPException(503, "Индекс изображений недоступен")
+    if request.headers.get("content-type", "").split(";")[0].lower() not in {
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+    }:
+        raise HTTPException(415, "Выберите JPEG, PNG или WebP")
+    start = time.perf_counter()
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > MAX_BYTES:
+            raise HTTPException(413, "Изображение больше 5 МиБ")
+        data.extend(chunk)
+    compress = accepts_gzip(request)
+
+    def lookup():
+        try:
+            ids = index.search(data, k, engine._eligible(emotion))
+        except ValueError:
+            raise HTTPException(422, "Не удалось прочитать изображение") from None
+        ms = round((time.perf_counter() - start) * 1000, 2)
+        return result_response(engine, ids, ms, grid=grid, compress=compress)
+
+    response.headers["Cache-Control"] = "no-store"
+    return await anyio.to_thread.run_sync(lookup, limiter=engine.image_slots)
+
+
 @app.get("/api/similar")
 def similar(
+    request: Request,
     response: Response,
+    grid: bool = False,
     id: str = Query(min_length=1, max_length=128),
     k: int = Query(default=12, ge=1, le=100),
     emotion: str | None = Query(default=None, min_length=1, max_length=128),
@@ -585,7 +735,7 @@ def similar(
     start = time.perf_counter()
     ids = engine.similar(id, k, emotion)
     ms = round((time.perf_counter() - start) * 1000, 2)
-    return {"items": [engine.details(key) for key in ids], "ms": ms}
+    return result_response(engine, ids, ms, grid=grid, compress=accepts_gzip(request))
 
 
 @app.get("/api/tag")

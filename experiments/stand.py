@@ -110,6 +110,15 @@ class StandSearch(api.Search):
                 {"method": "mistral-image-448-1024", "dimension": 1024},
             )
         }
+        if os.getenv("MEMDEX_STAND_MODEL") == "mistral":
+            # Smaller cards can host just the visual text tower. Never switch
+            # to the NF4 worker or compare vectors across embedding spaces.
+            self.meta["model"] = "mistral"
+            self.encoder = MistralQueryEncoder()
+            self.image_query = self.hybrid = self.reranker = None
+            self.batch_size = 1
+            self.search("кот", "auto", 4)
+            return
         self.hybrid = StandHybrid(
             json.loads(PROFILE.read_text()), self.vec["desc"][0], channels
         )
@@ -136,14 +145,21 @@ class StandSearch(api.Search):
         super().close()
 
     def _rank(self, q, mode, k, *, allowed=None):
+        if self.meta["model"] == "mistral":
+            if mode in ("rrf", "ocr", "bm25"):
+                mode = "bm25"
+            elif mode in ("auto", "mistral", "desc", "base"):
+                mode = "mistral"
+            else:
+                raise HTTPException(400, "Канал недоступен на этом стенде")
         if mode == "rerank":
             raise HTTPException(400, "Используйте гибридный поиск на стенде")
         return super()._rank(q, mode, k, allowed=allowed)
 
-    def search_fusion(self, q, rerank, allowed=None):
+    def search_fusion(self, q, rerank, allowed=None, shortlist=None):
         result = Future()
         try:
-            self.pending.put_nowait((q, rerank, allowed, result))
+            self.pending.put_nowait((q, rerank, allowed, shortlist, result))
         except queue.Full:
             raise HTTPException(503, "Поиск занят. Попробуйте ещё раз.") from None
         return result.result(timeout=90)
@@ -170,10 +186,12 @@ class StandSearch(api.Search):
                 with self.lock:
                     vectors = self.encoder.encode(texts, True)
                     images = unit(self.image_query.encode(texts, True), 1024)
-                for (q, rerank, allowed, future), text, image in zip(
+                for (q, rerank, allowed, shortlist, future), text, image in zip(
                     batch, vectors, images, strict=True
                 ):
                     ids, scores = self.hybrid.retrieve(text, image, allowed=allowed)
+                    if shortlist is not None:
+                        shortlist.set_result(tuple(ids))
                     if rerank:
                         ids = self.hybrid.rerank(
                             q, ids, scores, self.reranker, self.records
@@ -192,14 +210,18 @@ async def lifespan(app):
     app.state.file_slots = anyio.CapacityLimiter(8)
     app.state.search = StandSearch()
     try:
+        app.state.search.prepare_search()
         yield
     finally:
+        if hasattr(app.state.search, "adaptive"):
+            app.state.search.adaptive.close()
         app.state.search.close()
 
 
 app = FastAPI(lifespan=lifespan, title="Memdex test")
 # Reuse the production handlers. Their module holds the original app reference.
 app.state = api.app.state
+app.post("/api/search/image")(api.search_image)
 app.mount("/ui", StaticFiles(directory="web/ui"), name="ui")
 for path, handler in [
     ("/api/search", api.search),
@@ -220,9 +242,7 @@ async def thumbnail(id: str, width: int = api.previews.WIDTHS[0]):
 
 @app.get("/image/{id}")
 async def image(id: str):
-    return await anyio.to_thread.run_sync(
-        api.image, id, limiter=app.state.file_slots
-    )
+    return await anyio.to_thread.run_sync(api.image, id, limiter=app.state.file_slots)
 
 
 @app.get("/")
@@ -231,8 +251,10 @@ def home():
         Path("web/index.html")
         .read_text()
         .replace(
-            "Команда сохраняет запросы, чтобы улучшать поиск.",
-            "Тестовый сервер · Chopper. Запросы не сохраняются.",
+            "Команда сохраняет текстовые запросы, чтобы улучшать поиск.",
+            "Тестовый сервер · Chopper. Запросы не сохраняются."
+            if app.state.search.reranker
+            else "Тестовый сервер · Mistral. Запросы не сохраняются.",
         )
     )
     return HTMLResponse(
@@ -246,7 +268,7 @@ def info(response: Response):
     result.update(
         test_instance=True,
         file_slots=app.state.file_slots.total_tokens,
-        ranker="chopper",
+        ranker="chopper" if app.state.search.reranker else None,
         batch_size=app.state.search.batch_size,
         benchmark_available=False,
     )

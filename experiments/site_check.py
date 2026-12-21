@@ -210,7 +210,7 @@ def verify(conn, *, search_only=False):
         window.fetch = async (...args) => {
           const response = await oldFetch(...args)
           const path = new URL(args[0], location.href).pathname
-          if (['/api/search','/api/similar'].includes(path)) {
+          if (['/api/search','/api/search/image','/api/similar'].includes(path)) {
             const data = await response.clone().json()
             document.body.dataset.apiIds = JSON.stringify(data.items.map(item => item.id))
           }
@@ -229,6 +229,31 @@ def verify(conn, *, search_only=False):
         assert js("return $('#pagination').hidden") == (len(ids) <= 12)
         js("delete document.body.dataset.apiIds")
         return ids
+
+    if js("return !$('#photo-pick').hidden"):
+        # Re-encode an already public example as if selected in the file picker.
+        inject("""
+            const picker = document.querySelector('#photo-file')
+            const card = document.querySelector('.card img')
+            const canvas = document.createElement('canvas')
+            canvas.width = card.naturalWidth
+            canvas.height = card.naturalHeight
+            canvas.getContext('2d').drawImage(card, 0, 0, canvas.width, canvas.height)
+            canvas.toBlob(blob => {
+              const dt = new DataTransfer()
+              dt.items.add(new File([blob], 'local.png', {type: 'image/png'}))
+              picker.files = dt.files
+              picker.dispatchEvent(new Event('change'))
+            })
+        """)
+        found = check_results()
+        assert first in found[:5], "Uploaded example not found"
+        assert js(
+            "return !$('#photo-clear').hidden && !location.href.includes('local.png')"
+        )
+        click("#photo-clear")
+        loaded(8)
+        print("Photo search, preview and clear OK")
 
     if js("return !!$('.tile-similar')"):
         click(".tile-similar")

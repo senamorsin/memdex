@@ -22,11 +22,10 @@ class MistralQueryEncoder(MistralEncoder):
         _, folder, module = _reviewed()
         self.tokenizer = _tokenizer(folder)
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-        self.dtype = (
-            torch.bfloat16
-            if torch.device(self.device).type == "cuda"
-            else torch.float32
-        )
+        self.dtype = torch.float32
+        if torch.device(self.device).type == "cuda":
+            major, _ = torch.cuda.get_device_capability(self.device)
+            self.dtype = torch.bfloat16 if major >= 8 else torch.float16
         config = json.loads((folder / "config.json").read_text())
         with torch.device("meta"):
             self.model = module.MistralContrastiveTextModel(

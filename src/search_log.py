@@ -3,8 +3,8 @@
 import json
 import os
 import sqlite3
-from contextlib import closing
-from datetime import datetime, timezone
+import threading
+from datetime import UTC, datetime
 from pathlib import Path
 
 DEFAULT_DB = Path("data/private/searches.sqlite3")
@@ -19,9 +19,15 @@ class SearchLog:
             os.fchmod(fd, 0o600)
         finally:
             os.close(fd)
-        with closing(self.connect()) as db:
-            db.execute("PRAGMA journal_mode=WAL")
-            db.execute("""
+        # SQLite has one WAL writer. Serialise short commits here instead
+        # of letting 40 connections compete with SQLite busy backoff.
+        self.lock = threading.Lock()
+        self.db = sqlite3.connect(
+            self.path, timeout=10, isolation_level=None, check_same_thread=False
+        )
+        with self.lock:
+            self.db.execute("PRAGMA journal_mode=WAL")
+            self.db.execute("""
                 CREATE TABLE IF NOT EXISTS searches (
                     id INTEGER PRIMARY KEY,
                     created_at TEXT NOT NULL,
@@ -36,17 +42,18 @@ class SearchLog:
                 )
             """)
 
-    def connect(self):
-        return sqlite3.connect(self.path, timeout=10, isolation_level=None)
+    def close(self):
+        with self.lock:
+            self.db.close()
 
     def begin(self, query, mode, origin, scope, k):
         # Commit before the GPU queue. A process interruption leaves a visible pending row.
-        with closing(self.connect()) as db:
-            return db.execute(
+        with self.lock:
+            return self.db.execute(
                 """INSERT INTO searches (created_at, query_text, mode, origin, scope, k, status)
                    VALUES (?, ?, ?, ?, ?, ?, 'pending')""",
                 (
-                    datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+                    datetime.now(UTC).isoformat(timespec="milliseconds"),
                     query,
                     mode,
                     origin,
@@ -56,8 +63,8 @@ class SearchLog:
             ).lastrowid
 
     def finish(self, row, ids, elapsed_ms):
-        with closing(self.connect()) as db:
-            db.execute(
+        with self.lock:
+            self.db.execute(
                 "UPDATE searches SET status=?, result_ids=?, elapsed_ms=? WHERE id=?",
                 (
                     "error" if ids is None else "ok",

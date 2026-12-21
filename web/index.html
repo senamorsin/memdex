@@ -9,8 +9,8 @@
 <script src="/ui/theme.js?v=2"></script>
 <link rel="stylesheet" href="/ui/common.css">
 <link rel="stylesheet" href="/ui/theme.css?v=1">
-<link rel="stylesheet" href="/ui/search.css?v=8">
-<script defer src="/ui/search.js?v=13"></script>
+<link rel="stylesheet" href="/ui/search.css?v=10">
+<script defer src="/ui/search.js?v=17"></script>
 <script defer src="/ui/actions.js?v=2"></script>
 </head>
 <body>
@@ -18,6 +18,7 @@
  <symbol id="search" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="7.5"/><path d="M16 16l5.5 5.5"/></symbol>
  <symbol id="idea" viewBox="0 0 24 24"><path d="M12 2c-1 6-3 8-9 9 6 1 8 3 9 9 1-6 3-8 9-9-6-1-8-3-9-9Z"/><path d="M19 2v4m-2-2h4M5 17v4m-2-2h4"/></symbol>
  <symbol id="picture" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3.5 17 4-4 3.5 3.5 5.5-6 4.5 5"/></symbol>
+ <symbol id="camera" viewBox="0 0 24 24"><path d="M4 6h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></symbol>
  <symbol id="letters" viewBox="0 0 24 24"><path d="M4 8V5h16v3M12 5v14m-4 0h8"/></symbol>
  <symbol id="heart" viewBox="0 0 24 24"><path d="M12 20.7C11 20 2 14 2 8.6C2 3 8.4 1 12 6.4C15.6 1 22 3 22 8.6C22 14 13 20 12 20.7Z"/></symbol>
  <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
@@ -36,7 +37,7 @@
  <a href="/" class="brand"><img src="/ui/logo.svg" alt="">memdex</a>
  <div id="status" hidden></div>
  <div class="links">
-  <a id="editor" href="/editor" aria-label="Заменить текст" title="Заменить текст"><svg aria-hidden="true"><use href="#letters"/></svg><span>Заменить текст</span></a>
+  <a id="editor" href="/editor" aria-label="Заменить текст" title="Заменить текст" hidden><svg aria-hidden="true"><use href="#letters"/></svg><span>Заменить текст</span></a>
   <button type="button" class="icon" id="theme" aria-label="Тёмная тема" aria-pressed="false" title="Сменить тему"><svg aria-hidden="true"><use href="#moon"/></svg></button>
   <a id="recent" href="#recent" aria-label="Недавние" title="Недавние"><svg aria-hidden="true"><use href="#clock"/></svg><span>Недавние</span></a>
   <a id="favorites" href="#saved" aria-label="Избранное" title="Избранное"><svg aria-hidden="true"><use href="#heart"/></svg><span>Избранное</span><b hidden></b></a>
@@ -57,16 +58,22 @@
    <input id="query" aria-label="Поисковый запрос" aria-describedby="query-notice" maxlength="512" placeholder="О чём шутка?" autocomplete="off" enterkeyhint="search" required>
    <kbd aria-hidden="true">/</kbd>
    <button id="clear" type="button" class="icon" aria-label="Очистить запрос" hidden><svg><use href="#cross"/></svg></button>
+   <input id="photo-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+   <button id="photo-pick" type="button" class="icon" aria-label="Поиск по картинке" title="Поиск по картинке · JPEG, PNG или WebP" hidden><svg aria-hidden="true"><use href="#camera"/></svg><span>По картинке</span></button>
    <button id="submit" class="action" aria-label="Найти"><span>Найти</span><svg><use href="#arrow"/></svg></button>
   </form>
-  <p id="query-notice">Команда сохраняет запросы, чтобы улучшать поиск. Не вводите личные данные.</p>
+  <p id="query-notice">Команда сохраняет текстовые запросы, чтобы улучшать поиск. Не вводите личные данные.</p>
   <nav aria-label="Примеры запросов">
    <button>снова не выспался</button><button>сдача лаб</button><button>дедлайн завтра</button><button>пришла зарплата</button>
   </nav>
  </div>
  <div class="collection-bar">
   <div class="toolbar">
-   <div class="title"><h2>Подборка</h2><small role="status" aria-live="polite"></small></div>
+   <button id="photo-clear" type="button" aria-label="Убрать картинку из поиска" title="Убрать картинку из поиска" hidden><img alt=""><svg aria-hidden="true"><use href="#cross"/></svg></button>
+   <div class="title">
+    <h2>Подборка</h2><small role="status" aria-live="polite"></small>
+    <span id="fallback" title="Сейчас много запросов. Чтобы вы быстрее увидели мемы, мы упростили ранжирование." hidden>Быстрый поиск</span>
+   </div>
    <button type="button" id="clear-recent" hidden>Очистить историю</button>
    <a id="back" class="action" href="/" hidden><svg aria-hidden="true"><use href="#search"/></svg>К поиску</a>
   </div>
@@ -112,7 +119,7 @@
     <a id="open-file" target="_blank" rel="noopener noreferrer">Открыть файл ↗</a>
     <a id="save-file" download>Скачать</a>
    </div>
-   <a id="edit-meme" class="action" href="/editor"><svg aria-hidden="true"><use href="#letters"/></svg>Заменить текст</a>
+   <a id="edit-meme" class="action" href="/editor" hidden><svg aria-hidden="true"><use href="#letters"/></svg>Заменить текст</a>
    <div id="detail-facets" class="facet-list" hidden></div>
    <h3 id="modalHeading">Смысл шутки</h3>
    <p id="meaning"></p>

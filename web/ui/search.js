@@ -2,6 +2,7 @@
 const $ = selector => document.querySelector(selector)
 const grid = $('main section'), dlg = $('#viewer'), input = $('#query')
 const welcome = $('#welcome')
+const photoPick = $('#photo-pick'), photoFile = $('#photo-file'), photoClear = $('#photo-clear')
 const modes = [...document.querySelectorAll('input[name=mode]')], note = $('.toolbar small'), suggestions = [...document.querySelectorAll('.intro nav button')]
 let info, seq = 0, items = [], current = 0, saved = [], storageKey, controller
 let loaded = 12, showingSaved = false, showingRecent = false, recent = [], recentKey
@@ -10,7 +11,9 @@ const minGroupSize = 2
 const tagId = (key, value) => JSON.stringify([key, value])
 const publicCounts = new Map()
 let searchResults = [], resultPage = 0, filteredResults = [], searchKey = '', similar = ''
+let fastResults = false
 let activeTag = null, total = 0, viewURL, libraryDirty = false
+let photo = null, photoId = ''
 const emotion = $('#emotion-filter'), filter = $('#facet-filter')
 const facetNames = { emotion: 'Эмоция', topics: 'Тема', format: 'Объём текста', audience: 'Аудитория', templates: 'Шаблон', mood: 'Настроение' }
 const formatOrder = ['Без распознанного текста', 'До 5 слов', '6–20 слов', 'Больше 20 слов']
@@ -514,7 +517,8 @@ function renderPage() {
  const pages = Math.ceil(total / pageSize)
  resultPage = Math.max(0, Math.min(resultPage, pages - 1))
  const start = resultPage * pageSize
- $('main .toolbar h2').textContent = similar ? 'Похожие мемы' : 'Результаты'
+ $('main .toolbar h2').textContent = similar || photoId ? 'Похожие мемы' : 'Результаты'
+ $('#fallback').hidden = !fastResults
  note.textContent = total ? (start + 1) + '–' + Math.min(start + pageSize, total) + ' из ' + total : 'Нет совпадений'
  render(filteredResults.slice(start, start + pageSize), true)
  updatePager(pages)
@@ -570,7 +574,7 @@ function resetTags(url) {
 filter.onchange = () => {
  const url = new URL(viewURL)
  resetTags(url)
- if (!url.searchParams.has('q') && !similar && emotion.value) {
+ if (!url.searchParams.has('q') && !similar && !photoId && emotion.value) {
   const tag = info.tag_options.find(t => tagId(t.key, t.value) === filter.value)
   // Old servers can only browse one tag at a time.
   if (filter.value && !tag?.emotion_counts) url.searchParams.delete('emotion')
@@ -680,26 +684,81 @@ function go(query = '', origin = 'navigation', replace = false) {
  if (emotion.value) url.searchParams.set('emotion', emotion.value)
  navigate(url, origin, replace)
 }
-async function get(path, signal) {
- const reply = await fetch(path, {signal, cache:'no-store'})
+// Keep only the last reduced image in this tab. The URL identifies the search,
+// never the user's file. Re-encoding also strips the original EXIF metadata.
+function forgetPhoto() {
+ if (photo) URL.revokeObjectURL(photo.preview)
+ photo = null
+ $('#photo-clear img').removeAttribute('src')
+}
+photoClear.onclick = () => {
+ forgetPhoto()
+ go('', 'navigation', true)
+ photoPick.focus()
+}
+photoPick.onclick = () => photoFile.click()
+photoFile.onchange = async () => {
+ const file = photoFile.files[0]
+ photoFile.value = ''
+ if (!file || !info?.image_upload) return
+ if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+  return window.memdexToast('Выберите JPEG, PNG или WebP до 5 МБ.')
+ }
+ const ticket = seq
+ photoPick.disabled = true
+ try {
+  const bitmap = await createImageBitmap(file)
+  const canvas = document.createElement('canvas')
+  try {
+   const scale = Math.min(1, 96 / Math.max(bitmap.width, bitmap.height))
+   canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+   canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+   const ctx = canvas.getContext('2d')
+   ctx.fillStyle = '#fff'
+   ctx.fillRect(0, 0, canvas.width, canvas.height)
+   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  } finally { bitmap.close() }
+  const body = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.88))
+  if (!body) throw Error('Image encoding failed')
+  if (ticket !== seq || dlg.open) return
+  forgetPhoto()
+  photo = {id: crypto.getRandomValues(new Uint32Array(1))[0].toString(36), body, preview: URL.createObjectURL(body)}
+  const url = new URL('/', location.origin)
+  url.searchParams.set('photo', photo.id)
+  if (emotion.value) url.searchParams.set('emotion', emotion.value)
+  navigate(url, 'photo', !!photoId)
+ } catch {
+  if (ticket === seq) window.memdexToast('Не удалось открыть картинку. Выберите другой файл.')
+ } finally { photoPick.disabled = false }
+}
+async function get(path, signal, body) {
+ const reply = await fetch(path, {signal, cache:'no-store', method:body ? 'POST' : 'GET', body})
  if (!reply.ok) throw Object.assign(Error(reply.status), {status:reply.status})
  return reply.json()
 }
 async function search(q, origin, signal) {
- const params = new URLSearchParams({k:resultCount})
+ const params = new URLSearchParams({k:resultCount, grid:1})
  if (similar) params.set('id', similar)
- else {
+ else if (!photoId) {
   params.set('q', q)
   params.set('mode', searchMode)
  }
  if (emotion.value) params.set('emotion', emotion.value)
- const key = (similar ? '/api/similar?' : '/api/search?') + params
+ const path = (similar ? '/api/similar?' : photoId ? '/api/search/image?' : '/api/search?') + params
+ const key = photoId ? path + '#' + photoId : path
  // Paging and filtering should not reissue the same search or log new queries.
  if (key !== searchKey || origin !== 'navigation') {
-  const data = await get(similar ? key : key + '&origin=' + origin, signal)
+  const data = photoId ? await get(path, signal, photo.body) : await get(similar ? path : path + '&origin=' + origin, signal)
   signal.throwIfAborted()
   searchKey = key
+  fastResults = data.fallback === true
   searchResults = data.items.slice(0, resultCount)
+  for (const card of searchResults) {
+   if (card.image) continue
+   const id = encodeURIComponent(card.id)
+   card.image = '/image/' + id
+   card.thumbnail = '/thumbnail/' + id
+  }
  }
  updateFilters()
  renderPage()
@@ -709,6 +768,8 @@ async function search(q, origin, signal) {
    emotion.value = ''
    emotion.onchange()
   })
+ } else if (photoId) {
+  empty('Похожих мемов пока нет', 'Попробуйте другую картинку.', 'Выбрать картинку', photoPick.onclick)
  } else if (similar) {
   empty('Похожих мемов пока нет', 'Выберите другой мем.', 'Вернуться', returnToSearch)
  } else if (route === 'meaning') {
@@ -747,6 +808,10 @@ async function restore(origin = 'navigation', top = null) {
  showingRecent = url.hash === '#recent'
  const library = showingSaved || showingRecent
  similar = !library && !q && validId(url.searchParams.get('similar')) ? url.searchParams.get('similar') : ''
+ photoId = !library && !q && !similar && info.image_upload ? url.searchParams.get('photo') || '' : ''
+ photoClear.hidden = !photoId || photo?.id !== photoId
+ if (!photoClear.hidden) $('#photo-clear img').src = photo.preview
+ const hasQuery = q || similar || photoId
  filteredResults = []
  activeTag = null
  libraryDirty = false
@@ -757,25 +822,30 @@ async function restore(origin = 'navigation', top = null) {
  }
  const options = info.tag_options || []
  const choice = url.searchParams.get('emotion') || (url.searchParams.get('kind') === 'emotion' ? url.searchParams.get('tag') : '')
- const tag = !library && !q && !similar && options.find(t => tagId(t.key, t.value) === selectedTag())
+ const tag = !library && !hasQuery && options.find(t => tagId(t.key, t.value) === selectedTag())
  setEmotions(library ? [] : options, choice, tag?.emotion_counts)
- document.body.className = showingSaved ? 'saved' : showingRecent ? 'recent' : q || similar || emotion.value || url.searchParams.has('tag') ? 'results' : ''
+ document.body.className = showingSaved ? 'saved' : showingRecent ? 'recent' : hasQuery || emotion.value || url.searchParams.has('tag') ? 'results' : ''
  $('#back').href = history.state?.backTo || (library ? url.pathname + url.search : '/')
  $('.intro').hidden = library
  $('#back').hidden = !library && !similar
+ $('#fallback').hidden = true
  $('#empty').hidden = $('#more').hidden = $('#filters').hidden = $('#pagination').hidden = $('#clear-recent').hidden = true
  input.value = q
  refreshInput()
- $('.toolbar h2').textContent = showingSaved ? 'Избранное' : showingRecent ? 'Недавние' : similar ? 'Похожие мемы' : q ? 'Результаты' : 'Подборка'
+ $('.toolbar h2').textContent = showingSaved ? 'Избранное' : showingRecent ? 'Недавние' : similar || photoId ? 'Похожие мемы' : q ? 'Результаты' : 'Подборка'
  render([])
  grid.setAttribute('aria-busy', 'true')
- note.textContent = library ? 'Загружаем…' : q || similar ? 'Ищем…' : ''
+ note.textContent = library ? 'Загружаем…' : hasQuery ? 'Ищем…' : ''
  const slow = setTimeout(() => {
-  if (ticket === seq && (q || similar) && !library) note.textContent = 'Сравниваем мемы…'
+  if (ticket === seq && hasQuery && !library) note.textContent = 'Сравниваем мемы…'
  }, 1300)
  try {
   if (library) await loadLibrary(Math.max(pageSize, loaded), signal, true)
-  else if (q || similar) await search(q, origin, signal)
+  else if (photoId && photo?.id !== photoId) {
+   note.textContent = ''
+   empty('Выберите картинку снова', 'После обновления страницы картинка не сохраняется.', 'Выбрать картинку', photoPick.onclick)
+  }
+  else if (hasQuery) await search(q, origin, signal)
   else await tagGallery(options, signal)
   if (ticket !== seq) return
   restorePosition(top, ticket)
@@ -783,7 +853,8 @@ async function restore(origin = 'navigation', top = null) {
  } catch (error) {
   if (ticket !== seq || error.name === 'AbortError') return
   note.textContent = ''
-  if (similar && error.status === 404) empty('Мем больше недоступен', 'Выберите другой мем.', 'Вернуться', returnToSearch)
+  if (photoId && [400, 413, 415, 422].includes(error.status)) empty('Не удалось прочитать картинку', 'Попробуйте другой JPEG, PNG или WebP.', 'Выбрать картинку', photoPick.onclick)
+  else if (similar && error.status === 404) empty('Мем больше недоступен', 'Выберите другой мем.', 'Вернуться', returnToSearch)
   else empty('Не удалось загрузить мемы','Попробуйте ещё раз.','Повторить', () => restore('retry'))
  } finally { clearTimeout(slow) }
 }
@@ -814,7 +885,7 @@ for (const radio of modes) radio.onchange = () => {
  if (!radio.checked || !info) return
  const draft = input.value
  route = radio.value
- if (new URLSearchParams(location.search).has('q')) go(draft.trim(), 'switch')
+ if (photoId || new URLSearchParams(location.search).has('q')) go(draft.trim(), 'switch')
  else {
   const url = new URL(viewURL)
   if (route === 'meaning') url.searchParams.delete('mode')
@@ -845,6 +916,8 @@ window.addEventListener('popstate', () => {
 })
 async function start() {
  info = await get('/api/info')
+ $('#editor').hidden = $('#edit-meme').hidden = !!info.test_instance
+ photoPick.hidden = !info.image_upload
  for (const t of info.tag_options || []) publicCounts.set(tagId(t.key, t.value), t.count)
  storageKey = 'memdex:saved:' + info.scope
  saved = readIds(storageKey)
