@@ -68,8 +68,8 @@ nav button[aria-current]{background:var(--active);color:white}
 h2{font-size:30px;font-weight:700;letter-spacing:-.042em;overflow-wrap:anywhere}
 .title{margin-right:auto;min-width:0;gap:12px;align-items:baseline;flex-wrap:wrap}
 #fallback{font-size:12px;color:var(--sub);background:var(--soft);border-radius:16px;padding:3px 9px;cursor:help}
-#clear-recent{color:var(--sub);font-size:14px;min-height:44px;padding:0 6px}
-#clear-recent:hover{text-decoration:underline;color:var(--ink)}
+:is(#clear-recent,#import-saved){color:var(--sub);font-size:14px;min-height:44px;padding:0 6px}
+:is(#clear-recent,#import-saved):hover{text-decoration:underline;color:var(--ink)}
 #back{flex:none}
 .filter-row,.filters{display:flex;align-items:center;gap:10px}
 .filter-row{flex-wrap:wrap;column-gap:22px}
@@ -138,8 +138,14 @@ dialog::backdrop{background:#101112b8;backdrop-filter:blur(4px)}
 #share,#copy{width:calc(50% - 4px)}
 #similar{flex:1}
 #download:not([href]){opacity:.5}
-#edit-meme{background:var(--soft);color:var(--ink);margin:-8px 0 20px}
-#edit-meme:hover{background:var(--edge)}
+.edit-links{display:flex;flex-wrap:wrap;gap:7px;margin:-8px 0 20px}
+.edit-links:has(a:not([hidden])) .action{background:var(--soft);color:var(--ink);font-size:14px;flex:1 0 auto;padding:0 12px}
+.edit-links:has(a:not([hidden])) .action:hover{background:var(--edge)}
+.edit-links:not(:has(a:not([hidden]))){display:none}
+#create-meme{white-space:nowrap;background:var(--active);color:#fff}
+#create-meme svg{color:var(--accent)}
+#create-meme:hover{transform:translateY(-2px)}
+@media(max-width:680px){#create-meme{font-size:13px;padding:0 13px}}
 @media(max-width:860px){#editor span{display:none}#editor{padding:0 8px}}
 @media(max-width:380px){#favorites b{display:none}header .links #favorites{padding:8px}}
 @media(max-width:360px){header .links :is(a,button){min-width:38px;width:38px}}

@@ -1,4 +1,4 @@
-"""Single-process FIFO for Vpysano. Only catalogue images enter the worker."""
+"""Single-process FIFO for text replacement. Only catalogue images enter the worker."""
 import io
 import json
 import logging
@@ -8,7 +8,8 @@ import subprocess
 import sys
 import threading
 import time
-from dataclasses import dataclass
+from collections import OrderedDict
+from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -17,11 +18,13 @@ from fastapi.responses import FileResponse
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field, model_validator
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 PRIVATE = {"Cache-Control": "private, no-store"}
 
 
 class Edit(BaseModel):
+    parent: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{32}$")
     text: str = Field(min_length=1, max_length=64)
     left: float = Field(ge=0, le=1)
     top: float = Field(ge=0, le=1)
@@ -39,6 +42,8 @@ class Edit(BaseModel):
 
 
 class Vpysano:
+    name = "Вписано"
+
     def __init__(self):
         self.root = Path(os.getenv("VPYSANO_HOME", "../vpysano")).resolve()
         # Resolving a venv's python symlink would bypass its site-packages.
@@ -92,25 +97,59 @@ class Job:
     state: str = "queued"
     result: bytes = b""
     expires: float = 0
+    source: bytes | None = None
+    checked: tuple[object, str] | None = None
+    owner: int | None = None
+    submitted_at: float = field(default_factory=time.time)
+
+    def input_image(self):
+        if self.checked is not None:
+            search, key = self.checked
+            if (
+                key not in search.catalogue.items
+                or not search.cleared
+                or not search.cleared.get(key)
+                or search.records[key].get("image_path") != self.path
+            ):
+                raise ValueError("Catalogue image no longer available")
+            if self.source is None:
+                # The standalone editor has no previews module. Only full screened
+                # catalogues need a checked read, deferred until a worker is free.
+                from src.previews import read
+
+                data, _ = read(search, key)
+                return io.BytesIO(data)
+        return io.BytesIO(self.source) if self.source is not None else self.path
 
 
 class EditQueue:
-    def __init__(self, generate, capacity=32, ttl=3600, byte_limit=256 << 20):
+    def __init__(self, generate, capacity=32, ttl=3600, byte_limit=256 << 20, *, workers=None, achievements=None):
+        if workers is None:
+            configured = getattr(generate, "workers", 1)
+            workers = configured if type(configured) is int else 1
+        if type(workers) is not int or not 1 <= workers <= 8:
+            raise ValueError("Edit workers must be an integer between 1 and 8")
         self.generate = generate
+        self.achievements = achievements
         self.capacity = capacity
         self.ttl = ttl
         self.byte_limit = byte_limit
-        self.jobs = {}
+        self.jobs = OrderedDict()
         self.condition = threading.Condition()
         self.closed = False
-        self.thread = threading.Thread(target=self._work, daemon=True)
-        self.thread.start()
+        self.threads = [threading.Thread(target=self._work, daemon=True) for _ in range(workers)]
+        self.thread = self.threads[0]  # Compatibility with single-worker callers.
+        for thread in self.threads:
+            thread.start()
 
     def close(self):
         with self.condition:
             self.closed = True
-            self.condition.notify()
-        self.thread.join(timeout=1)
+            self.condition.notify_all()
+        # Drain accepted work, keeping the existing one-second shutdown budget.
+        deadline = time.monotonic() + 1
+        for thread in self.threads:
+            thread.join(timeout=max(0, deadline - time.monotonic()))
 
     def _active(self):
         return [key for key, job in self.jobs.items() if not job.expires]
@@ -126,12 +165,19 @@ class EditQueue:
                 if size > self.byte_limit:
                     del self.jobs[key]
 
-    def submit(self, path, edit):
+    def submit(self, path, edit, *, checked=None, owner=None):
         with self.condition:
             if self.closed or len(self._active()) >= self.capacity:
                 raise HTTPException(429, "Очередь заполнена. Попробуйте позже.", headers={"Retry-After": "30"})
+            source = None
+            if edit.parent:
+                self._expire()
+                previous = self.jobs.get(edit.parent)
+                if not previous or previous.path != path or previous.state != "done":
+                    raise HTTPException(409, "Предыдущая версия недоступна. Скачайте результат или начните с оригинала.")
+                source = previous.result
             key = secrets.token_urlsafe(24)
-            self.jobs[key] = Job(path, edit)
+            self.jobs[key] = Job(path, edit, source=source, checked=checked, owner=owner)
             self.condition.notify()
             return key
 
@@ -146,37 +192,77 @@ class EditQueue:
                     raise HTTPException(409, "Результат недоступен")
                 return Response(job.result, media_type="image/png", headers=PRIVATE)
             ahead = self._active().index(key) if job.state == "queued" else 0
-            return {"state": job.state, "ahead": ahead}
+            status = {"state": job.state, "ahead": ahead}
+            if job.edit.parent:
+                status["parent"] = job.edit.parent
+            return status
+
+    def saved(self, key, user_id):
+        # A shareable result URL does not transfer achievement credit.
+        with self.condition:
+            self._expire()
+            job = self.jobs.get(key)
+            if not job or job.owner != user_id or job.state != "done":
+                raise HTTPException(404, "Готовая правка не найдена в этом аккаунте.")
+        self.achievements.saved(user_id, key)
 
     def _work(self):
         while True:
             with self.condition:
                 self._expire()
-                if self.closed:
-                    return
-                active = self._active()
-                if not active:
+                # Claim exactly one pending job while holding the queue lock.
+                key = next((k for k, job in self.jobs.items() if job.state == "queued"), None)
+                if key is None:
+                    if self.closed:
+                        return
                     self.condition.wait(60)
                     continue
-                job = self.jobs[active[0]]
+                job = self.jobs[key]
                 job.state = "running"
             try:
-                data = self.generate(job.path, job.edit)
+                data = self.generate(job.input_image(), job.edit)
                 if len(data) > self.byte_limit:
                     raise ValueError("Result exceeds cache limit")
             except Exception:
-                logging.exception("Vpysano inference failed")
+                logger.exception("Meme editing failed")
                 data = b""
+            if data and job.owner is not None and self.achievements is not None:
+                # Persist the completed step before making its result available
+                # for a second edit. Never hold the queue lock during DB writes.
+                try:
+                    self.achievements.edit(
+                        job.owner, key, job.edit.parent, job.edit.text, job.submitted_at
+                    )
+                except Exception:
+                    logger.exception("Could not save editing progress")
             with self.condition:
+                job.source = None
+                job.checked = None
                 job.result = data
                 job.state = "done" if data else "failed"
                 job.expires = time.monotonic() + self.ttl
-                del data
+                # Evict by completion order even when a newer edit finishes first.
+                self.jobs.move_to_end(key)
+                del data, job
 
 
 @router.get("/editor")
 def editor():
     return FileResponse("web/editor.html", headers={**PRIVATE, "Referrer-Policy": "no-referrer"})
+
+
+@router.get("/api/editor")
+def editor_info(request: Request):
+    queue = request.app.state.edits
+    engine = queue.generate
+    info = {"name": engine.name}
+    if getattr(engine, "device", None) in ("cpu", "cuda"):
+        info.update(device=engine.device, workers=len(queue.threads))
+        if engine.device == "cuda":
+            info.update(gpus=engine.gpus, sessions_per_gpu=engine.workers // engine.gpus)
+        if getattr(engine, "remote", False) is True:
+            info["remote"] = True
+    return info
 
 
 @router.post("/api/meme/{id}/edits", status_code=202)
@@ -185,8 +271,15 @@ def create_edit(id: str, edit: Edit, request: Request):
     if id not in state.search.catalogue.items:
         raise HTTPException(404, "Мем не найден")
     if not state.edits.generate.configured:
-        raise HTTPException(503, "Модель «Вписано» пока не настроена на сервере.")
-    return {"job": state.edits.submit(state.search.records[id]["image_path"], edit)}
+        raise HTTPException(503, "Редактор пока не настроен на сервере.")
+    owner = None
+    if "x-memdex-user" in request.headers and getattr(state, "accounts", None) is not None:
+        # The standalone editor runs without the accounts module.
+        from src.accounts import require_user
+
+        owner = require_user(request)
+    checked = (state.search, id) if getattr(state.search, "cleared", None) is not None else None
+    return {"job": state.edits.submit(state.search.records[id]["image_path"], edit, checked=checked, owner=owner)}
 
 
 @router.get("/api/edits/{key}")

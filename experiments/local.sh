@@ -18,6 +18,12 @@ case "${3:-local}" in
   *) exit 2 ;;
 esac
 env_args+=(--setenv=MEMDEX_LAN="$lan_interface")
+if [[ -n "${MEMDEX_ACCOUNTS_DB:-}" ]]; then
+    env_args+=(--setenv=MEMDEX_ACCOUNTS_DB="$MEMDEX_ACCOUNTS_DB")
+fi
+for key in MEMDEX_FLUX_SOCKET MEMDEX_FLUX_FALLBACK_SOCKET MEMDEX_EDITOR MEMDEX_LAMA_SOCKET MEMDEX_LAMA MEMDEX_FONT MEMDEX_LAMA_DEVICE MEMDEX_LAMA_THREADS MEMDEX_LAMA_WORKERS MEMDEX_LAMA_GPUS VPYSANO_HOME VPYSANO_PYTHON VPYSANO_LORA KLEIN_9B_BASE_MODEL_PATH; do
+    if [[ -n "${!key:-}" ]]; then env_args+=(--setenv="$key=${!key}"); fi
+done
 test -s "artifacts/indexes/$scope/meta.json"
 if systemctl --user is-active --quiet memdex-web; then
     [[ "$(systemctl --user show memdex-web --value -p WorkingDirectory)" == "$PWD" ]]

@@ -1,0 +1,136 @@
+/* Account controls share the header with search and the editor. */
+#generate{padding:0 12px 0 16px;font-weight:650;white-space:nowrap}
+#generate:hover{background:#c3ef2f;transform:translateY(-2px)}
+#generate:active{transform:scale(.97)}
+#generate svg{fill:currentColor}
+#generate b{min-width:24px;padding:0 5px;border-radius:20px;color:var(--accent);background:#191a1c;font:700 15px/22px Arial,sans-serif;text-align:center}
+header:has(#generate:not([hidden])){
+ & + main #create-meme{display:none}
+ @media(min-width:1081px){gap:12px;.links{gap:8px}}
+ @media(max-width:1480px){#status{display:none}}
+ @media(max-width:1310px){#editor span{display:none}#editor{padding:0 8px}}
+ @media(max-width:1170px){#recent span{display:none}#recent{padding:0 8px}}
+ @media(max-width:1060px){#favorites span{display:none}#favorites{padding:8px 10px}}
+ @media(max-width:950px){#account span{display:none}#account{padding:0;min-width:44px}}
+ @media(max-width:800px){#generate span{display:none}#generate{padding:0 10px}}
+ @media(max-width:560px){a.brand{font-size:0;gap:0}}
+ @media(max-width:445px){#generate b{display:none}#generate{padding:0}}
+ @media(max-width:410px){.links{gap:0}}
+ @media(max-width:380px){.links :is(a,button,#account){min-width:38px;width:38px}}
+ @media(max-width:335px){width:96%}
+}
+#account{padding:0 16px}
+#account span{max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#achievements{width:auto;min-width:44px;padding:0 10px;gap:6px}
+#achievements b{font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}
+@media(max-width:1280px){#status{display:none}}
+@media(max-width:1150px){#editor span{display:none}#editor{padding:0 8px}}
+@media(max-width:950px){#recent span{display:none}#recent{padding:0 8px}}
+@media(max-width:850px){#favorites span{display:none}#favorites{padding:8px 10px}}
+@media(max-width:750px){
+ #account{padding:0 12px;font-size:14px}#account span{max-width:8ch}
+ #achievements{padding:0 6px}
+}
+@media(max-width:620px){
+ #account span{display:none}
+ #account,#achievements,header .links #favorites{position:relative;width:44px;padding:0}
+ #achievements b,#favorites b{display:block;position:absolute;top:-3px;right:-2px;min-width:17px;font-size:11px;font-weight:650;border-radius:20px;padding:1px 4px;background:var(--accent);color:#191a1c}
+}
+@media(max-width:460px){
+ header:has(#account:not([hidden])) a.brand{font-size:0;gap:0}
+}
+@media(max-width:360px){
+ header .links :is(#achievements,#account,#favorites){width:38px;min-width:38px}
+}
+
+.account-modal{width:min(440px,93%);padding:clamp(18px,4vw,28px);box-shadow:0 16px 70px #10111236}
+.account-head{display:flex;align-items:center;justify-content:space-between;margin:-6px -6px 12px 0;gap:8px}
+.account-close{background:var(--soft)}
+.account-close:hover{background:var(--edge)}
+.account-modal p{margin:0 0 18px;font-size:15px;color:var(--sub);overflow-wrap:anywhere}
+.account-modal p:empty{display:none}
+.account-modal .account-error{margin:14px 0 0;color:var(--love);font-size:14px}
+.account-modal .action{width:100%;height:auto;min-height:46px;padding:10px 12px}
+.account-modes{display:flex;background:var(--soft);border-radius:30px;padding:4px;margin-bottom:16px}
+.account-modes button{flex:1;min-height:42px;font-size:15px;font-weight:560;border-radius:26px}
+.account-modes button:hover{background:var(--edge)}
+.account-modes button[aria-pressed=true]{background:var(--active);color:#fff}
+#account-form{display:grid;gap:7px;grid-template-columns:minmax(0,1fr);margin:0;padding:0;background:none;width:100%;height:auto;max-width:none;border:0;border-radius:0;box-shadow:none}
+#account-form label{font-size:14px;font-weight:580}
+#account-form label:not(:first-child){margin-top:7px}
+#account-form input{width:100%;border:1px solid var(--edge);background:var(--paper);border-radius:12px;padding:11px 13px}
+#account-form small,#account-warning{font-size:13px;color:var(--sub);margin:0}
+#account-warning{margin-top:6px}
+#account-submit,#account-logout{margin-top:10px}
+
+/* The icons and segmented meter reuse the site's sticker palette. */
+#achievements-dialog{width:min(740px,94%);padding-top:0;scrollbar-width:thin;scroll-padding-top:80px}
+#achievements-dialog .account-head{position:sticky;top:0;z-index:1;margin:0 -6px 0 0;padding:clamp(12px,4vw - 6px,22px) 0 12px;background:var(--panel)}
+#achievements-dialog:has(#achievement-list[hidden]){width:min(484px,94%)}
+.achievement-summary{display:flex;gap:14px;align-items:center;padding:16px 18px;border-radius:18px;background:#232528;color:#fff}
+.achievement-summary>svg{width:40px;height:40px;stroke-width:1.75;color:var(--accent);transform:rotate(-9deg)}
+.achievement-summary>div{flex:1}
+.achievement-summary strong{font-size:15px;font-weight:570}
+#achievement-count{color:var(--accent);font-size:18px;white-space:nowrap;letter-spacing:-.04em}
+#achievement-meter{display:flex;gap:4px;margin-top:8px}
+#achievement-meter span{flex:1;height:6px;border-radius:4px;background:#50545c}
+#achievement-meter .earned{background:var(--accent)}
+.achievement-reward{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;margin-top:10px;border-radius:16px;background:var(--soft)}
+.achievement-reward strong{display:block;font-size:16px;font-weight:650;letter-spacing:-.025em}
+.achievement-reward small{display:block;margin-top:3px;line-height:1.35}
+.achievement-reward small:empty{display:none}
+.achievement-reward .action{width:auto;flex:none;min-height:44px;padding:10px 16px}
+#achievement-list p{margin:14px 0;font-size:14px}
+#achievement-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.achievement{display:flex;text-align:left;align-items:center;gap:12px;min-height:86px;padding:12px;border:1px solid var(--edge);border-radius:16px;transition:background .15s,border-color .15s}
+.achievement:hover{border-color:var(--sub);background:var(--paper)}
+.achievement>svg:first-child{width:40px;height:40px;padding:9px;border-radius:13px;background:#d4e4ff;color:#191a1c}
+.achievement[data-key=forbidden]>svg:first-child{background:#ffcad1}
+.achievement[data-key=memory]>svg:first-child{background:#ffdf91}
+.achievement[data-key=rabbit]>svg:first-child{background:#dfd3ff}
+.achievement[data-key=designer]>svg:first-child{background:#a6ecd8}
+.achievement[data-key=precision]>svg:first-child{background:#ffcfac}
+.achievement[data-key=double]>svg:first-child{background:#b4e9f4}
+.achievement[data-key^=secret]>svg:first-child{background:var(--soft);color:var(--sub)}
+.achievement.earned>svg:first-child{background:var(--accent);color:#191a1c;border-radius:50%}
+.achievement strong{display:block;font-size:16px;line-height:1.23;font-weight:650;letter-spacing:-.03em;overflow-wrap:anywhere}
+.achievement small{display:block;margin-top:4px;font-size:13px}
+.achievement.in-progress small{color:var(--focus)}
+.achievement>svg:last-child{margin-left:auto;width:17px;color:var(--sub)}
+#achievements-dialog[aria-busy=true] button:not(.account-close){cursor:progress}
+
+#achievement-back{display:flex;gap:8px;align-items:center;min-height:44px;margin:-8px 0 6px;color:var(--sub);font-size:14px}
+#achievement-back:hover{color:var(--ink)}
+#achievement-back svg{width:17px;transform:rotate(180deg)}
+#achievement-name{font-size:24px;margin-bottom:12px}
+#achievement-name:focus{outline:none}
+#achievement-example{position:relative;margin:0 auto 16px;width:fit-content;max-width:100%}
+#achievement-example img{display:block;max-height:min(34dvh,300px);max-width:100%;border-radius:14px}
+/* The caption occupies the bottom quarter of the square agent target. */
+#achievement-example img.cropped{width:min(100%,44dvh,392px);aspect-ratio:4/3;object-fit:cover;object-position:top}
+#achievement-seconds{position:absolute;top:8px;right:8px;background:#191a1c;color:var(--accent);font-weight:680;min-width:46px;text-align:center;padding:5px 10px;border-radius:22px;font-variant-numeric:tabular-nums}
+#achievement-hint{background:var(--soft);border-radius:14px;padding:14px;color:var(--ink)}
+#achievement-progress{font-size:14px;font-weight:600}
+#achievement-replay{margin-bottom:14px}
+@media(max-width:680px){
+ #achievement-cards{grid-template-columns:minmax(0,1fr);gap:8px}
+ .achievement{min-height:72px;padding:10px}
+ .achievement strong{font-size:15px}
+ .achievement-summary{gap:10px;padding:14px}
+ .achievement-summary>svg{width:30px;height:30px}
+ .achievement-summary strong,#achievement-count{font-size:14px}
+ .achievement-reward{padding:14px}
+ .achievement-reward strong{font-size:15px}
+ .achievement-reward small{font-size:13px}
+ #achievement-list p,.account-modal p{font-size:14px}
+ #achievement-name{font-size:21px}
+}
+@media(max-width:520px){
+ .achievement-reward{flex-direction:column;align-items:stretch}
+}
+@media(max-width:380px){
+ .achievement{gap:8px}
+ .achievement-summary>svg{display:none}
+ .achievement>svg:last-child{display:none}
+ .account-modes button{font-size:14px}
+}

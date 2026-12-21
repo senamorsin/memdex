@@ -43,14 +43,76 @@
  const help = byId('file-help')
  const openFile = byId('open-file')
  const saveFile = byId('save-file')
+ const original = viewer.querySelector('.image img')
+ // Blink's image-document Copy command writes a bitmap even on LAN HTTP.
+ // Gecko may return true for the same command with an empty clipboard.
+ const useImageDocument = !window.isSecureContext &&
+  /\b(?:Chrome|Chromium|HeadlessChrome)\//.test(navigator.userAgent) &&
+  typeof document.execCommand === 'function'
  let version = 0
+ let copyFrame, copyURL
+
+ function releaseImageDocument() {
+  copyFrame?.remove()
+  copyFrame = null
+  if (copyURL) URL.revokeObjectURL(copyURL)
+  copyURL = null
+ }
+
+ async function prepareImageDocument(ticket, url) {
+  copy.disabled = true
+  try {
+   // Reuse the full image already on screen. Never copy a grid thumbnail.
+   await original.decode()
+   if (ticket !== version || original.currentSrc !== url) return
+   const png = await drawPng(original, original.naturalWidth, original.naturalHeight)
+   if (ticket !== version || !viewer.open) return
+   const frame = document.createElement('iframe')
+   frame.title = 'Копирование мема'
+   frame.tabIndex = -1
+   frame.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0'
+   copyFrame = frame
+   copyURL = URL.createObjectURL(png)
+   frame.src = copyURL
+   await new Promise(resolve => {
+    frame.onload = frame.onerror = resolve
+    // The modal dialog makes elements outside it inert.
+    viewer.append(frame)
+   })
+  } catch {
+   if (ticket === version) releaseImageDocument()
+  } finally {
+   if (ticket === version) copy.disabled = false
+  }
+ }
+
+ function copyImageDocument() {
+  const frame = copyFrame
+  const doc = frame?.contentDocument
+  const image = doc?.querySelector('img')
+  if (!viewer.open || !doc || doc.contentType !== 'image/png' ||
+      !image?.complete || !image.naturalWidth || original.currentSrc !== download.href) return false
+  try {
+   // Keep the command synchronous with the click. Selecting an <img> instead
+   // would put an HTML fragment on the clipboard, which many chats ignore.
+   frame.contentWindow.focus()
+   doc.getSelection()?.removeAllRanges()
+   return doc.hasFocus() && doc.execCommand('copy')
+  } catch {
+   return false
+  } finally {
+   copy.focus({preventScroll:true})
+  }
+ }
 
  function updateActions() {
   version++
+  releaseImageDocument()
   copy.disabled = share.disabled = !download.hasAttribute('href')
   help.hidden = true
   openFile.removeAttribute('href')
   saveFile.removeAttribute('href')
+  if (useImageDocument && !copy.disabled) prepareImageDocument(version, download.href)
  }
  viewer.addEventListener('memdex:detail', updateActions)
  updateActions()
@@ -59,8 +121,10 @@
   openFile.href = saveFile.href = download.href
   saveFile.download = download.download
   help.hidden = false
-  help.querySelector('p').textContent = action === 'copy'
-   ? 'Скопировать автоматически не удалось. Откройте файл и выберите «Копировать изображение» в меню картинки.'
+  const copyTip = matchMedia('(pointer:coarse)').matches
+   ? 'Нажмите и удерживайте мем. В меню выберите «Копировать изображение».'
+   : 'Нажмите правой кнопкой мыши на сам мем и выберите «Копировать изображение».'
+  help.querySelector('p').textContent = action === 'copy' ? copyTip
    : 'Здесь меню отправки недоступно. Скачайте мем и прикрепите его в чате.'
   help.scrollIntoView({block: 'nearest'})
  }
@@ -74,21 +138,25 @@
   if (!/^image\/(jpeg|png|webp|gif)$/.test(blob.type)) throw new Error('Invalid image')
   return blob
  }
- async function asPng(blob) {
-  if (blob.type === 'image/png') return blob
-  const bitmap = await createImageBitmap(blob)
+ function drawPng(source, width, height) {
   const canvas = document.createElement('canvas')
-  canvas.width = bitmap.width
-  canvas.height = bitmap.height
-  try {
-   canvas.getContext('2d').drawImage(bitmap, 0, 0)
-  } finally { bitmap.close() }
+  canvas.width = width
+  canvas.height = height
+  canvas.getContext('2d').drawImage(source, 0, 0)
   return new Promise((resolve, reject) => {
    canvas.toBlob(png => png ? resolve(png) : reject(new Error('PNG unavailable')), 'image/png')
   })
  }
+ async function asPng(blob) {
+  if (blob.type === 'image/png') return blob
+  const bitmap = await createImageBitmap(blob)
+  try {
+   return drawPng(bitmap, bitmap.width, bitmap.height)
+  } finally { bitmap.close() }
+ }
  copy.onclick = async () => {
   help.hidden = true
+  if (useImageDocument && copyImageDocument()) return window.memdexToast('Картинка скопирована')
   if (!window.isSecureContext || !navigator.clipboard?.write || !window.ClipboardItem) {
    return fileHelp('copy')
   }

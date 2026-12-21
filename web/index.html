@@ -9,9 +9,11 @@
 <script src="/ui/theme.js?v=2"></script>
 <link rel="stylesheet" href="/ui/common.css">
 <link rel="stylesheet" href="/ui/theme.css?v=1">
-<link rel="stylesheet" href="/ui/search.css?v=10">
-<script defer src="/ui/search.js?v=17"></script>
-<script defer src="/ui/actions.js?v=2"></script>
+<link rel="stylesheet" href="/ui/search.css?v=12">
+<link rel="stylesheet" href="/ui/account.css?v=4">
+<script defer src="/ui/account.js?v=3"></script>
+<script defer src="/ui/search.js?v=19"></script>
+<script defer src="/ui/actions.js?v=3"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -32,15 +34,23 @@
  <symbol id="stack" viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="14" rx="3"/><path d="M7 3h11a3 3 0 0 1 3 3v11M4 18l4-4 3 3 2-2 4 4"/><circle cx="8" cy="11.5" r=".7"/></symbol>
  <symbol id="sheets" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M4.5 16A2 2 0 0 1 3 14V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 1.5"/></symbol>
  <symbol id="send" viewBox="0 0 24 24"><path d="m8 7 4-4 4 4m-4-4v12M7 10H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/></symbol>
+ <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></symbol>
+ <symbol id="cup" viewBox="0 0 24 24"><path d="M6 3h12v6a6 6 0 0 1-12 0ZM6 5H2v2a5 5 0 0 0 5 5M18 5h4v2a5 5 0 0 1-5 5M12 15v5m-4 1h8"/></symbol>
+ <symbol id="mystery" viewBox="0 0 24 24"><path d="M8 8a4 4 0 1 1 6 3.5q-2 1-2 3M12 19h.01"/><circle cx="12" cy="12" r="10"/></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+ <symbol id="spark" viewBox="0 0 24 24"><path d="M10 4c0 5-2 8-8 9 6 1 8 4 8 9 1-5 3-8 9-9-6-1-8-4-9-9ZM19 2v6m-3-3h6"/></symbol>
 </svg>
 <header>
  <a href="/" class="brand"><img src="/ui/logo.svg" alt="">memdex</a>
  <div id="status" hidden></div>
  <div class="links">
+  <a id="generate" href="/generate" class="action" hidden><svg aria-hidden="true"><use href="#spark"/></svg><span>Создать мем</span><b aria-hidden="true"></b></a>
   <a id="editor" href="/editor" aria-label="Заменить текст" title="Заменить текст" hidden><svg aria-hidden="true"><use href="#letters"/></svg><span>Заменить текст</span></a>
   <button type="button" class="icon" id="theme" aria-label="Тёмная тема" aria-pressed="false" title="Сменить тему"><svg aria-hidden="true"><use href="#moon"/></svg></button>
   <a id="recent" href="#recent" aria-label="Недавние" title="Недавние"><svg aria-hidden="true"><use href="#clock"/></svg><span>Недавние</span></a>
   <a id="favorites" href="#saved" aria-label="Избранное" title="Избранное"><svg aria-hidden="true"><use href="#heart"/></svg><span>Избранное</span><b hidden></b></a>
+  <button type="button" class="icon" id="achievements" aria-haspopup="dialog" aria-label="Достижения" title="Достижения" hidden><svg aria-hidden="true"><use href="#cup"/></svg><b hidden></b></button>
+  <button type="button" class="action" id="account" aria-haspopup="dialog" aria-label="Войти" title="Войти" hidden><svg aria-hidden="true"><use href="#person"/></svg><span>Войти</span></button>
  </div>
 </header>
 <main>
@@ -75,6 +85,7 @@
     <span id="fallback" title="Сейчас много запросов. Чтобы вы быстрее увидели мемы, мы упростили ранжирование." hidden>Быстрый поиск</span>
    </div>
    <button type="button" id="clear-recent" hidden>Очистить историю</button>
+   <a id="create-meme" href="/generate" class="action" hidden><svg aria-hidden="true"><use href="#spark"/></svg>Создать мем</a>
    <a id="back" class="action" href="/" hidden><svg aria-hidden="true"><use href="#search"/></svg>К поиску</a>
   </div>
   <div class="filter-row">
@@ -119,7 +130,10 @@
     <a id="open-file" target="_blank" rel="noopener noreferrer">Открыть файл ↗</a>
     <a id="save-file" download>Скачать</a>
    </div>
-   <a id="edit-meme" class="action" href="/editor" hidden><svg aria-hidden="true"><use href="#letters"/></svg>Заменить текст</a>
+   <div class="edit-links">
+    <a id="edit-meme" class="action" href="/editor" hidden><svg aria-hidden="true"><use href="#letters"/></svg>Заменить текст</a>
+    <a id="replace-picture" class="action" href="/generate" hidden><svg aria-hidden="true"><use href="#picture"/></svg>Заменить картинку</a>
+   </div>
    <div id="detail-facets" class="facet-list" hidden></div>
    <h3 id="modalHeading">Смысл шутки</h3>
    <p id="meaning"></p>
@@ -135,6 +149,75 @@
  <h2 id="welcome-title">Перед поиском</h2>
  <p id="welcome-note">Мемы с отметкой 18+ и карточки на проверке скрыты для всех. В мемах может встречаться грубая лексика.</p>
  <button class="action" id="enter-search" type="button" autofocus>Продолжить</button>
+</dialog>
+<dialog id="account-dialog" class="account-modal" aria-labelledby="account-heading">
+ <div class="account-head">
+  <h2 id="account-heading">Аккаунт Memdex</h2>
+  <button type="button" class="icon account-close" aria-label="Закрыть"><svg aria-hidden="true"><use href="#cross"/></svg></button>
+ </div>
+ <div id="account-guest">
+  <p id="account-intro"></p>
+  <div class="account-modes" role="group" aria-label="Вход или регистрация">
+   <button type="button" id="account-login" aria-pressed="true">Вход</button>
+   <button type="button" id="account-register" aria-pressed="false">Регистрация</button>
+  </div>
+  <form id="account-form" method="post">
+   <label for="account-username">Имя пользователя</label>
+   <input id="account-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="account-name-help" required>
+   <small id="account-name-help" hidden>От 3 до 32 символов. Подойдут буквы, цифры, точка, дефис и подчёркивание.</small>
+   <label for="account-password">Пароль</label>
+   <input id="account-password" name="password" type="password" autocomplete="current-password" aria-describedby="account-password-help account-warning" required>
+   <small id="account-password-help" hidden>От 8 до 128 символов.</small>
+   <p id="account-warning" hidden>HTTP не защищает пароль при передаче. Используйте отдельный пароль для этой демоверсии.</p>
+   <button id="account-submit" class="action" type="submit">Войти</button>
+  </form>
+ </div>
+ <div id="account-profile" hidden>
+  <p id="account-rank"></p>
+  <button type="button" id="account-trophies" class="action"><svg aria-hidden="true"><use href="#cup"/></svg>Мои достижения</button>
+  <button type="button" id="account-logout" class="action secondary">Выйти из аккаунта</button>
+ </div>
+ <p id="account-error" class="account-error" role="alert"></p>
+</dialog>
+<dialog id="achievements-dialog" class="account-modal" aria-labelledby="achievements-heading">
+ <div class="account-head">
+  <h2 id="achievements-heading">Достижения</h2>
+  <button type="button" class="icon account-close" aria-label="Закрыть" autofocus><svg aria-hidden="true"><use href="#cross"/></svg></button>
+ </div>
+ <div id="achievement-list">
+  <div class="achievement-summary">
+   <svg aria-hidden="true"><use href="#cup"/></svg>
+   <div><strong id="achievement-rank"></strong><div id="achievement-meter" aria-hidden="true"></div></div>
+   <b id="achievement-count"></b>
+  </div>
+  <div class="achievement-reward">
+   <div><strong id="achievement-balance" role="status"></strong><small id="achievement-next"></small></div>
+   <a href="/generate" class="action"><svg aria-hidden="true"><use href="#spark"/></svg>К генератору</a>
+  </div>
+  <p id="achievement-guide"></p>
+  <div id="achievement-cards"></div>
+  <template id="achievement-template">
+   <button type="button" class="achievement">
+    <svg aria-hidden="true"><use/></svg>
+    <span><strong></strong><small></small></span>
+    <svg aria-hidden="true"><use href="#arrow"/></svg>
+   </button>
+  </template>
+ </div>
+ <div id="achievement-detail" hidden>
+  <button id="achievement-back" type="button"><svg aria-hidden="true"><use href="#arrow"/></svg>Все достижения</button>
+  <h3 id="achievement-name" tabindex="-1"></h3>
+  <p id="achievement-description"></p>
+  <div id="achievement-example" hidden>
+   <img alt="Мем, который нужно найти" draggable="false">
+   <span id="achievement-seconds" role="timer" hidden></span>
+  </div>
+  <button type="button" id="achievement-replay" class="action secondary" hidden>Показать ещё на 7 секунд</button>
+  <p id="achievement-hint" hidden></p>
+  <p id="achievement-progress" role="status"></p>
+  <button id="achievement-search" type="button" class="action">К поиску</button>
+ </div>
+ <p id="achievement-error" class="account-error" role="alert"></p>
 </dialog>
 <div id="toast" hidden><span role="status" aria-live="polite" aria-atomic="true"></span><button type="button" hidden></button></div>
 </body>

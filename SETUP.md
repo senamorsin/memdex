@@ -4,7 +4,7 @@
 
 В Git есть исходники, интерфейс, тесты, разметка, результаты OCR и описания проверочной сотни, а также сводные метрики. Изображения, веса, векторы, индексы, полные выдачи, журналы и ответы участников хранятся локально. Для архивов Drive не установлена единая лицензия. Проверьте права на материалы перед распространением.
 
-Инструкции по [подключению редактора «Вписано»](#vpysano) приведены отдельно.
+Редактор поддерживает [«Вписано»](#vpysano) и [LaMa](#lama).
 
 ## 1. Общие шаги
 
@@ -199,3 +199,155 @@ experiments/serve.sh full  # или validation
 Откройте [редактор](http://127.0.0.1:8731/editor). Он принимает одну строку до 64 символов и прямоугольник в долях ширины и высоты изображения. Для каждого задания сервер запускает отдельный процесс модели с тайм-аутом 15 минут. Загрузка весов входит в это время. Модель работает в разрешении 512 × 512. В итоговый PNG исходного размера переносится только выделенная область.
 
 Запускайте один процесс Uvicorn. Очередь в памяти принимает до 32 заданий, включая одно выполняемое. При переполнении API отвечает HTTP 429. Обновление страницы с параметром `job` восстанавливает статус. Ссылка даёт доступ к результату любому, кто её получил. Сервер хранит итоги до часа с общим лимитом 256 МиБ, при нехватке места удаляет старые первыми. Перезапуск сбрасывает очередь и серверные результаты. Сохранённые в IndexedDB копии остаются в браузере для того же адреса и порта.
+
+<a id="lama"></a>
+## Замена текста через LaMa
+
+LaMa восстанавливает фон в выделенном прямоугольнике. Pillow размещает на нём новую надпись. Нужен шрифт с кириллицей, например DejaVu Sans Bold, и модель ONNX для входов `image` и `mask` размером 512 × 512 с выходом RGB в диапазоне 0–255. Файл модели в Git не входит. На тестовом стенде SHA-256 файла `lama_fp32.onnx` равен `1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6`.
+
+Для основного приложения задайте переменные перед запуском. По умолчанию выбран «Вписано». Отдельный стенд `lama_live` создаёт LaMa напрямую.
+
+```bash
+export MEMDEX_EDITOR=lama
+export MEMDEX_LAMA="$PWD/models/lama/lama_fp32.onnx"
+export MEMDEX_FONT=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
+export MEMDEX_LAMA_DEVICE=cpu
+export MEMDEX_LAMA_WORKERS=4
+export MEMDEX_LAMA_THREADS=6
+```
+
+Это настройки для двухпроцессорного сервера с 72 логическими ядрами. По умолчанию используется одна сессия и до четырёх потоков CPU. Число обработчиков и потоков на сессию настраивается от 1 до 8. Каждая сессия хранит свою копию весов. Запускайте один процесс Uvicorn, чтобы все обработчики видели общую очередь из 32 заданий. Проверить устройство и число обработчиков можно через `GET /api/editor`.
+
+Для CUDA на Linux установите GPU-сборку ONNX Runtime в отдельный каталог. Ниже приведён вариант для окружения Python 3.12 с установленными библиотеками NVIDIA CUDA 13 и cuDNN. Выберите доступную карту по UUID из `nvidia-smi -L`.
+
+```bash
+uv pip install --python .venv/bin/python --target .venv/lama-gpu --no-deps onnxruntime-gpu==1.32.0
+export PYTHONPATH="$PWD/.venv/lama-gpu${PYTHONPATH:+:$PYTHONPATH}"
+libs=$(find -L "$PWD/.venv/lib/python3.12/site-packages/nvidia" -type d -name lib | paste -sd:)
+export LD_LIBRARY_PATH="$libs:$PWD/.venv/lama-gpu/onnxruntime/capi${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+```
+
+Для одной карты укажите её UUID в переменной `GPU_UUID`.
+
+```bash
+export CUDA_VISIBLE_DEVICES="${GPU_UUID:?Укажите UUID доступной карты в GPU_UUID}"
+export MEMDEX_LAMA_DEVICE=cuda MEMDEX_LAMA_GPUS=1 MEMDEX_LAMA_WORKERS=2 MEMDEX_LAMA_THREADS=1
+```
+
+Для трёх карт задайте список UUID через запятую. На стенде выбраны карты 4, 5 и 6. Перед запуском проверьте их доступность и назначение командой `nvidia-smi`.
+
+```bash
+export CUDA_VISIBLE_DEVICES="$(nvidia-smi --id=4,5,6 --query-gpu=uuid --format=csv,noheader | paste -sd,)"
+export MEMDEX_LAMA_DEVICE=cuda MEMDEX_LAMA_GPUS=3 MEMDEX_LAMA_WORKERS=6 MEMDEX_LAMA_THREADS=1
+```
+
+`MEMDEX_LAMA_WORKERS` задаёт общее число сессий на всех картах. Оно должно делиться на `MEMDEX_LAMA_GPUS` без остатка. По умолчанию LaMa использует первую видимую карту. Для трёх карт шесть сессий создаются в порядке 0, 1, 2, 0, 1, 2 внутри списка CUDA. Каждый вызов модели получает одну свободную сессию. Все шесть обработчиков используют общую очередь. В режиме CUDA ответ `GET /api/editor` дополнительно содержит `gpus` и `sessions_per_gpu`.
+
+При запуске LaMa проверяет CUDAExecutionProvider и номер устройства, затем прогревает каждую сессию. Если CUDA недоступна или назначена другая карта, инициализация завершается ошибкой. ONNX Runtime может выполнять отдельные операции графа на CPU. Для возврата к CPU запустите приложение с настройками CPU в новой оболочке.
+
+### Редактор LaMa в локальной сети
+
+Для полностью локальной работы задайте `MEMDEX_EDITOR=lama`, укажите путь к весам и выполните `bash experiments/local.sh full gpu lan`. Переменная `MEMDEX_LAMA_DEVICE` управляет редактором, параметр `gpu` команды запуска управляет поиском. Ссылка на редактор заканчивается на `/editor`.
+
+Для обработки на отдельном GPU-сервере подключите `src.lama_bridge.private_router` к приватному приложению с `app.state.edits.generate` типа `Lama` до маршрута-перехватчика. Слушайте только Unix-сокет в закрытом каталоге. В приложение локальной сети этот роутер не подключается. На ноутбуке запустите туннель к известному SSH-хосту с доступом по ключу, затем запустите сайт. `LAMA_HOST` содержит адрес SSH, `LAMA_UDS` — абсолютный путь к серверному сокету.
+
+```bash
+bash experiments/lama_tunnel.sh "$LAMA_HOST" "$LAMA_UDS"
+export MEMDEX_LAMA_SOCKET="$XDG_RUNTIME_DIR/memdex-lama-tunnel/lama.sock"
+export MEMDEX_EDITOR=lama MEMDEX_LAMA_DEVICE=cpu MEMDEX_LAMA_WORKERS=1 MEMDEX_LAMA_THREADS=4
+bash experiments/local.sh full gpu lan
+```
+
+Число удалённых сессий сайт узнаёт через приватный `GET /api/editor`. Настройки CPU в примере относятся к локальному резерву. Если туннель оборвётся, при наличии локальных весов текущая правка повторится на CPU. Если при запуске сайта туннель недоступен, сайт останется на CPU до следующего запуска. Для отключения туннеля используйте `systemctl --user stop memdex-lama-tunnel`.
+
+Ноутбук проверяет оригинал по актуальному каталогу. По SSH передаются фрагмент 512 × 512 и маска. Новую надпись ноутбук наносит сам. В повторной правке уже нанесённый текст может быть виден в отправляемом фрагменте. Готовые PNG и очередь хранятся на ноутбуке в памяти. HTTP в самой сети Wi-Fi не зашифрован.
+
+### Проверка очереди LaMa
+
+На стенде с тестовым каталогом из 256 мемов выполните из директории с каталогом и сокетом следующую команду при доступном модуле `experiments`.
+
+```bash
+python -m experiments.lama_bench --uds run/lama.sock --catalogue catalogue --jobs 8 --warmup 1
+```
+
+Скрипт одновременно отправляет задания, опрашивает статусы каждые 50 мс и измеряет время до готовности всей серии с учётом очереди. Затем скачивает каждый PNG, проверяет размер, наличие правки и сохранность пикселей вне выделения. Время скачивания и задержка браузера в замер не входят.
+
+<a id="flux"></a>
+## Генерация через FLUX 3 Klein
+
+Сервис генерации работает на отдельной RTX A4000 через приватный Unix-сокет. Для запуска используется подготовленная среда замеров FLUX. В каталоге `MEMDEX_FLUX_HOME` нужны `.venv` с PyTorch CUDA, Accelerate, Transformers, FastAPI, Uvicorn и Pillow, каталог `diffusers/src` с поддержкой `Flux3DistilledModularPipeline` и каталог `mirror` с `modular_model_index.json`, `text_encoder`, `transformer` и `vae`. Проверьте пути в индексе, контрольные суммы и условия FLUX Kommunity License из комплекта весов. На сервере должен быть доступен один свободный GPU. Для запуска в закрытом каталоге, содержащем файлы `experiments/flux_worker.py` и `experiments/flux_worker.sh`, выполните следующие команды.
+
+```bash
+nvidia-smi --query-gpu=index,name,uuid,memory.free --format=csv
+export MEMDEX_FLUX_HOME=/absolute/path/to/flux-environment
+export CUDA_VISIBLE_DEVICES=GPU-REPLACE_WITH_FREE_DEVICE_UUID
+systemd-run --user --collect --unit=memdex-flux --working-directory="$PWD" \
+  --setenv=MEMDEX_FLUX_HOME="$MEMDEX_FLUX_HOME" --setenv=CUDA_VISIBLE_DEVICES="$CUDA_VISIBLE_DEVICES" \
+  --property=UMask=0077 --property=Restart=on-failure --property=RestartSec=90 \
+  /bin/bash "$PWD/flux_worker.sh"
+curl --unix-socket "$PWD/run/flux.sock" http://localhost/health
+```
+
+Для задач других пользователей процесс освобождает память весов после минуты простоя. На GPU остаётся контекст CUDA. Сервис удерживает блокировку `device.lock` в родительской папке `mirror` до остановки через `systemctl --user stop memdex-flux`. Если нужны отдельные замеры в той же среде, сначала остановите службу.
+
+Для резерва можно запустить второй процесс на другой карте. На Quadro RTX 4000 с 8 ГиБ используйте `MEMDEX_FLUX_LOW_VRAM=1`. Этот режим хранит веса в оперативной памяти и подгружает слои по мере выполнения. Для вычислений с широким диапазоном значений нужен PyTorch с поддержкой `torch.mm(..., out_dtype=torch.float32)` на CUDA. Проверено на PyTorch 2.15 и Accelerate 1.16. Лимит аллокатора PyTorch составляет 4352 МиБ, дополнительно нужна память для контекста CUDA. В отличие от режима A4000, резервный процесс оставляет декодер и кэш в памяти после запроса. Для него используется отдельная блокировка `device-low-vram.lock`.
+
+Скопируйте `flux_worker.sh` и `flux_worker.py` в отдельную закрытую папку на сервере. Из этой папки можно создать пользовательскую службу, которая будет запускаться вместе с пользовательским экземпляром systemd. Укажите UUID второй карты в `FALLBACK_GPU`, сохраните переменную `MEMDEX_FLUX_HOME` из предыдущего шага.
+
+```bash
+mkdir -p "$HOME/.config/systemd/user"
+cat > "$HOME/.config/systemd/user/memdex-flux-fallback.service" <<EOF
+[Unit]
+Description=Memdex FLUX fallback
+[Service]
+WorkingDirectory=$PWD
+Environment=MEMDEX_FLUX_HOME=${MEMDEX_FLUX_HOME:?}
+Environment=CUDA_VISIBLE_DEVICES=${FALLBACK_GPU:?}
+Environment=MEMDEX_FLUX_LOW_VRAM=1
+Environment=MEMDEX_FLUX_SOCKET=$PWD/run/flux.sock
+ExecStart=/bin/bash "$PWD/flux_worker.sh"
+Restart=on-failure
+RestartSec=60
+TimeoutStopSec=160
+UMask=0077
+[Install]
+WantedBy=default.target
+EOF
+systemctl --user daemon-reload
+systemctl --user enable --now memdex-flux-fallback
+curl --unix-socket "$PWD/run/flux.sock" http://localhost/health
+```
+
+На ноутбуке укажите SSH-хост и абсолютный путь к удалённому сокету. Предварительно установите модель проверки изображений командой `.venv/bin/python -m experiments.download_facets moderation`. Для совместной работы с LaMa сохраните переменные из раздела про редактор.
+
+```bash
+bash experiments/flux_tunnel.sh "$FLUX_HOST" "$FLUX_UDS"
+export MEMDEX_FLUX_SOCKET="$XDG_RUNTIME_DIR/memdex-flux-tunnel/flux.sock"
+if [[ -n "${FLUX_FALLBACK_UDS:-}" ]]; then
+    bash experiments/flux_tunnel.sh --fallback "$FLUX_HOST" "$FLUX_FALLBACK_UDS"
+    export MEMDEX_FLUX_FALLBACK_SOCKET="$XDG_RUNTIME_DIR/memdex-flux-fallback-tunnel/flux.sock"
+fi
+bash experiments/local.sh full gpu lan
+curl -fsS http://127.0.0.1:8731/api/generation
+```
+
+Укажите в `FLUX_FALLBACK_UDS` полный путь к сокету резервной службы перед запуском туннелей. Без этой переменной используется только основная карта. Проверка доступности кешируется на 4 секунды. При возвращении основной карты новые задания снова идут на неё. Обе карты обслуживают одну очередь. В случае тайм-аута после отправки запроса повторная генерация автоматически не запускается.
+
+Проверьте `available` в ответе. В запросе по SSH передаётся только описание сцены со стилем. Подпись добавляется на ноутбуке после проверки ответа моделью NSFWJS. Фильтры текста и изображения могут ошибаться. Не вводите личные данные. Для остановки туннелей используйте `systemctl --user stop memdex-flux-tunnel memdex-flux-fallback-tunnel`. Чтобы отключить автозапуск резервного процесса и освободить память на сервере, выполните там `systemctl --user disable --now memdex-flux-fallback`.
+
+Очередь на 32 задания обслуживает один процесс сайта. На один аккаунт допускается одно незавершённое задание. При повторе запроса используйте тот же `Idempotency-Key`. После перезапуска незавершённые задания возвращают попытку. Описание и надпись в таблицу заданий не записываются. Готовые PNG с подписью и без неё хранятся в базе аккаунтов, доступны владельцу 24 часа и затем очищаются. Остаётся запись о списании. Резервные копии базы также могут содержать результаты.
+
+Замеры 21 декабря 2026 года на Xeon E5-2697 v4 и Quadro RTX 4000 для четырёх разных изображений с повторениями приведены в секундах. Для восьми заданий в новых конфигурациях приведена медиана трёх серий. В остальных ячейках приведён один замер.
+
+| Конфигурация | 1 правка | 4 одновременно | 8 одновременно |
+|---|---:|---:|---:|
+| Прежний CPU, 1 × 4 потока | — | — | 26,72 |
+| CPU, 4 × 6 потоков | 3,36 | 3,82 | 7,49 |
+| CUDA, 2 сессии | 0,34 | 0,89 | 1,64 |
+| CUDA, 3 карты по 2 сессии | 0,39 | 0,57 | 0,86 |
+
+Две CUDA-сессии заняли около 1,14 ГиБ видеопамяти. В трёх сериях по 32 правки время составило 5,51–5,80 с. На CPU серия из 32 правок заняла 28,51 с. Нагрузка соседних процессов может влиять на время.
+
+На трёх картах процесс занял по 1164 МиБ видеопамяти на каждой. Для этой конфигурации уровень сжатия PNG снижен с 6 до 3 без изменения пикселей. Измерения на 32 одновременных правках дали 2,03–2,70 с за серию, медиана пяти серий 2,37 с. Все 212 результатов финальной проверки прошли контроль PNG.
+
+После развёртывания на трёх GPU отдельный тест отправил 120 правок, поддерживая до 12 запросов одновременно. Сервер завершил их за 6,90 с (17,39 правки/с). Медиана времени до статуса `done` составила 0,627 с, 95-й процентиль 0,822 с, максимум 1,129 с. Все 120 PNG прошли проверку. В Firefox через SSH две последовательные правки с загрузкой и отображением результата заняли 1,22 и 1,07 с.

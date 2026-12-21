@@ -3,6 +3,8 @@ main{max-width:1120px;padding-bottom:60px}
 #mine{padding:10px 16px}
 .heading,.badge,.presets,.saved div{display:flex;align-items:center;gap:12px}
 .heading{justify-content:space-between;margin:48px 0 32px}
+#editor-profile{margin:-10px 0 20px;overflow-wrap:anywhere}
+#editor-profile span:not(:empty){display:inline-block;color:var(--ink);font-weight:620;margin-left:10px}
 h1{font-size:clamp(34px,5vw,62px);margin:0}
 h1 span:after{content:'';position:absolute;inset:72% -3% 3%;background:var(--accent);transform:rotate(-3deg);z-index:-1;border-radius:50%}
 .badge{font-weight:620;gap:8px}.badge img{width:34px}
@@ -44,3 +46,11 @@ progress{width:100%;accent-color:var(--ink)}
  #mine,.links a{font-size:13px;padding:8px}
 }
 @media(max-width:480px){.badge img{display:none}h1{font-size:28px}h2{font-size:22px}#mine,.links a{font-size:12px;padding:6px}}
+#edit-tabs{display:flex;padding:4px;background:var(--soft);border-radius:26px;margin:0 0 22px}
+#edit-tabs button{min-height:42px;width:50%;border-radius:22px;font-size:15px;font-weight:600}
+#edit-tabs [aria-pressed=true]{color:white;background:var(--ink)}
+#picture-note{overflow-wrap:anywhere}
+#picture-fit{display:flex;align-items:center;font-size:14px;gap:6px;margin-bottom:16px}
+#picture-fit input{width:18px;height:18px;accent-color:var(--ink)}
+#box{background-position:center;background-repeat:no-repeat;pointer-events:none}
+#box.fitted{background-color:white}

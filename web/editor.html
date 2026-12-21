@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Memdex · Замена текста</title>
+<title>Memdex · Редактор мемов</title>
 <link rel="icon" href="/ui/logo.svg">
 <link rel="stylesheet" href="/ui/common.css">
 <link rel="stylesheet" href="/ui/search.css?v=5">
-<link rel="stylesheet" href="/ui/editor.css">
-<script defer src="/ui/editor.js"></script>
+<link rel="stylesheet" href="/ui/editor.css?v=3">
+<script defer src="/ui/editor.js?v=8"></script>
 </head>
 <body>
 <header>
@@ -16,7 +16,8 @@
  <div class="links"><a href="/">К поиску</a><a href="#collection" id="mine">Мои мемы</a></div>
 </header>
 <main>
- <div class="heading"><h1>Заменить <span>текст</span></h1><span class="badge"><img src="/ui/smile.svg" alt="">Вписано</span></div>
+ <div class="heading"><h1>Редактор <span>мемов</span></h1><span class="badge"><img src="/ui/smile.svg" alt=""><span id="engine"></span></span></div>
+ <p id="editor-profile" hidden><a href="/#achievements"></a><span role="status"></span></p>
  <div id="picker">
   <h2>Выберите мем</h2>
   <form role="search">
@@ -29,22 +30,44 @@
  <div id="workspace" hidden>
   <div class="preview">
    <div id="stage"><img id="photo" draggable="false" alt="Исходный мем"><div id="box" hidden></div></div>
-   <img id="output" alt="Мем с новой надписью" hidden>
+   <img id="output" alt="Готовый мем" hidden>
   </div>
   <div class="controls">
    <div id="settings">
-    <h2>Где заменить текст?</h2>
-    <p>Обведите одну надпись на меме мышью или пальцем. Чтобы изменить рамку, нарисуйте её заново.</p>
+    <div id="edit-tabs" role="group" aria-label="Что заменить">
+     <button id="text-tab" aria-pressed="true">Текст</button>
+     <button id="picture-tab" aria-pressed="false">Картинка</button>
+    </div>
+    <h2 id="edit-heading">Где заменить текст?</h2>
+    <p id="edit-guide">Обведите одну надпись на меме мышью или пальцем. Чтобы изменить рамку, нарисуйте её заново.</p>
     <div class="presets" aria-label="Быстрое выделение">
      <button data-top="0">Сверху</button><button data-top="0.375">По центру</button><button data-top="0.75">Снизу</button>
     </div>
-    <label for="phrase">Новая надпись</label>
-    <input id="phrase" placeholder="Ещё пять минуточек" maxlength="64" autocomplete="off">
-    <p>Лучше всего подходит короткая строка на русском.</p>
-    <button class="action" id="generate" disabled>Заменить текст</button>
+    <div id="text-panel">
+     <label for="phrase">Новая надпись</label>
+     <input id="phrase" placeholder="Ещё пять минуточек" maxlength="64" autocomplete="off">
+     <p>Лучше всего подходит короткая строка на русском.</p>
+     <p id="remote-note" hidden>Для восстановления фона фрагмент мема отправляется на сервер. Не вводите личные данные.</p>
+     <button class="action" id="generate" disabled>Заменить текст</button>
+    </div>
+    <div id="picture-panel" hidden>
+     <input type="file" id="picture-file" accept="image/png,image/jpeg,image/webp" hidden>
+     <button id="picture-pick" class="action secondary">Выбрать файл</button>
+     <p id="picture-note">PNG, JPEG или WebP до 10 МБ. Файл останется в браузере.</p>
+     <label id="picture-fit" hidden><input type="checkbox" id="fit-inside"> Вписать без обрезки</label>
+     <button id="apply-picture" class="action" disabled>Заменить фрагмент</button>
+     <a id="whole-picture" class="plain" href="/generate" hidden>Заменить весь фон и сохранить надпись</a>
+    </div>
+   </div>
+   <div id="picture-ready" hidden>
+    <h2>Картинка заменена</h2>
+    <p>Всё за пределами рамки осталось на месте. Сохраните результат до закрытия страницы.</p>
+    <button class="action" id="picture-save">Сохранить в «Мои мемы»</button>
+    <a class="action secondary" id="picture-download" download="memdex.png">Скачать PNG</a>
+    <button class="plain" id="picture-again">Изменить рамку или файл</button>
    </div>
    <div id="waiting" hidden>
-    <h2>Вписано работает</h2>
+    <h2>Меняем надпись</h2>
     <p>Можно обновить страницу. Статус задания восстановится по этой ссылке.</p>
     <progress aria-label="Обработка"></progress>
     <button class="action" id="retry" hidden>Проверить ещё раз</button>
@@ -54,8 +77,11 @@
     <p>Сохраните его в «Мои мемы» в этом браузере или скачайте файл на устройство.</p>
     <button class="action" id="save">Сохранить</button>
     <a class="action secondary" id="download" download="memdex.png">Скачать PNG</a>
-    <button id="again" class="plain">Изменить ещё раз</button>
+    <button id="again" class="action secondary">Продолжить редактирование</button>
    </div>
+   <button id="undo" class="plain" hidden>Отменить последнее изменение</button>
+   <button id="resume" class="plain" hidden>Вернуться к результату</button>
+   <button id="original" class="plain" hidden>Начать с оригинала</button>
    <a class="plain" href="/editor" id="change">Выбрать другой мем</a>
   </div>
  </div>
