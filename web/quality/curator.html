@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Проверка фильтра · Memdex</title>
+  <link rel="icon" href="/ui/logo.svg">
+  <link rel="stylesheet" href="/ui/common.css">
+  <link rel="stylesheet" href="/study/report.css">
+  <link rel="stylesheet" href="/study/curator.css">
+  <script defer src="/study/curator.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="/results"><img src="/ui/logo.svg" alt="">memdex</a>
+    <a class="button tiny" href="/results#safety">К отчёту ↗</a>
+  </div>
+</header>
+<main class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><i class="live"></i> Для куратора · Сводка по каталогу</p>
+    <h1>Проверка фильтра</h1>
+    <p class="lead">Какие мемы остаются в поиске, что попадает на проверку и почему фильтр ставит отметку 18+.</p>
+  </div>
+  <p id="status" role="status">Сверяем результаты с каталогом…</p>
+  <button id="retry" class="button" hidden>Повторить</button>
+  <div id="report" hidden>
+    <h2 id="overview"></h2>
+    <div id="decisions" role="group" aria-label="Выберите решение для разбора">
+      <button data-key="visible" aria-controls="breakdown"><span>Допущены</span><strong></strong><span></span></button>
+      <button data-key="review" aria-controls="breakdown"><span>На проверке</span><strong></strong><span></span></button>
+      <button data-key="adult" aria-controls="breakdown"><span>Отметка 18+</span><strong></strong><span></span></button>
+    </div>
+    <article id="breakdown" class="panel" aria-live="polite">
+      <h3 id="title"></h3>
+      <p id="context"></p>
+      <div id="reasons"></div>
+      <a class="button primary" id="examples" href="/results#examples" hidden>Посмотреть допущенные примеры ↗</a>
+    </article>
+    <p class="note">18+ — внутренняя отметка Memdex. Здесь показаны только сводные данные. Оригиналы скрытых карточек, их надписи и адреса в отчёт не входят.</p>
+  </div>
+  <section id="audit" hidden>
+    <h2>Что пропустил первый фильтр</h2>
+    <p class="lead">ИИ оценил только распознанные надписи, не видя решений фильтра. Учитывались мат, сексуальная тематика и наркотики. Неоднозначные ответы исключены.</p>
+    <div class="tabs" role="group" aria-label="Выборка надписей">
+      <button data-sample="random_visible" aria-pressed="true">Случайные</button>
+      <button data-sample="challenge" aria-pressed="false">Сложные случаи</button>
+    </div>
+    <div class="panel" aria-live="polite">
+      <h3 id="sample-count"></h3>
+      <p id="sample-description"></p>
+      <div id="audit-counts"></div>
+      <p id="interpretation"></p>
+    </div>
+    <p class="note">После этой проверки правила уточнили с учётом найденных ошибок. Чтобы измерить точность текущей версии на изображениях, нужна новая независимая разметка.</p>
+  </section>
+  <footer><span>Memdex · Локальный отчёт</span><a href="/results#safety">Методика и сравнение моделей ↗</a></footer>
+</main>
+</body>
+</html>

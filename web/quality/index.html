@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Как модель выбирает мемы · Memdex</title>
+  <link rel="icon" href="/ui/logo.svg">
+  <link rel="stylesheet" href="/ui/common.css">
+  <link rel="stylesheet" href="/study/report.css">
+  <script defer src="/study/report.js"></script>
+</head>
+<body id="topPage">
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="/results"><img src="/ui/logo.svg" alt="">memdex</a>
+    <nav aria-label="Разделы отчёта">
+      <a href="#examples">Мемы</a><a href="#test">Метрики</a>
+      <a href="#models">Модели</a><a href="#safety">Фильтр</a>
+    </nav>
+    <a class="button tiny" href="#transfer" id="navCta">Проверить на базе ↗</a>
+  </div>
+</header>
+<main class="wrap">
+  <p id="loading" role="status">Загружаем локальный отчёт…</p>
+  <div id="ready" hidden>
+    <section class="intro">
+      <div>
+        <div class="eyebrow"><span class="live"></span> Персональная модель <span class="divider">/</span> Первый тест</div>
+        <h1>Что попало<br>в десятку<span>?</span></h1>
+        <p id="summary"></p>
+        <div class="buttons"><a href="#examples" class="button primary">Смотреть мемы <span>↓</span></a>
+          <a class="textLink" href="#examples">Разобрать ошибки</a></div>
+        <p class="note"><a href="/team-results">Командная разметка · Прогресс и итоги ↗</a></p>
+      </div>
+      <article class="result">
+        <p class="small">Смешно и актуально</p>
+        <p id="headline"></p>
+        <div class="tiles" id="top"></div>
+        <div class="tiles" id="rest"></div>
+        <p class="legend"><i></i> Два «да» <i></i> Другой ответ</p>
+        <p id="ranking"></p>
+      </article>
+    </section>
+    <section id="transfer" class="compare">
+      <div class="counter-icon" id="counterIcon">40</div>
+      <div>
+        <h2 id="transferTitle">Проверка на базе</h2>
+        <p id="transferLead"></p>
+      </div>
+      <a id="transferLink" class="button dark" href="/">Начать <span>↗</span></a>
+      <div id="arms" hidden></div>
+    </section>
+    <section id="adaptation" class="block" hidden>
+      <div>
+        <h2>Что изменилось в v2</h2>
+        <p id="adaptationTraining"></p>
+        <p>Для юмора Mistral кодирует весь кадр вместе с надписями в 1 024 числа. Для актуальности v1 и v2 добавляют ещё 1 024 числа от BGE-M3 по распознанному тексту. Дату публикации модели не получают. Место в рейтинге определяет меньшая из двух нормированных оценок.</p>
+        <p id="adaptationLimit"></p>
+        <p id="adaptationOverlap"></p>
+      </div>
+      <article class="panel">
+        <h3 id="adaptationMetric">Парный ROC AUC</h3>
+        <div class="tabs" role="group" aria-label="Группа для парной проверки">
+          <button data-cohort="all" aria-pressed="true">Все пары</button>
+          <button data-cohort="top" aria-pressed="false">В топ-80 v1</button>
+          <button data-cohort="random" aria-pressed="false">Вне топ-80 v1</button>
+        </div>
+        <div class="tableWrap" aria-live="polite">
+          <table aria-labelledby="adaptationMetric">
+            <thead><tr><th>Вариант</th><th>Смешно</th><th>Актуально</th><th>Два «да»</th></tr></thead>
+            <tbody></tbody>
+            <tfoot></tfoot>
+          </table>
+        </div>
+        <p class="note">Для каждой пары исключали оба мема из обучения. ROC AUC — доля пар, где модель поставила мем с ответом «да» выше мема с ответом «нет». Ничья даёт полбалла. При случайном порядке ожидаем 0,5.</p>
+      </article>
+    </section>
+    <section id="examples" class="block">
+      <div class="sectionHead">
+        <h2>Выбор модели</h2>
+        <p id="pool"></p>
+      </div>
+      <div class="tabs" id="tabs" role="group" aria-label="Группа мемов">
+        <button data-tab="top" aria-pressed="true">Вверху</button>
+        <button data-tab="middle" aria-pressed="false">В середине</button>
+        <button data-tab="bottom" aria-pressed="false">Внизу</button>
+        <button data-tab="split" aria-pressed="false">Разные оценки</button>
+        <button data-tab="miss" aria-pressed="false">Ошибки на тесте</button>
+      </div>
+      <p class="help" id="galleryHint"></p>
+      <div id="gallery"></div>
+      <p id="galleryStatus" role="status"></p>
+      <details id="stability" hidden>
+        <summary>Насколько устойчивы эти места?</summary>
+        <p class="note" id="stabilityText"></p>
+        <div id="stabilityRows"></div>
+      </details>
+    </section>
+    <section id="test" class="block">
+      <div class="sectionHead">
+        <h2>Закрытый тест</h2>
+        <p id="sample"></p>
+      </div>
+      <div class="tabs" id="axes" role="group" aria-label="Критерий проверки">
+        <button data-axis="both" aria-pressed="true">Два «да»</button>
+        <button data-axis="funny" aria-pressed="false">Смешно</button>
+        <button data-axis="current" aria-pressed="false">Актуально</button>
+      </div>
+      <div class="two">
+        <article class="panel">
+          <h3>Как модель выбирает мемы</h3>
+          <div id="metricRows"></div>
+          <p class="note" id="baseline"></p>
+        </article>
+        <article class="panel">
+          <h3>Где совпали ответы</h3>
+          <div id="confusion"></div>
+          <p class="note" id="decision"></p>
+        </article>
+      </div>
+      <details>
+        <summary>Как читать эти числа</summary>
+        <div class="explain">
+          <p><b>ROC AUC</b> показывает, как часто модель помещает мем с положительной оценкой выше мема с отрицательной. У случайного порядка это 0,5. Ничья засчитывается наполовину.</p>
+          <p><b>Average precision (AP)</b> учитывает, насколько часто встречаются удачные мемы в начале списка. Ориентир для сравнения — доля положительных ответов в наборе.</p>
+          <p><b>Сбалансированная точность</b> одинаково учитывает обе группы ответов. Широкие 95%-е интервалы означают большую неопределённость на маленькой выборке.</p>
+          <p>Порог решения равен нулю по каждой шкале. При объединении двух оценок используется меньшая. Даты публикации неизвестны. Актуальность определяется личной оценкой на момент разметки.</p>
+        </div>
+      </details>
+      <article id="paired" class="panel" hidden>
+        <h3 id="pairedTitle"></h3>
+        <div id="pairs"></div>
+        <p id="pairsNote" class="note"></p>
+      </article>
+    </section>
+    <section id="models" class="block">
+      <div class="sectionHead"><h2>Сравнение моделей</h2><p id="selection"></p></div>
+      <article class="panel">
+        <p id="choice"></p>
+        <div class="tableWrap"><table id="board">
+          <thead><tr><th>Вариант</th><th>Смешно</th><th>Актуально</th><th>Два «да»</th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+        <button class="more" id="expandBoard" aria-expanded="false"></button>
+        <p id="notes" class="note"></p>
+      </article>
+      <details id="checks" hidden>
+        <summary>Как выбор модели зависит от примеров</summary>
+        <div class="explain" id="checksText"></div>
+      </details>
+    </section>
+    <section id="safety" class="block">
+      <div class="sectionHead"><h2>Фильтр контента</h2><p><a class="button primary" href="/curator">Разбор для куратора ↗</a></p></div>
+      <article class="panel" id="moderation" aria-live="polite"></article>
+    </section>
+    <footer>Memdex · Локальный эксперимент <a href="/report.pdf" id="paper" hidden>Скачать PDF ↓</a> <a href="#topPage" id="up">Наверх ↑</a></footer>
+  </div>
+</main>
+<dialog id="viewer" aria-label="Просмотр мема">
+  <div class="preview">
+    <button class="round close" aria-label="Закрыть">×</button>
+    <button class="round prev" aria-label="Предыдущий">←</button>
+    <img id="detail" alt="Мем крупно">
+    <button class="round next" aria-label="Следующий">→</button>
+  </div>
+  <div class="footnote"><p id="detailMeta"></p><button id="hide">Скрыть и сообщить</button></div>
+</dialog>
+</body>
+</html>

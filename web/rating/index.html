@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>Разметка мемов · Memdex</title>
+  <link rel="icon" href="/ui/logo.svg">
+  <link rel="stylesheet" href="/ui/common.css">
+  <link rel="stylesheet" href="/assets/rating.css">
+  <script defer src="/assets/rating.js"></script>
+</head>
+<body>
+<svg class="icons" width="0" height="0" aria-hidden="true">
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+  <symbol id="report" viewBox="0 0 24 24"><path d="M5 21V4c6-4 9 4 15 0v10c-6 4-9-4-15 0"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9a2.75 2.75 0 1 1 4.1 2.4c-1.2.7-1.4 1-1.4 2.1M12 16.4v.1"/></symbol>
+  <symbol id="smile" viewBox="0 0 48 48">
+    <g transform="rotate(-10 23 23)"><circle cx="22" cy="22" r="18" fill="#d2fa48"/>
+    <path d="M12 19q3-6 6 0m8 0q3-6 6 0" stroke-width="2.8"/>
+    <path d="M12 24q10 3 20 0c-1 13-19 13-20 0Z" fill="#191a1c"/>
+    <path d="M17 31q5-4 10 0-5 5-10 0" fill="#ffaeb7" stroke-width="1"/></g>
+  </symbol>
+  <symbol id="meh" viewBox="0 0 48 48">
+    <g transform="rotate(7 22 22)"><circle cx="22" cy="22" r="18" fill="#c6c3ff"/>
+    <path d="M15 16v5m14-5v5" stroke-width="4"/><path d="M16 28h12" stroke-width="2.5"/></g>
+  </symbol>
+  <symbol id="clock" viewBox="0 0 48 48">
+    <circle cx="36" cy="35" r="10" fill="#fff"/><path d="M36 29v6l4 2"/>
+  </symbol>
+</svg>
+<header><div class="wrap bar">
+  <a class="brand" href="./" aria-label="Memdex"><img src="/ui/logo.svg" alt=""><span>memdex</span></a>
+  <span class="section">Разметка мемов</span>
+  <span id="save" role="status"><svg><use href="#check"/></svg><span>Автосохранение</span></span>
+  <button id="help" aria-label="Как оценивать" title="Как оценивать"><svg><use href="#info"/></svg></button>
+</div></header>
+<main class="wrap">
+  <p id="loading" role="status">Загружаем подборку…</p>
+  <section id="work" hidden>
+    <div class="stage">
+      <button id="zoom" aria-label="Увеличить изображение"><img id="meme" alt="Мем для оценки"><span><svg><use href="#expand"/></svg></span></button>
+      <div id="imageIssue" hidden>
+        <p id="missing" role="status" hidden>Не удалось открыть мем. Возможно, его уже скрыли.</p>
+        <button id="refresh" hidden>Обновить подборку</button>
+        <button id="retryImage">Загрузить ещё раз</button>
+      </div>
+    </div>
+    <div class="progress">
+      <div class="line"><strong id="counter" aria-live="polite"></strong><span id="count"></span></div>
+      <progress id="progress" value="0" max="100" aria-label="Просмотрено"></progress>
+    </div>
+    <div class="panel">
+      <h1>Как тебе мем?</h1>
+      <p class="guide">Выбери один вариант, чтобы перейти к следующему.</p>
+      <div class="choices" id="choices">
+        <button data-vote="fun_current"><svg><use href="#smile"/></svg><kbd>1</kbd><b>Смешно</b><span>Актуально</span></button>
+        <button data-vote="flat_current"><svg><use href="#meh"/></svg><kbd>2</kbd><b>Не смешно</b><span>Актуально</span></button>
+        <button data-vote="fun_old"><svg><use href="#smile"/><use href="#clock"/></svg><kbd>3</kbd><b>Смешно</b><span>Устарело</span></button>
+        <button data-vote="flat_old"><svg><use href="#meh"/><use href="#clock"/></svg><kbd>4</kbd><b>Не смешно</b><span>Устарело</span></button>
+      </div>
+      <button id="unsure" aria-expanded="false" aria-controls="extra">Не знаю, актуально ли <svg><use href="#arrow"/></svg></button>
+      <div class="choices" id="extra" hidden>
+        <button data-vote="fun_unsure"><b>Смешно</b><kbd>5</kbd></button>
+        <button data-vote="flat_unsure"><b>Не смешно</b><kbd>6</kbd></button>
+      </div>
+      <div class="actions">
+        <button id="back"><svg class="left"><use href="#arrow"/></svg>Назад</button>
+        <button id="skip">Пропустить<svg><use href="#arrow"/></svg></button>
+        <button id="next" hidden>Дальше<svg><use href="#arrow"/></svg></button>
+      </div>
+    </div>
+    <div class="under">
+      <button id="flag" title="Скрыть без возможности вернуть и отметить для проверки"><svg><use href="#report"/></svg>Скрыть и сообщить</button>
+      <span id="hint">Нажми на мем, чтобы увеличить</span>
+      <button id="toSummary" hidden>К итогам<svg><use href="#arrow"/></svg></button>
+    </div>
+  </section>
+  <section id="complete" hidden>
+    <img src="/ui/cat.svg" alt="">
+    <h1 tabindex="-1">Подборка закончилась</h1>
+    <p id="summary" role="status"></p>
+    <p id="receipt" hidden>Ответы сохранены на сервере. Можно закрыть страницу.</p>
+    <div id="confirm" hidden>
+      <p>Проверь ответы перед сравнением. После показа результата их нельзя будет изменить.</p>
+      <button id="finish">Подтвердить и посмотреть результат <svg><use href="#arrow"/></svg></button>
+    </div>
+    <button id="reviewSkips">Вернуться к пропущенным</button>
+    <button id="revise">Проверить ответы</button>
+  </section>
+  <aside id="error" role="alert" hidden><span></span> <button id="retry">Повторить</button></aside>
+</main>
+<dialog id="viewer">
+  <button id="closeZoom" aria-label="Закрыть"><svg><use href="#x"/></svg></button>
+  <img alt="Мем в полном размере">
+</dialog>
+<dialog id="instructions">
+  <button id="closeHelp" aria-label="Закрыть"><svg><use href="#x"/></svg></button>
+  <h2>Как оценивать</h2>
+  <p id="blindHint" hidden>Здесь вперемешку идут мемы, которые выбрала модель, и случайные мемы из той же базы. Оценивай их как обычно. Итоги откроются после подтверждения ответов.</p>
+  <p><b>Смешно</b> — тебе понравилась шутка. Даже если ты видел её раньше.</p>
+  <p><b>Актуально</b> — шутка работает и сегодня. Сюда же относятся мемы вне времени.</p>
+  <p><b>Устарело</b> — шутка привязана к событию или тренду, который уже прошёл.</p>
+  <p>Если сомневаешься в актуальности, оцени только юмор. Можно пропустить мем и вернуться позже.</p>
+  <p>«Скрыть и сообщить» убирает мем из подборки и отмечает его для локальной проверки. Вернуть его кнопкой «Назад» нельзя.</p>
+  <p class="keys"><kbd>1</kbd>–<kbd>4</kbd> Ответить · <kbd>←</kbd> Назад · <kbd>Пробел</kbd> Пропустить</p>
+  <p class="note">Ответы сохраняются на этом компьютере после каждого выбора. Страницу можно закрыть в любой момент.</p>
+</dialog>
+</body>
+</html>

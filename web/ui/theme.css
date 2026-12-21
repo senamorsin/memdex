@@ -1,0 +1,7 @@
+:root{color-scheme:light;--panel:#fff;--active:#191a1c;--focus:#4856db;--love:#c52647}
+:root[data-theme=dark]{
+ color-scheme:dark;--paper:#17191a;--panel:#212326;--ink:#f4f4ef;--sub:#b9bdb8;
+ --soft:#2b2e31;--edge:#43474b;--active:#50545c;--focus:#b7bfff;--love:#ff879f
+}
+::selection{background:var(--accent);color:#191a1c}
+:focus-visible{outline-color:var(--focus)}

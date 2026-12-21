@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Командная разметка · Memdex</title>
+  <link rel="icon" href="/ui/logo.svg">
+  <link rel="stylesheet" href="/ui/common.css">
+  <link rel="stylesheet" href="/study/report.css">
+  <link rel="stylesheet" href="/study/team-results.css">
+  <script defer src="/study/team-results.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="/results"><img src="/ui/logo.svg" alt="">memdex</a>
+    <a class="button tiny" href="/results">К общему отчёту ↗</a>
+  </div>
+</header>
+<main class="wrap">
+  <section class="intro">
+    <div>
+      <p class="eyebrow"><span class="live"></span> Командная разметка</p>
+      <h1>Пять анкет<br>по 200 мемов</h1>
+      <p id="summary" role="status">Проверяем ход разметки…</p>
+    </div>
+    <article id="progress" class="result" hidden>
+      <h3 id="count"></h3>
+      <div id="people"></div>
+      <p class="note">В прогресс входят ответы, пропуски и скрытые карточки. В сравнении моделей учитываем только оценки юмора.</p>
+    </article>
+  </section>
+  <div id="report" hidden>
+    <section class="panel" id="agreement" hidden>
+      <h2>Согласие участников</h2>
+      <p class="note" id="sharedSample"></p>
+      <div class="agreementGrid">
+        <table id="pairMatrix">
+          <caption>Как часто совпадали ответы каждой пары</caption>
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+        <div>
+          <fieldset id="omit">
+            <legend>Исключить из расчёта до двух участников</legend>
+            <div class="tabs"></div>
+          </fieldset>
+          <p class="note">Это симуляция. Все ответы остаются в базе.</p>
+          <div aria-live="polite" aria-atomic="true">
+            <table id="subsetScores" aria-label="Сравнение с полной группой">
+              <thead><tr><th>Показатель</th><th>Все пятеро</th><th id="without"></th></tr></thead>
+              <tbody></tbody>
+            </table>
+            <p class="note" id="trainInterval"></p>
+          </div>
+        </div>
+      </div>
+      <p class="note" id="subsetMethod"></p>
+      <details id="weights" hidden>
+        <summary>Обычное и взвешенное среднее</summary>
+        <p id="weightSample" class="note"></p>
+        <div class="weightTable" tabindex="0" role="region" aria-label="Сравнение весов голосов">
+          <table>
+            <thead><tr><th>Модель</th><th>Равные веса</th><th>По совпадениям</th><th>По каппе Коэна</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="note">Здесь участвуют все пятеро. Веса рассчитаны только на общих мемах обучающей части. Первый способ учитывает долю совпадений с остальными. Второй учитывает и частоту случайных совпадений. В проверке каждый мем имеет вес 1, который поровну делится между его оценками.</p>
+      </details>
+    </section>
+    <section class="panel" id="comparison" hidden>
+      <h2>Qwen3-VL-4B и v2 · ROC AUC</h2>
+      <p class="note" id="visionSample"></p>
+      <dl id="visionScores"></dl>
+      <p id="difference"></p>
+      <p class="note" id="rankingTest"></p>
+      <details>
+        <summary>Как выбрали примеры и объединили прогнозы</summary>
+        <div class="explain">
+          <p>В режиме 4 + 4 показали по четыре единогласных примера «да» и «нет». В режиме 5 + 5 добавили одно единогласное «да» и один мем, за который четверо из пяти проголосовали «нет».</p>
+          <p>Для совместного прогноза взяли среднее двух процентильных рангов мема по v2 и Qwen с 5 + 5 примерами. Для отдельной проверки без Qwen отложили часть мемов до подбора моделей.</p>
+        </div>
+      </details>
+    </section>
+    <section class="panel">
+      <h2>Прогноз «Смешно»</h2>
+      <p class="note" id="sample"></p>
+      <div class="tableWrap" tabindex="0" role="region" aria-label="Сравнение моделей">
+        <table>
+          <thead><tr><th>Вариант</th><th>ROC AUC</th><th>AP</th><th>Сбалансированная точность</th><th>Верных ответов</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="note" id="method"></p>
+      <details>
+        <summary>Как читать сравнение</summary>
+        <div class="explain">
+          <p>ROC AUC показывает, как часто модель ставит мем с оценкой «да» выше мема с оценкой «нет». Случайный порядок даёт 0,5. AP оценивает точность на разных уровнях полноты. Ориентир для неё — доля «да».</p>
+          <p>Сбалансированная точность даёт равный вес ответам «да» и «нет». В последней колонке учитывается их фактическая доля. Прочерк означает, что показатель не определён.</p>
+          <p>В каждой группе копий от одного участника учитываем один ответ. При расхождении его ответов исключаем эту пару участника и группы. У всех групп одинаковый суммарный вес.</p>
+          <p>Модель v2 обучена заранее. Её показываем только при наличии проверенных прогнозов на всю выборку без пересечений с обучающими группами. Для новых моделей используем логистическую регрессию и нелинейный SVM с балансировкой классов. По тексту берём сочетания из 2–4 символов.</p>
+        </div>
+      </details>
+    </section>
+    <section class="panel">
+      <h3>Подготовка каталога</h3>
+      <p id="catalogue" class="note"></p>
+      <p id="marks" class="note">Водяные знаки убрали только из распознанного текста (OCR) для сравнения моделей. Сами изображения не меняли.</p>
+    </section>
+  </div>
+  <footer>Memdex · Локальный отчёт<a href="/results">К общему отчёту ↗</a></footer>
+</main>
+</body>
+</html>

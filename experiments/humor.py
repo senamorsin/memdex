@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from starlette.staticfiles import StaticFiles
 
 from experiments.lan import lan_interface, serve_lan
+from src import clearance
 
 FOLDER = Path("data/humor50")
 CODES = Path("data/private/humor50.json")
@@ -66,13 +67,24 @@ def section_path(folder, number):
 
 
 def approved():
-    return {
+    allowed = {
         r["id"]: r["sha256"]
         for r in pq.read_table(
             FACETS, columns=["id", "sha256", "visible", "adult", "review"]
         ).to_pylist()
         if r["visible"] and not r["review"] and r["adult"] is None
     }
+    if clearance.enabled():
+        screened = clearance.screened(clearance.overlay("full"), FACETS)
+        allowed = {k: v for k, v in allowed.items() if screened.get(k) == v}
+    return allowed
+
+
+def approvals_version():
+    extra = (
+        clearance.overlay("full").stat().st_mtime_ns if clearance.enabled() else None
+    )
+    return FACETS.stat().st_mtime_ns, extra
 
 
 def assignments(ids, number):
@@ -205,7 +217,7 @@ def create_app(folder: Path, codes: dict[str, str]):
     manifest = read(folder / "manifest.json")
     files = {Path(m["image"]).name: m for m in manifest["images"]}
     visible = approved()
-    modified = FACETS.stat().st_mtime_ns
+    modified = approvals_version()
 
     def authorize(request: Request, number: int):
         if number not in PEOPLE:
@@ -260,10 +272,14 @@ def create_app(folder: Path, codes: dict[str, str]):
         nonlocal modified, visible
         item = files.get(filename)
         with lock:
-            current = FACETS.stat().st_mtime_ns
+            current = approvals_version()
             if current != modified:
                 visible, modified = approved(), current
             if item is None or visible.get(item["id"]) != item["sha256"]:
+                raise HTTPException(404)
+            if clearance.enabled() and not clearance.matches(
+                folder / item["image"], item["sha256"]
+            ):
                 raise HTTPException(404)
         return FileResponse(folder / item["image"])
 

@@ -1,0 +1,42 @@
+.wrap{max-width:940px}
+.bar{justify-content:space-between}
+.hero{padding:clamp(36px,6vw,68px) 0}
+h1{font-size:clamp(42px,7vw,80px);margin:18px 0}
+h2{font-size:clamp(26px,4vw,36px);line-height:1.15}
+.lead{font-size:clamp(16px,2vw,19px);color:var(--sub);max-width:690px;margin-top:12px}
+#decisions,#audit-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0}
+#decisions button{display:flex;flex-direction:column;align-items:start;text-align:left;gap:7px;line-height:1.18;background:white;border:1px solid var(--edge);border-radius:20px;padding:clamp(16px,2.4vw,24px)}
+#decisions button:hover{border-color:var(--ink)}
+#decisions button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 3px var(--ink);background:var(--color)}
+[data-key=visible]{--color:var(--accent)}
+[data-key=review]{--color:var(--violet)}
+[data-key=adult]{--color:#ffbfa2}
+#decisions span:first-child{font-weight:620}
+#decisions strong{font-size:clamp(30px,5vw,54px);font-weight:750;letter-spacing:-.06em}
+#decisions span:last-child{font-size:15px}
+.panel p{margin:10px 0 0;color:var(--sub);max-width:730px}
+#reasons:not(:empty),#examples,.tabs{margin-top:24px}
+.line{display:grid;grid-template-columns:minmax(0,1fr) 35% 64px 65px;align-items:center;gap:18px;padding:12px 0;font-size:15px;border-top:1px solid var(--edge)}
+.line b,.line span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.line span:last-child{color:var(--sub)}
+.line progress{--bar:#ed9165}
+#breakdown.queue progress{--bar:#938ce8}
+#audit{margin-top:60px}
+.tabs{margin-bottom:18px}
+#audit-counts div{background:var(--soft);border-radius:14px;padding:16px;display:grid;gap:2px}
+#audit-counts div:last-child{background:#ffdfd0}
+#audit-counts strong{font-size:30px;letter-spacing:-.05em}
+#retry{margin-top:14px}
+@media(max-width:650px){
+ #decisions,#audit-counts{gap:7px}
+ #decisions button{padding:12px 8px;border-radius:12px;gap:6px;justify-content:space-between}
+ #decisions span:first-child{font-size:13px;min-height:2.4em}
+ #decisions strong{font-size:clamp(19px,5.8vw,30px)}
+ #decisions span:last-child{font-size:13px}
+ .line{grid-template-columns:1fr 44px 55px;gap:8px;font-size:14px}
+ .line progress{grid-row:2;grid-column:1/-1}
+ #audit-counts{grid-template-columns:1fr}
+ #audit-counts div{grid-template-columns:1fr auto;align-items:center;padding:10px 14px}
+ #audit-counts strong{font-size:22px}
+ #examples{font-size:14px}
+}

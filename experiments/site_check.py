@@ -1,5 +1,6 @@
 """Run an offline Firefox UI smoke test against the existing local Memdex service."""
 
+import argparse
 import base64
 import csv
 import json
@@ -21,7 +22,7 @@ def loopback_port():
         return sock.getsockname()[1]
 
 
-def verify(conn):
+def verify(conn, *, search_only=False):
     buf = conn.makefile("rb")
 
     def read():
@@ -73,73 +74,223 @@ def verify(conn):
         wait(
             f"document.querySelectorAll('.card').length==={count} && $('section').getAttribute('aria-busy')==='false'"
         )
+        # Images below the fold may not have been requested yet.
+        if count:
+            wait("$('.card img').naturalWidth>0")
+
+    def current_ids():
+        return js(
+            "return Array.from(document.querySelectorAll('.tile .mark'),b=>b.dataset.id)"
+        )
+
+    def opened(key):
         wait(
-            "Array.from(document.querySelectorAll('.card img')).slice(0,8).every(i=>i.naturalWidth>0)"
+            "$('#viewer').open && !$('#copy').disabled && !$('#share').disabled && "
+            "$('#download').pathname==='/image/'+new URL(location.href).searchParams.get('meme') && "
+            "$('.image img').src===$('#download').href && $('.image img').complete && "
+            "$('.image img').naturalWidth>0 && $('#like').dataset.id==="
+            + json.dumps(key)
+        )
+
+    def inject(code):
+        # Page-world test doubles, isolated in a temporary browser profile.
+        js(
+            "const s=document.createElement('script');s.textContent="
+            + json.dumps(code)
+            + ";document.body.appendChild(s);s.remove()"
         )
 
     call("NewSession", capabilities={})
     call("SetWindowRect", width=1440, height=1000)
     visit("/")
+    wait("$('#welcome').open")
+    click("#enter-search")
     loaded(8)
     print(js("return $('#status').textContent"))
+    first, second = current_ids()[:2]
+    assert js("return $('.card img').getAttribute('src')") == "/thumbnail/" + first
     snap("home")
+
+    background = "return getComputedStyle(document.body).backgroundColor"
+    initial = js(background)
+    click("#theme")
+    changed = js(background)
+    assert changed != initial
+    call("Refresh")
+    loaded(8)
+    assert js(background) == changed
+    snap("theme")
+    click("#theme")
     click(".card")
-    wait("$('dialog').open && $('.image img').naturalWidth>0")
+    opened(first)
     snap("detail")
-    link = js("return $('#download').href")
+
+    # Never invoke a native share sheet, clipboard or download during this test.
+    inject("""
+        const state = document.body.dataset
+        Object.defineProperties(navigator, {
+          canShare:{value:({files})=>!state.unsupported && files.length===1 && files[0] instanceof File},
+          share:{value:async ({files})=>{state.shared = files[0].type}},
+          clipboard:{value:{write:async ([item])=>{
+            state.copied = (await item.getType('image/png')).type
+          }}}
+        })
+        state.mocked = 'yes'
+    """)
+    wait("document.body.dataset.mocked==='yes'")
+    click("#share")
+    wait("document.body.dataset.shared?.startsWith('image/')")
+    click("#copy")
+    wait("document.body.dataset.copied==='image/png'")
+    js("document.body.dataset.unsupported = 'yes'")
+    click("#share")
+    wait("!$('#file-help').hidden")
+    assert js(
+        "return $('#save-file').href===$('#download').href && $('#open-file').href===$('#download').href"
+    )
     click("#next")
-    assert js("return $('#download').href") != link
+    opened(second)
+    assert js("return $('#file-help').hidden")
     click("#prev")
-    assert js("return $('#download').href") == link
+    opened(first)
     click("#like")
     click("#close")
+    wait("!$('#viewer').open && !location.search.includes('meme=')")
     click("#favorites")
     loaded(1)
     call("Refresh")
     loaded(1)
-    assert js("return $('.card img').src") == link
+    assert current_ids() == [first]
     snap("saved")
     click(".mark")
-    wait("!$('#empty').hidden && $('.saved') && !$('.card')")
+    wait("!$('#empty').hidden && $('.saved') && !$('.card') && !$('#toast').hidden")
+    click("#toast button")
+    loaded(1)
+    assert current_ids() == [first]
     click("#back")
     loaded(8)
-    # Capture the response already used by the page. No benchmark or extra search.
-    js("""const script=document.createElement('script')
-        script.textContent=`const oldFetch=window.fetch;
-        window.fetch=async (...args)=>{
-          const response=await oldFetch(...args);
-          if(String(args[0]).includes('/api/search?')) {
-            const d=await response.clone().json()
-            document.body.dataset.apiIds=d.items.map(i=>i.image).join(',')
+    click("#recent")
+    loaded(2)
+    assert current_ids() == [first, second]
+    click("#clear-recent")
+    loaded(0)
+    assert js("return !$('#empty').hidden")
+    click("#back")
+    loaded(8)
+    print("Theme, viewer, file actions, favourites, undo and recent views OK")
+
+    # Cross the boundary of a *server-paged* tag gallery too.
+    tag = js("""return [...document.querySelectorAll('#facet-filter option')].find(
+      o=>parseInt(o.textContent.split(' · ').pop(),10)>=24)?.value || ''""")
+    if tag:
+        js(
+            f"$('#facet-filter').value={json.dumps(tag)};"
+            "$('#facet-filter').dispatchEvent(new Event('change'))"
+        )
+        loaded(12)
+        click(".tile:last-child .card")
+        opened(current_ids()[-1])
+        js("$('#next').click(); $('#next').click()")
+        wait("$('#position').textContent.startsWith('14 / ')")
+        js("$('#prev').click(); $('#prev').click()")
+        wait("$('#position').textContent.startsWith('12 / ')")
+        click("#next")
+        wait("$('#position').textContent.startsWith('13 / ')")
+        click("#close")
+        wait("!$('#viewer').open && location.search.includes('page=2')")
+        js(
+            "$('#facet-filter').value='';$('#facet-filter').dispatchEvent(new Event('change'))"
+        )
+        loaded(8)
+        print("Tag gallery 12 to 13 and rapid 12 to 14 to 12 OK")
+
+    # Capture only the result IDs already requested by the interface.
+    inject("""
+        const oldFetch = window.fetch
+        window.fetch = async (...args) => {
+          const response = await oldFetch(...args)
+          const path = new URL(args[0], location.href).pathname
+          if (['/api/search','/api/similar'].includes(path)) {
+            const data = await response.clone().json()
+            document.body.dataset.apiIds = JSON.stringify(data.items.map(item => item.id))
           }
           return response
-        }`
-        document.body.appendChild(script)""")
+        }
+    """)
+
+    def check_results():
+        wait(
+            "document.body.dataset.apiIds && $('section').getAttribute('aria-busy')==='false'"
+        )
+        ids = js("return JSON.parse(document.body.dataset.apiIds)")
+        assert ids and len(ids) == len(set(ids)) <= 100
+        loaded(min(12, len(ids)))
+        assert current_ids() == ids[:12]
+        assert js("return $('#pagination').hidden") == (len(ids) <= 12)
+        js("delete document.body.dataset.apiIds")
+        return ids
+
+    if js("return !!$('.tile-similar')"):
+        click(".tile-similar")
+        assert first not in check_results()
+        assert js("return new URL(location.href).searchParams.get('similar')") == first
+        click("#back")
+        loaded(8)
+    if js("return !$('#emotions').hidden"):
+        js(
+            """const e=$('#emotion-filter');e.selectedIndex=1;e.dispatchEvent(new Event('change'))"""
+        )
+        wait("$('.card') && $('section').getAttribute('aria-busy')==='false'")
+        assert js(
+            "return new URL(location.href).searchParams.get('emotion')===$('#emotion-filter').value"
+        )
+        call("Back")
+        wait("!location.search")
+        loaded(8)
     click("nav button")
-    loaded(4)
+    ids = check_results()
     assert js("return location.search.includes('q=')")
-    assert js(
-        "return $('.lead .card') && document.querySelectorAll('.alternatives .card').length===3"
-    )
-    paths = js(
-        "return Array.from(document.querySelectorAll('.matches .card img'),i=>i.getAttribute('src'))"
-    )
-    assert len(set(paths)) == 4 and paths == js(
-        "return document.body.dataset.apiIds.split(',')"
-    )
-    assert js("return $('#more').hidden")
     snap("search")
+    if len(ids) >= 36:
+        for page in [2, 3]:
+            click("#page-next")
+            loaded(12)
+            assert current_ids() == ids[(page - 1) * 12 : page * 12]
+        click("#favorites")
+        loaded(1)
+        click("#back")
+        loaded(12)
+        assert current_ids() == ids[24:36]
+        for _ in range(2):
+            click("#page-prev")
+            loaded(12)
+        assert current_ids() == ids[:12]
+        print("Restored page 3 after visiting favourites")
+    if len(ids) > 12:
+        click("#page-next")
+        loaded(len(ids[12:24]))
+        assert current_ids() == ids[12:24]
+        click(".card")
+        opened(ids[12])
+        js("$('#prev').click(); $('#prev').click()")
+        opened(ids[10])
+        click("#next")
+        opened(ids[11])
+        if len(ids) >= 14:
+            js("$('#next').click(); $('#next').click()")
+            opened(ids[13])
+            js("$('#prev').click(); $('#prev').click()")
+            opened(ids[11])
+        click("#close")
+        wait("!$('#viewer').open && !location.search.includes('page=')")
+        assert current_ids() == ids[:12]
     for mode in ("image", "text"):
         js(f"""$('input[name=mode][value={mode}]').labels[0].click()""")
-        loaded(4)
+        check_results()
         assert js("return location.search.includes('mode=" + mode + "')")
-        assert js("return !$('.title small').innerText")
-        assert js("""return [...document.querySelectorAll('.matches .card img')]
-            .map(i=>i.getAttribute('src')).join(',')===document.body.dataset.apiIds""")
     print("All three search methods matched the API")
     click("#clear")
     loaded(8)
-    print("Saved IDs, modal, main meme and 3 other API results, clear OK")
     call("SetWindowRect", width=860, height=960)
     snap("tablet")
     js("""const f=document.createElement('iframe')
@@ -151,14 +302,27 @@ def verify(conn):
     for width in [320, 360, 375, 390, 430, 560, 680, 720, 820]:
         js(f"$('iframe').style.width='{width}px'")
         assert js("""let d=$('iframe').contentDocument
-            return d.documentElement.scrollWidth<=d.documentElement.clientWidth"""), (
-            width
-        )
-    js(
-        "$('iframe').style.width='390px';$('iframe').contentDocument.querySelector('.card').click()"
-    )
+            return d.documentElement.scrollWidth<=d.documentElement.clientWidth &&
+                d.querySelector('.mark').getBoundingClientRect().width>=40"""), width
+    js("""$('iframe').style.width='390px'
+        $('iframe').contentDocument.querySelector('.card').click()""")
+    wait("$('iframe').contentDocument.querySelector('#viewer').open")
     snap("mobile-detail", id=frame)
-    print("Responsive search layout 320–820 px OK")
+    js("""const frame=$('iframe').contentDocument.querySelector('.image')
+        for (const [type,x] of [['touchstart',215],['touchend',15]]) {
+          const event=new Event(type), t={clientX:x,clientY:75}
+          Object.defineProperty(event,'touches',{value:type==='touchstart'?[t]:[]})
+          Object.defineProperty(event,'changedTouches',{value:[t]})
+          frame.dispatchEvent(event)
+        }""")
+    wait(
+        "$('iframe').contentDocument.querySelector('#like').dataset.id==="
+        + json.dumps(second)
+    )
+    print("Responsive search layout 320–820 px and swiping OK")
+    if search_only:
+        call("DeleteSession")
+        return
     call("SetWindowRect", width=1440, height=1000)
     visit("/experiments")
     wait("document.querySelectorAll('tbody tr').length===3")
@@ -188,6 +352,11 @@ def verify(conn):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--search-only", action="store_true", help="Skip benchmark pages"
+    )
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(dir=SNAP if SNAP.is_dir() else None) as folder:
         port = loopback_port()
         (Path(folder) / "user.js").write_text(f'user_pref("marionette.port", {port});')
@@ -213,7 +382,7 @@ if __name__ == "__main__":
             else:
                 raise RuntimeError("Firefox failed to start")
             with sock:
-                verify(sock)
+                verify(sock, search_only=args.search_only)
         finally:
             proc.terminate()
             proc.wait(15)

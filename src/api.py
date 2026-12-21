@@ -5,6 +5,7 @@ import os
 import threading
 import time
 from contextlib import asynccontextmanager
+from itertools import islice
 from pathlib import Path
 from typing import Literal
 
@@ -13,21 +14,36 @@ import pyarrow.parquet as pq
 from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from PIL import Image
 
+from src import clearance, duplicates, final_catalogue, previews, watermark_filter
 from src.editor import EditQueue, Vpysano, router as editor_router
 from src.facets import PATH as FACETS_PATH
-from src.facets import Catalogue
+from src.facets import PUBLIC_KINDS, Catalogue
 from src.leaders import dev_rows, leaders
 from src.normalize import normalize
 from src.query_worker import load_encoder
-from src.retrieval import Lexical, dense, join_matrix, rrf
+from src.retrieval import Lexical, dense, doc, join_matrix, rrf
 from src.search_log import SearchLog
+
+
+def _take(ranked, allowed, k):
+    if allowed is None:
+        return ranked[:k]
+    return list(islice((key for key in ranked if key in allowed), k))
 
 
 class Search:
     def __init__(self, scope):
         root = Path("artifacts/indexes") / scope
         self.meta = json.loads((root / "meta.json").read_text())
+        # A browser's age declaration never selects a different catalogue.
+        layer = clearance.overlay(scope)
+        self.cleared = (
+            clearance.screened(layer, self.meta["file"])
+            if clearance.enabled() or layer.exists()
+            else None
+        )
         self.cpu = os.getenv("CUDA_VISIBLE_DEVICES") == ""
         only_bge = self.cpu and os.getenv("MEMDEX_CPU_ALL") != "1"
         if self.meta["model"] == "nf4" and only_bge:
@@ -36,7 +52,6 @@ class Search:
             self.meta.update(
                 model=compatibility["model"], vectors=compatibility["vectors"]
             )
-        self.encoder = load_encoder(self.meta["model"])
         self.lock = threading.RLock()
         self.image_query = None
         fields = [
@@ -54,20 +69,65 @@ class Search:
             r["id"]: r
             for r in pq.read_table(self.meta["file"], columns=fields).to_pylist()
         }
+        aliases = {}
+        self.unique_count = None
+        if scope == "full" and duplicates.UNIQUE.is_file():
+            table = pq.read_table(duplicates.UNIQUE)
+            source = pq.read_table(
+                self.meta["file"], columns=["id", "sha256"]
+            ).to_pylist()
+            aliases, _, texts = duplicates.validate(table, source)
+            self.unique_count = table.num_rows
+            if self.cleared is None:
+                raise ValueError("Deduplicated catalogue requires screening")
+            for key, hold in zip(
+                table["id"].to_pylist(), table["reported"].to_pylist(), strict=True
+            ):
+                if hold is not False:
+                    self.cleared.pop(key, None)
+            for key, text in texts.items():
+                self.records[key]["ocr_raw"] = text
         self.catalogue = Catalogue(
-            FACETS_PATH if scope == "full" else None, self.records
+            FACETS_PATH if scope == "full" else None,
+            self.records,
+            cleared=self.cleared,
+            aliases=aliases,
         )
+        self.watermark_count = (
+            watermark_filter.apply(self.catalogue, self.cleared)
+            if scope == "full"
+            else 0
+        )
+        self.final = None
+        if scope == "full":
+            self.final = final_catalogue.load(
+                self.catalogue, self.cleared, self.meta["file"]
+            )
+        if self.final is not None:
+            self.catalogue.exclude(self.final.excluded)
+            self.catalogue.items.update(dict.fromkeys(self.final.records))
+            self.records.update(self.final.records)
+            self.cleared.update(self.final.hashes)
+            self.catalogue.add_labels(
+                final_catalogue.CURRENT / "labels.parquet", self.cleared, self.records
+            )
         self.lex = {}
         self.vec = {}
         for name in ("ocr", "desc"):
             if name not in self.meta["fields"]:
                 continue
-            self.lex[name] = Lexical.load(root / name)
+            if self.final is not None or (
+                self.unique_count is not None and name == "ocr"
+            ):
+                self.lex[name] = Lexical(
+                    [(k, doc(self.records[k], name)) for k in self.catalogue.items],
+                    "lemma",
+                )
+            else:
+                self.lex[name] = Lexical.load(root / name)
             folder = Path(self.meta["vectors"]) / name
-            self.vec[name] = (
-                json.loads((folder / "ids.json").read_text()),
-                np.load(folder / "vectors.npy", mmap_mode="r"),
-            )
+            model = self.meta["model"] + ("_desc" if name == "desc" else "")
+            self.vec[name] = self._vectors(folder, model, partial=name == "ocr")
         if "desc" in self.vec:
             method = self.meta["method"]
             weight = (
@@ -101,23 +161,49 @@ class Search:
                 self.reranker.score(
                     "прогрев", self.vec["auto"][0][: self.depth], self.records
                 )
+        self.encoder = load_encoder(self.meta["model"])
         self.encoder.encode(["прогрев"], True)
         self.visual = {}
+        self.related = self.vec.get("desc")
         for mode, name in (("vision", "qv"), ("mistral", "mistral")):
             if scope == "full" and mode == "vision":
                 continue
             folder = Path("artifacts/embeddings") / mode / scope
-            if not (folder / "meta.json").exists() or only_bge:
+            if not (folder / "meta.json").exists():
+                continue
+            if only_bge and (
+                mode == "vision"
+                or not (folder / "vectors.npy").is_file()
+                or not (folder / "ids.json").is_file()
+            ):
                 continue
             meta = json.loads((folder / "meta.json").read_text())
-            ids = json.loads((folder / "ids.json").read_text())
-            mat = np.load(folder / "vectors.npy", mmap_mode="r")
-            assert set(ids) == set(self.records) and len(ids) == len(mat)
-            self.visual[mode] = (name, ids, mat, meta)
+            ids, mat = self._vectors(folder, name)
+            expected = self.catalogue.items if self.final is not None else self.records
+            if (
+                len(ids) != len(expected)
+                or set(ids) != expected.keys()
+                or len(ids) != len(mat)
+            ):
+                raise ValueError("Incomplete visual channel")
+            # Existing vectors are sufficient for neighbours even on a CPU-only
+            # server that cannot encode new visual queries.
+            self.related = (ids, mat)
+            if not only_bge:
+                self.visual[mode] = (name, ids, mat, meta)
+        if self.related is not None:
+            self.related_index = {key: i for i, key in enumerate(self.related[0])}
         self.hybrid = None
         profile = Path("experiments/fusion_frozen.json")
         if profile.exists() and self.reranker is not None and "mistral" in self.visual:
             self.load_fusion(json.loads(profile.read_text()))
+
+    def _vectors(self, folder, model, *, partial=False):
+        ids = json.loads((folder / "ids.json").read_text())
+        matrix = np.load(folder / "vectors.npy", mmap_mode="r")
+        if self.final is not None:
+            return self.final.channel(ids, matrix, model, partial=partial)
+        return ids, matrix
 
     def load_fusion(self, profile):
         from src.fusion import HybridIndex, required
@@ -136,14 +222,14 @@ class Search:
             if field not in ("nf_caption", "nf_meaning"):
                 raise ValueError("Unsupported channel " + field)
             path = Path(self.meta["vectors"]) / field[3:]
-            channels[field] = (
-                json.loads((path / "ids.json").read_text()),
-                np.load(path / "vectors.npy", mmap_mode="r"),
+            # External captions and meanings share the description embedding.
+            channels[field] = self._vectors(
+                path, self.meta["model"] + "_desc", partial=True
             )
         self.hybrid = HybridIndex(profile, self.vec["desc"][0], channels)
         self.encode_query("прогрев", "mistral")
 
-    def search_fusion(self, q, rerank):
+    def search_fusion(self, q, rerank, allowed=None):
         from src.vision import unit
 
         if self.hybrid is None:
@@ -153,7 +239,7 @@ class Search:
             image = unit(
                 self.encode_query(q, "mistral"), self.visual["mistral"][3]["dimension"]
             )
-            ids, scores = self.hybrid.retrieve(vec, image)
+            ids, scores = self.hybrid.retrieve(vec, image, allowed=allowed)
             if rerank:
                 ids = self.hybrid.rerank(q, ids, scores, self.reranker, self.records)
             return ids
@@ -228,39 +314,83 @@ class Search:
             self.encoder.close()
         self.encoder = None
 
-    def search(self, q, mode, k):
+    def _eligible(self, emotion):
+        if emotion is None:
+            return self.catalogue.items
+        group = self.catalogue.groups.get(("emotion", emotion), ())
+        return self.catalogue.items.keys() & group
+
+    def similar(self, key, k, emotion=None):
+        key = self.catalogue.aliases.get(key, key)
+        if key not in self.catalogue.items:
+            raise HTTPException(404, "Мем не найден")
+        if self.related is None or key not in self.related_index:
+            raise HTTPException(400, "Нет данных для поиска похожих мемов")
+        allowed = self._eligible(emotion)
+        if not allowed:
+            return []
+        ids, matrix = self.related
+        scores = matrix @ matrix[self.related_index[key]]
+        # Restrict to public representatives. Discard both the source card
+        # and all retired aliases even if they rank ahead of a visible item.
+        eligible = (
+            ids[i]
+            for i in np.argsort(-scores, kind="stable")
+            if ids[i] != key and ids[i] in allowed
+        )
+        return list(islice(eligible, k))
+
+    def search(self, q, mode, k, emotion=None):
         # Always filter server-side, including legacy search modes. Overfetch
         # candidates so that a withheld result need not leave an empty slot.
-        ids = self._rank(q, mode, min(100, k + 32))
-        return [key for key in ids if key in self.catalogue.items][:k]
+        if emotion is not None:
+            allowed = self._eligible(emotion)
+            if not allowed:
+                return []
+            ids = self._rank(q, mode, k, allowed=allowed)
+        else:
+            ids = self._rank(q, mode, min(100, k + 32))
+        return self.catalogue.unique(ids)[:k]
 
-    def _rank(self, q, mode, k):
+    def _rank(self, q, mode, k, *, allowed=None):
+        def lexical(limit):
+            index = self.lex["ocr"]
+            n = len(index.ids) if allowed is not None else limit
+            return _take(index.search(q, n), allowed, limit)
+
+        def nearest(ids, matrix, vec, limit):
+            n = len(ids) if allowed is not None else limit
+            return _take(dense(ids, matrix, vec, n), allowed, limit)
+
         if mode == "candidates" or (mode == "auto" and self.hybrid is not None):
-            return self.search_fusion(q, mode == "auto")[:k]
+            return self.search_fusion(q, mode == "auto", allowed)[:k]
         if mode == "base":
             mode = "auto"
         if mode == "bm25":
-            return self.lex["ocr"].search(q, k)
+            return lexical(k)
         if mode in ("vision", "mistral"):
             if mode not in self.visual:
                 raise HTTPException(400, "Визуальный индекс не загружен")
             name, ids, mat, meta = self.visual[mode]
             from src.vision import unit
 
-            return dense(
+            return nearest(
                 ids, mat, unit(self.encode_query(q, name), meta["dimension"]), k
             )
         vec = self.encode_query(q)
         if mode == "rrf":
-            return rrf(
-                [self.lex["ocr"].search(q, 40), dense(*self.vec["ocr"], vec)], k=k
-            )
+            return rrf([lexical(40), nearest(*self.vec["ocr"], vec, 40)], k=k)
         if mode == "rerank":
             if self.reranker is None:
                 raise HTTPException(400, "Реранкер недоступен")
             ids, mat = self.vec["auto"]
             scores = mat @ vec
-            order = np.argsort(-scores, kind="stable")[: max(k, self.depth)]
+            order = np.argsort(-scores, kind="stable")
+            if allowed is not None:
+                order = [i for i in order if ids[i] in allowed]
+                if not order:
+                    return []
+            order = order[: max(k, self.depth)]
             first = order[: self.depth]
             with self.lock:
                 reranked = self.reranker.rerank(
@@ -269,9 +399,10 @@ class Search:
             return (reranked + [ids[i] for i in order[self.depth :]])[:k]
         if mode not in self.vec:
             raise HTTPException(400, "Канал недоступен")
-        return dense(*self.vec[mode], vec, k)
+        return nearest(*self.vec[mode], vec, k)
 
     def details(self, id, mode="auto"):
+        id = self.catalogue.aliases.get(id, id)
         if id not in self.catalogue.items:
             raise HTTPException(404, "Мем не найден")
         item = {k: v for k, v in self.records[id].items() if k != "image_path"}
@@ -280,11 +411,15 @@ class Search:
         facets = self.catalogue.items[id]
         if facets is not None:
             # Raw VLM keywords stay in the retrieval documents.
-            item["tags"] = [
-                s
-                for field in ("audience", "templates", "mood")
-                for s in facets[field] or []
-            ] or None
+            item["tags"] = (
+                list(
+                    dict.fromkeys(
+                        s for field in PUBLIC_KINDS for s in facets.get(field) or []
+                    )
+                )
+                or None
+            )
+        item.update(previews.metadata(self, id))
         return dict(image="/image/" + id, facets=facets, **item)
 
 
@@ -315,44 +450,55 @@ def home():
 
 
 @app.get("/api/info")
-def info():
+def info(response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
     engine = app.state.search
     meta = engine.meta
+    release = getattr(engine, "final", None)
     choices = ["y35", "f350", "y40", "y58", "y31", "f305", "f444", "y95"]
     if meta["scope"] == "full":
         showcase = Path("experiments/showcase.json")
         choices = json.loads(showcase.read_text()) if showcase.exists() else []
-    ids = [key for key in choices if key in engine.catalogue.items]
+    ids = engine.catalogue.unique(choices)
     if len(ids) < len(choices):
         ids.extend(
             key
             for key in list(engine.catalogue.items)[: len(choices)]
-            if key not in choices
+            if key not in ids
         )
         ids = ids[: len(choices)]
-    return dict(
-        count=len(engine.catalogue.items),
-        tag_options=engine.catalogue.options(),
-        benchmark_available=BENCHMARK.is_file(),
-        scope=meta["scope"],
-        device="cpu" if engine.cpu else "cuda",
-        model=meta["model"],
-        fusion=engine.hybrid is not None,
-        fusion_depth=engine.hybrid.spec["depth"] if engine.hybrid else None,
-        results_default=4,
-        quality="quality" in engine.vec,
-        rerank=engine.reranker is not None,
-        vision="vision" in engine.visual,
-        mistral="mistral" in engine.visual,
-        visual_profiles={k: v[3]["method"] for k, v in engine.visual.items()},
-        examples=[engine.details(id) for id in ids],
-    )
+    return {
+        "count": len(engine.catalogue.items),
+        "final_counts": release.counts if release else None,
+        "base_excluded_count": len(release.excluded) if release else 0,
+        "unique_count": getattr(engine, "unique_count", None),
+        "watermark_count": getattr(engine, "watermark_count", 0),
+        "screened": getattr(engine, "cleared", None) is not None,
+        "tag_options": engine.catalogue.options(),
+        "benchmark_available": BENCHMARK.is_file(),
+        "scope": meta["scope"],
+        "device": "cpu" if engine.cpu else "cuda",
+        "model": meta["model"],
+        "fusion": engine.hybrid is not None,
+        "fusion_depth": engine.hybrid.spec["depth"] if engine.hybrid else None,
+        "results_default": 4,
+        "quality": "quality" in engine.vec,
+        "rerank": engine.reranker is not None,
+        "vision": "vision" in engine.visual,
+        "mistral": "mistral" in engine.visual,
+        "similar": getattr(engine, "related", None) is not None,
+        "visual_profiles": {k: v[3]["method"] for k, v in engine.visual.items()},
+        "examples": [engine.details(id) for id in ids],
+    }
 
 
 @app.get("/api/progress")
 def progress():
     """Only publish counts derived from completed checkpoints."""
-    meta = app.state.search.meta
+    engine = app.state.search
+    meta = engine.meta
+    if getattr(engine, "final", None) is not None:
+        return {"stage": "ready", "total": len(engine.catalogue.items)}
     status = Path("data/full/memes.json")
     if not status.exists():
         return {"stage": "validation"}
@@ -396,6 +542,7 @@ def search(
     ] = "auto",
     k: int = Query(default=4, ge=1, le=100),
     origin: Literal["typed", "example", "switch", "navigation", "retry", "api"] = "api",
+    emotion: str | None = Query(default=None, min_length=1, max_length=128),
 ):
     if not normalize(q):
         raise HTTPException(422, "Введите запрос")
@@ -411,25 +558,48 @@ def search(
             raise HTTPException(
                 400, "Поиск с Qwen3.5-2B доступен только на валидационной сотне."
             )
-        ids = engine.search(q, mode, k)
+        ids = (
+            engine.search(q, mode, k)
+            if emotion is None
+            else engine.search(q, mode, k, emotion=emotion)
+        )
         ms = round((time.perf_counter() - start) * 1000, 2)
         items = [engine.details(id, mode) for id in ids]
         completed = ids
-        return dict(ms=ms, items=items)
+        return {"ms": ms, "items": items}
     finally:
         if log is not None:
             log.finish(row, completed, round((time.perf_counter() - start) * 1000, 2))
 
 
+@app.get("/api/similar")
+def similar(
+    response: Response,
+    id: str = Query(min_length=1, max_length=128),
+    k: int = Query(default=12, ge=1, le=100),
+    emotion: str | None = Query(default=None, min_length=1, max_length=128),
+):
+    """Find public neighbours locally. Viewing a card is not a text query."""
+    response.headers["Cache-Control"] = "private, no-store"
+    engine = app.state.search
+    start = time.perf_counter()
+    ids = engine.similar(id, k, emotion)
+    ms = round((time.perf_counter() - start) * 1000, 2)
+    return {"items": [engine.details(key) for key in ids], "ms": ms}
+
+
 @app.get("/api/tag")
 def browse_tag(
-    kind: Literal["audience", "templates", "mood"],
+    response: Response,
+    kind: Literal["audience", "templates", "mood", "topics", "emotion", "format"],
     value: str = Query(min_length=1, max_length=128),
     page: int = Query(default=1, ge=1),
+    emotion: str | None = Query(default=None, min_length=1, max_length=128),
 ):
     """Browse a public tag without creating a text-search log entry."""
+    response.headers["Cache-Control"] = "private, no-store"
     engine = app.state.search
-    ids, total = engine.catalogue.page(kind, value, page, 12)
+    ids, total = engine.catalogue.page(kind, value, page, 12, emotion)
     return {
         "items": [engine.details(key) for key in ids],
         "total": total,
@@ -439,20 +609,37 @@ def browse_tag(
 
 
 @app.get("/api/meme/{id}")
-def meme(id: str):
+def meme(id: str, response: Response):
     """Look up a saved image in the active index without sending a search query."""
+    response.headers["Cache-Control"] = "private, no-store"
     return app.state.search.details(id)
+
+
+def _image_response(key, width=None):
+    try:
+        data, mime = previews.read(app.state.search, key, width)
+    except (OSError, ValueError, RuntimeError, Image.DecompressionBombError):
+        raise HTTPException(404) from None
+    return Response(
+        data,
+        media_type=mime,
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @app.get("/image/{id}")
 def image(id: str):
-    engine = app.state.search
-    if id not in engine.catalogue.items:
-        raise HTTPException(404)
-    return FileResponse(
-        engine.records[id]["image_path"],
-        headers={"Cache-Control": "private, no-store"},
-    )
+    return _image_response(id)
+
+
+@app.get("/thumbnail/{id}")
+def thumbnail(id: str, width: int = previews.WIDTHS[0]):
+    if width not in previews.WIDTHS:
+        raise HTTPException(422, "Неизвестный размер миниатюры")
+    return _image_response(id, width)
 
 
 @app.get("/experiments")
@@ -542,22 +729,26 @@ def comparisons(split: Literal["dev", "test"] = "dev"):
         row["selected"] = row["leader"] is not None
     engine = app.state.search
     fusion_file = Path("results/fusion5000") / split / "metrics.json"
-    return dict(
-        rows=output,
-        fusion5000=json.loads(fusion_file.read_text())
+    return {
+        "rows": output,
+        "fusion5000": json.loads(fusion_file.read_text())
         if fusion_file.exists()
         else None,
-        available={
+        "available": {
             "quality": "quality" in engine.vec,
             "budget": engine.meta["model"] == "nf4",
             "image": "mistral" in engine.visual,
         },
-        test=Path("results/test/intervals.csv").is_file(),
-        full_report=any(
-            Path("results", filename).is_file()
-            for filename in ("Memdex.pdf", "Memdex-validation.pdf")
+        "test": Path("results/test/intervals.csv").is_file(),
+        "full_report": (
+            MODELS_REPORT.is_file()
+            if getattr(engine, "cleared", None) is not None
+            else any(
+                Path("results", filename).is_file()
+                for filename in ("Memdex.pdf", "Memdex-validation.pdf")
+            )
         ),
-    )
+    }
 
 
 @app.get("/api/experiments.csv")
@@ -571,6 +762,7 @@ def experiments_csv(split: Literal["dev", "test"] = "dev"):
 
 
 BENCHMARK = Path("results/validation5000/run/Memdex-5000.pdf")
+MODELS_REPORT = Path("results/Memdex-models.pdf")
 
 
 @app.get("/benchmark.pdf")
@@ -584,6 +776,11 @@ def benchmark_pdf():
 
 @app.get("/report.pdf")
 def pdf():
+    if getattr(app.state.search, "cleared", None) is not None:
+        # Older full reports embed image samples that cannot be filtered at request time.
+        if not MODELS_REPORT.is_file():
+            raise HTTPException(404)
+        return FileResponse(MODELS_REPORT, media_type="application/pdf")
     path = Path("results/Memdex.pdf")
     if not path.is_file():
         path = path.with_name("Memdex-validation.pdf")

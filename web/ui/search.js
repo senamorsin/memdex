@@ -1,15 +1,23 @@
 'use strict'
 const $ = selector => document.querySelector(selector)
-const grid = $('section'), dlg = $('dialog'), input = $('#query')
-const modes = [...document.querySelectorAll('input[name=mode]')], note = $('small'), suggestions = [...document.querySelectorAll('nav button')]
+const grid = $('main section'), dlg = $('#viewer'), input = $('#query')
+const welcome = $('#welcome')
+const modes = [...document.querySelectorAll('input[name=mode]')], note = $('.toolbar small'), suggestions = [...document.querySelectorAll('.intro nav button')]
 let info, seq = 0, items = [], current = 0, saved = [], storageKey, controller
-let loaded = 12, showingSaved = false
+let loaded = 12, showingSaved = false, showingRecent = false, recent = [], recentKey
 const resultCount = 100, pageSize = 12
 const minGroupSize = 2
 const tagId = (key, value) => JSON.stringify([key, value])
 const publicCounts = new Map()
-let searchResults = [], resultPage = 0, filteredResults = [], browsingTags = false
-const facetNames = { audience: 'Аудитория', templates: 'Шаблон', mood: 'Настроение' }
+let searchResults = [], resultPage = 0, filteredResults = [], searchKey = '', similar = ''
+let activeTag = null, total = 0, viewURL, libraryDirty = false
+const emotion = $('#emotion-filter'), filter = $('#facet-filter')
+const facetNames = { emotion: 'Эмоция', topics: 'Тема', format: 'Объём текста', audience: 'Аудитория', templates: 'Шаблон', mood: 'Настроение' }
+const formatOrder = ['Без распознанного текста', 'До 5 слов', '6–20 слов', 'Больше 20 слов']
+const catalogueLabel = document.createElement('p')
+catalogueLabel.className = 'catalogue-label'
+catalogueLabel.textContent = 'Во всей коллекции'
+$('#detail-facets').before(catalogueLabel)
 // Tags keep their stable catalogue keys in URLs and API calls.
 const templateTitles = new Map([
  ['Two Buttons','Две кнопки'], ['Drake Hotline Bling','Дрейк выбирает'],
@@ -33,7 +41,7 @@ const templateTitles = new Map([
 const tagTitle = (key, value) => (key === 'templates' && templateTitles.get(value)) || value
 const prompts = {
  meaning: ['О чём шутка?', 'снова не выспался', 'сдача лаб', 'дедлайн завтра', 'пришла зарплата'],
- image: ['Что на картинке?', 'кот в шоке', 'собака за столом', 'два кота на диване', 'утка спит'],
+ image: ['Опишите, что на картинке', 'кот в шоке', 'собака за столом', 'два кота на диване', 'утка спит'],
  text: ['Слова с мема', 'как высыпаться', 'не будите во мне зверя', 'я не могу слушать', 'всё хорошо']
 }
 let route = 'meaning', searchMode = 'auto', pendingOrigin = 'navigation'
@@ -60,12 +68,27 @@ function setMode(requested) {
  suggestions.forEach((b, i) => { b.textContent = prompts[kind][i + 1] })
 }
 
-function readSaved() {
+// Store only opaque IDs. Refetch public details before showing a saved or recent meme.
+const validId = id => typeof id === 'string' && /^(?:[a-zA-Z0-9]+|ext-[a-f0-9]{64})$/.test(id)
+function readIds(key) {
  try {
-  const values = JSON.parse(localStorage.getItem(storageKey))
-  if (Array.isArray(values)) return [...new Set(values.filter(id => typeof id === 'string' && /^[a-z0-9]+$/i.test(id)))]
+  const values = JSON.parse(localStorage.getItem(key))
+  if (Array.isArray(values)) return [...new Set(values.filter(validId))]
  } catch {}
  return []
+}
+function writeIds(key, ids) {
+ try {
+  localStorage.setItem(key, JSON.stringify(ids))
+ } catch {
+  window.memdexToast?.('Изменения сохранятся только до закрытия страницы')
+ }
+}
+function remember(id) {
+ // Opening an item in this list must not change its neighbours while paging through it.
+ if (showingRecent || recent[0] === id) return
+ recent = [id, ...recent.filter(v => v !== id)].slice(0, 60)
+ writeIds(recentKey, recent)
 }
 function syncSaved() {
  $('#favorites b').textContent = saved.length
@@ -79,64 +102,251 @@ function syncSaved() {
   if (label) label.textContent = on ? 'В избранном' : 'В избранное'
  }
 }
-function toggleSaved(id) {
- const remove = saved.includes(id)
- saved = remove ? saved.filter(v => v !== id) : [id, ...saved]
- try { localStorage.setItem(storageKey, JSON.stringify(saved)) } catch {
-  note.textContent = 'Сохранено только до закрытия страницы'
- }
+function updateLibrary(recentChanged = false) {
  syncSaved()
- if (showingSaved && !dlg.open) restore()
+ if (recentChanged ? !showingRecent : !showingSaved) return
+ if (dlg.open) libraryDirty = true
+ else restore('navigation', window.scrollY)
+}
+function toggleSaved(id) {
+ if (!validId(id)) return
+ const index = saved.indexOf(id)
+ if (index < 0) saved.unshift(id)
+ else saved.splice(index, 1)
+ writeIds(storageKey, saved)
+ updateLibrary()
+ if (index >= 0) window.memdexToast?.('Убрано из избранного', 'Вернуть', () => {
+  if (!saved.includes(id)) {
+   saved.splice(index, 0, id)
+   writeIds(storageKey, saved)
+   updateLibrary()
+  }
+ })
+}
+$('#clear-recent').onclick = () => {
+ recent = []
+ writeIds(recentKey, recent)
+ loaded = pageSize
+ restore()
 }
 window.addEventListener('storage', e => {
- if (e.key !== storageKey) return
- saved = readSaved()
- syncSaved()
- if (showingSaved && !dlg.open) restore()
-})
-
-function show(i) {
- const pageable = !browsingTags && !showingSaved && filteredResults.length > 0
- if (pageable && (i < 0 || i >= items.length)) {
-  const index = (resultPage * pageSize + i + filteredResults.length) % filteredResults.length
-  resultPage = Math.floor(index / pageSize)
-  i = index % pageSize
-  renderPage()
+ if (!info) return
+ if (e.key === storageKey || e.key === null) {
+  saved = readIds(storageKey)
+  updateLibrary()
  }
- current = (i + items.length) % items.length
- const r = items[current]
- $('.image img').alt = r.caption || 'Мем'
- $('.image img').src = r.image
+ if (e.key === recentKey || e.key === null) {
+  recent = readIds(recentKey)
+  if (showingRecent) updateLibrary(true)
+ }
+})
+async function loadLibrary(limit, signal, reset = false, detailTicket = null) {
+ const ids = showingSaved ? saved : recent
+ const start = reset ? 0 : loaded
+ let rows = reset ? [] : [...items]
+ const aliases = new Map()
+ // Bound concurrent requests when a user returns to a long list.
+ for (let offset = start; offset < Math.min(limit, ids.length); offset += pageSize) {
+  const chunk = ids.slice(offset, Math.min(offset + pageSize, limit))
+  const batch = await Promise.all(chunk.map(async id => {
+   try {
+    const row = await get('/api/meme/' + encodeURIComponent(id), signal)
+    if (row.id !== id) aliases.set(id, row.id)
+    return row
+   } catch (error) {
+    if (error.status === 404) return null
+    throw error
+   }
+  }))
+  if (detailTicket !== null && detailTicket !== detailSeq) return
+  rows.push(...batch.filter(Boolean))
+ }
+ signal.throwIfAborted()
+ loaded = Math.min(limit, ids.length)
+ if (aliases.size) {
+  const resolved = [...new Set(ids.map(id => aliases.get(id) || id))]
+  loaded = new Set(ids.slice(0, loaded).map(id => aliases.get(id) || id)).size
+  if (showingSaved) saved = resolved
+  else recent = resolved
+  writeIds(showingSaved ? storageKey : recentKey, resolved)
+ }
+ const size = (showingSaved ? saved : recent).length
+ rows = [...new Map(rows.map(row => [row.id, row])).values()]
+ total = rows.length + Math.max(0, size - loaded)
+ $('#more').hidden = loaded >= size
+ $('#clear-recent').hidden = !showingRecent || !size
+ if (!size) {
+  const title = showingSaved ? 'Здесь будут избранные мемы' : 'Здесь будут недавние мемы'
+  const hint = showingSaved ? 'Нажмите на сердце рядом с мемом, чтобы сохранить его в этом браузере.' : 'Откройте мем, чтобы он появился в недавних на этом устройстве.'
+  empty(title, hint, 'К поиску', returnToSearch)
+  return
+ }
+ note.textContent = rows.length < Math.min(loaded, size) ? 'Часть мемов недоступна' : size + ' · в этом браузере'
+ render(rows)
+}
+
+let detailSeq = 0, dialogOrigin = '', targetIndex = null
+function detailEvent(record) {
+ dlg.dispatchEvent(new CustomEvent('memdex:detail', {detail: record}))
+}
+function resetActions() {
+ $('#download').removeAttribute('href')
+ $('#source').removeAttribute('href')
+ $('#like').disabled = $('#similar').disabled = true
+ detailEvent(null)
+}
+function endDetail() {
+ detailSeq++
+ targetIndex = null
+ resetActions()
+ if (dlg.open) dlg.close()
+ $('.image img').removeAttribute('src')
+}
+function closeDetail() {
+ if (history.state?.detail) history.back()
+ else {
+  history.replaceState(history.state, '', viewURL)
+  endDetail()
+ }
+}
+function setPage(url, page) {
+ if (page > 0) url.searchParams.set('page', page + 1)
+ else url.searchParams.delete('page')
+}
+function stepDetail(delta) {
+ if (!dlg.open || total < 2) return
+ // Accumulate rapid clicks, keys and swipes while a page or a card is loading.
+ const from = targetIndex ?? (resultPage * pageSize + current)
+ targetIndex = (from + delta + total) % total
+ show(targetIndex - resultPage * pageSize)
+}
+async function show(i, directId = null) {
+ if (!items.length && !directId) return
+ const ticket = ++detailSeq
+ const signal = controller.signal
+ resetActions()
+ const separate = directId && i === -1
+ let row, r, page, tagData
+ try {
+  if (!separate && (i < 0 || i >= items.length)) {
+   const index = (resultPage * pageSize + i + total) % total
+   if (showingSaved || showingRecent) {
+    // The grid loads favourites progressively. Advance across its last loaded card.
+    while (index >= items.length && loaded < (showingSaved ? saved : recent).length) {
+     await loadLibrary(Math.max(loaded + pageSize, index + 1), signal, false, ticket)
+     if (ticket !== detailSeq) return
+    }
+    i = index >= items.length ? 0 : index
+   } else {
+    page = Math.floor(index / pageSize)
+    i = index % pageSize
+    if (activeTag) {
+     tagData = await fetchTag(activeTag, page, signal)
+     if (ticket !== detailSeq) return
+    }
+    row = tagData ? tagData.items[i] : filteredResults[index]
+   }
+  }
+  if (page === undefined) row = separate ? {id: directId} : items[i]
+  if (!row) throw Object.assign(Error('Missing meme'), {status:404})
+  // Never rely on cached data to reopen a meme after moderation changes.
+  r = await get('/api/meme/' + encodeURIComponent(row.id), signal)
+ } catch (error) {
+  if (ticket !== detailSeq || error.name === 'AbortError') return
+  const unavailable = error.status === 404
+  const stepping = targetIndex !== null
+  targetIndex = null
+  if (stepping && !unavailable && dlg.open) {
+   window.memdexToast?.('Не удалось перелистнуть. Попробуйте ещё раз.')
+   return show(current)
+  }
+  if (unavailable && row) {
+   const keep = item => item.id !== row.id
+   info.examples = info.examples.filter(keep)
+   searchResults = searchResults.filter(keep)
+   if (filteredResults.length) renderPage()
+   else {
+    render(items.filter(keep), grid.classList.contains('matches'))
+    total = items.length
+   }
+  }
+  if (dlg.open || directId) closeDetail()
+  note.textContent = unavailable ? 'Мем больше недоступен' : 'Не удалось загрузить мем'
+  return
+ }
+ if (ticket !== detailSeq || signal.aborted) return
+ targetIndex = null
+ // Commit the grid, URL and position together only after the target is valid.
+ if (page !== undefined) {
+  if (tagData) showTagPage(tagData)
+  else {
+   resultPage = page
+   renderPage()
+  }
+  setPage(viewURL, resultPage)
+ }
+ current = i
+ if (searchMode === 'quality' && row.caption && row.id === r.id) {
+  r.caption = row.caption
+  r.meaning = row.meaning
+ }
+ const image = $('.image img')
+ // Browsers can keep showing the previous image while a replacement loads.
+ if (image.getAttribute('src') !== r.image) image.removeAttribute('src')
+ image.alt = r.caption || 'Мем'
+ image.src = r.image
  renderFacets($('#detail-facets'), r.facets)
+ catalogueLabel.hidden = !$('#detail-facets a')
+ $('#modalHeading').textContent = r.meaning ? 'Смысл шутки' : 'Описание'
  $('#meaning').textContent = r.meaning || r.caption || 'Описание отсутствует'
  $('#ocr').textContent = r.ocr_raw || 'Текст не распознан'
  $('details').open = false
  $('details').hidden = !r.caption || !r.meaning
  $('#caption').textContent = r.caption || ''
  $('#source').hidden = !/^https?:\/\//i.test(r.source_url)
- if (!$('#source').hidden) $('#source').href = r.source_url
+ if ($('#source').hidden) $('#source').removeAttribute('href')
+ else $('#source').href = r.source_url
  $('#download').href = r.image
  $('#edit-meme').href = '/editor?id=' + encodeURIComponent(r.id)
  $('#download').download = 'memdex-' + r.id
- const total = pageable ? filteredResults.length : items.length
- $('#position').textContent = ((pageable ? resultPage * pageSize : 0) + current + 1) + ' / ' + total
- $('#prev').hidden = $('#next').hidden = total < 2
+ $('#position').textContent = separate ? '' : (resultPage * pageSize + current + 1) + ' / ' + total
+ $('#prev').hidden = $('#next').hidden = !!separate || total < 2
  $('#like').dataset.id = r.id
+ $('#like').disabled = $('#similar').disabled = false
+ $('#similar').hidden = !info.similar
  syncSaved()
+ remember(r.id)
+ // A single history entry for the viewer. Changing cards replaces that entry.
+ const url = new URL(viewURL)
+ url.searchParams.set('meme', r.id)
+ if (!dlg.open && !directId) {
+  savePosition()
+  dialogOrigin = location.href
+  history.pushState({...history.state, detail: dialogOrigin}, '', url)
+ } else {
+  if (!dlg.open) dialogOrigin = history.state?.detail || ''
+  history.replaceState({...history.state, loaded}, '', url)
+ }
  if (!dlg.open) dlg.showModal()
  dlg.scrollTop = $('.side').scrollTop = 0
+ detailEvent(r)
 }
-$('#like').onclick = () => toggleSaved(items[current].id)
-$('#close').onclick = () => dlg.close()
-$('#prev').onclick = () => show(current - 1)
-$('#next').onclick = () => show(current + 1)
-dlg.onclick = e => { if (e.target === dlg) dlg.close() }
-dlg.onclose = () => { if (showingSaved) restore() }
+$('#like').onclick = () => toggleSaved($('#like').dataset.id)
+$('#similar').onclick = () => findSimilar($('#like').dataset.id)
+$('#close').onclick = closeDetail
+$('#prev').onclick = () => stepDetail(-1)
+$('#next').onclick = () => stepDetail(1)
+dlg.onclick = e => { if (e.target === dlg) closeDetail() }
+dlg.oncancel = e => { e.preventDefault(); closeDetail() }
+document.addEventListener('visibilitychange', () => {
+ if (!document.hidden && dlg.open && targetIndex === null) show(current, $('#like').dataset.id)
+})
 document.addEventListener('keydown', e => {
+ if (welcome.open) return
  if (dlg.open) {
-  if (e.key === 'ArrowLeft') show(current - 1)
-  if (e.key === 'ArrowRight') show(current + 1)
- } else if (e.key === '/' && e.target !== input && !e.ctrlKey && !e.metaKey && !showingSaved) {
+  if (e.key === 'ArrowLeft' && !$('#prev').hidden) stepDetail(-1)
+  if (e.key === 'ArrowRight' && !$('#next').hidden) stepDetail(1)
+ } else if (e.key === '/' && e.target !== input && !e.ctrlKey && !e.metaKey && !showingSaved && !showingRecent) {
   e.preventDefault()
   input.focus()
   input.select()
@@ -150,6 +360,7 @@ function facetValues(facets) {
  for (const [key, label] of Object.entries(facetNames)) {
   if (!Array.isArray(facets[key])) continue
   for (const value of facets[key]) {
+   if (key === 'mood' && facets.emotion?.includes(value)) continue
    if (typeof value === 'string' && value.trim()) result.push({key, label, value: value.trim()})
   }
  }
@@ -158,13 +369,21 @@ function facetValues(facets) {
 function renderFacets(container, facets) {
  container.replaceChildren()
  for (const tag of facetValues(facets)) {
+  if (tag.key === 'format' || (tag.key === 'mood' && facets.emotion?.length)) continue
   const related = publicCounts.get(tagId(tag.key, tag.value)) >= minGroupSize
   const chip = document.createElement(related ? 'a' : 'span')
+  const title = tag.label + ' · ' + tagTitle(tag.key, tag.value)
   if (related) {
-   chip.href = '/?' + new URLSearchParams({kind: tag.key, tag: tag.value})
-   chip.title = 'Все мемы с этим тегом'
+   chip.href = '/?' + new URLSearchParams(tag.key === 'emotion' ? {emotion: tag.value} : {kind: tag.key, tag: tag.value})
+   chip.onclick = e => {
+    if (!plainClick(e)) return
+    e.preventDefault()
+    navigate(new URL(chip.href))
+   }
+   chip.title = 'Все мемы с этим тегом во всей коллекции'
+   chip.setAttribute('aria-label', title + '. ' + chip.title)
   }
-  chip.textContent = tag.label + ' · ' + tagTitle(tag.key, tag.value)
+  chip.textContent = title + (related ? ' →' : '')
   container.append(chip)
  }
  if (facets?.adult === true) {
@@ -195,14 +414,39 @@ function render(rows, matches = false) {
   open.setAttribute('aria-haspopup','dialog')
   picture.alt = r.caption || r.ocr_raw || 'Мем ' + (i + 1)
   picture.loading = 'lazy'
-  picture.src = r.image
+  if (r.width && r.height) {
+   picture.width = r.width
+   picture.height = r.height
+  } else if (r.aspect_ratio > 0) picture.style.aspectRatio = String(r.aspect_ratio)
+  if (r.thumbnail) {
+   if (r.width > 384) {
+    picture.sizes = '(max-width:680px) 46vw, (max-width:1080px) 31vw, 23vw'
+    picture.srcset = r.thumbnail + ' 384w, ' + r.thumbnail + '?width=640 640w'
+   }
+   picture.onerror = () => {
+    picture.onerror = null
+    picture.removeAttribute('srcset')
+    picture.src = r.image
+   }
+  }
+  picture.src = r.thumbnail || r.image
   open.append(picture)
   open.onclick = () => show(i)
   mark.className = 'mark icon'
   mark.innerHTML = '<svg aria-hidden="true"><use href="#heart"/></svg>'
   mark.dataset.id = r.id
   mark.onclick = () => toggleSaved(r.id)
-  tile.append(open, mark)
+  const actions = document.createElement('div')
+  actions.className = 'tile-actions'
+  actions.append(mark)
+  if (info.similar) {
+   const related = document.createElement('button')
+   related.className = 'tile-similar'
+   related.innerHTML = '<svg aria-hidden="true"><use href="#stack"/></svg>Похожие'
+   related.onclick = () => findSimilar(r.id)
+   actions.prepend(related)
+  }
+  tile.append(open, actions)
   const tags = document.createElement('div')
   tags.className = 'facet-list'
   renderFacets(tags, r.facets)
@@ -214,31 +458,65 @@ function render(rows, matches = false) {
  grid.setAttribute('aria-busy', 'false')
  syncSaved()
 }
-function updateFilters() {
- const filter = $('#facet-filter'), tags = new Map()
- $('#filters label').textContent = 'В результатах'
- for (const row of searchResults) for (const tag of facetValues(row.facets)) {
-  const id = tagId(tag.key, tag.value)
-  if (!tags.has(id)) tags.set(id, {label: tag.label + ' · ' + tagTitle(tag.key, tag.value), ids: new Set()})
-  tags.get(id).ids.add(row.id)
+
+function selectedTag() {
+ const params = viewURL.searchParams
+ return tagId(params.get('kind'), params.get('tag'))
+}
+function setEmotions(options, value, counts) {
+ emotion.replaceChildren(new Option('Все эмоции', ''))
+ for (const t of options.filter(t => t.key === 'emotion')) {
+  const title = counts ? t.value + ' · ' + (counts[t.value] ?? 0) : t.value
+  emotion.add(new Option(title, t.value))
  }
+ if (value && options.some(t => t.key === 'emotion' && t.value === value)) emotion.value = value
+ $('#emotions').hidden = emotion.options.length === 1
+}
+function tagCount(tag) {
+ return emotion.value && tag.emotion_counts ? tag.emotion_counts[emotion.value] ?? 0 : tag.count
+}
+function setTags(options, local) {
+ $('#filters label').textContent = local ? 'Среди найденных' : 'По всей коллекции'
  filter.replaceChildren(new Option('Все теги', ''))
- for (const [value, group] of [...tags].sort((a,b) => a[1].label.localeCompare(b[1].label, 'ru'))) {
-  if (group.ids.size < minGroupSize || group.ids.size === searchResults.length) continue
-  filter.add(new Option(group.label + ' · ' + group.ids.size, value))
+ const labels = new Set([...emotion.options].map(t => t.value))
+ for (const [key, name] of Object.entries(facetNames)) {
+  if (key === 'emotion') continue
+  const group = document.createElement('optgroup')
+  group.label = name
+  const tags = options.filter(t => t.key === key && t.count >= minGroupSize)
+  tags.sort((a,b) => key === 'format' ? formatOrder.indexOf(a.value) - formatOrder.indexOf(b.value) :
+   tagTitle(key,a.value).localeCompare(tagTitle(key,b.value), 'ru'))
+  for (const t of tags) {
+   if (key === 'mood' && labels.has(t.value)) continue
+   group.append(new Option(tagTitle(key,t.value) + ' · ' + tagCount(t), tagId(key,t.value)))
+  }
+  if (group.childElementCount) filter.append(group)
  }
+ if (viewURL.searchParams.has('tag') && [...filter.options].some(o => o.value === selectedTag())) filter.value = selectedTag()
  $('#filters').hidden = filter.options.length === 1
 }
+function updateFilters() {
+ const tags = new Map()
+ for (const row of searchResults) for (const tag of facetValues(row.facets)) {
+  const id = tagId(tag.key, tag.value)
+  if (!tags.has(id)) tags.set(id, {...tag, count: 0})
+  tags.get(id).count++
+ }
+ setTags([...tags.values()].filter(t => t.count < searchResults.length || tagId(t.key, t.value) === selectedTag()), true)
+}
 function renderPage() {
- const value = $('#facet-filter').value
- const filtered = value ? searchResults.filter(r => facetValues(r.facets).some(t => JSON.stringify([t.key, t.value]) === value)) : searchResults
- filteredResults = filtered
- const pages = Math.ceil(filtered.length / pageSize)
+ filteredResults = searchResults
+ if (filter.value) {
+  const [key, value] = JSON.parse(filter.value)
+  filteredResults = searchResults.filter(row => row.facets?.[key]?.includes(value))
+ }
+ total = filteredResults.length
+ const pages = Math.ceil(total / pageSize)
  resultPage = Math.max(0, Math.min(resultPage, pages - 1))
  const start = resultPage * pageSize
- $('h2').textContent = 'Результаты'
- note.textContent = filtered.length ? (start + 1) + '–' + Math.min(start + pageSize, filtered.length) + ' из ' + filtered.length : 'Нет совпадений'
- render(filtered.slice(start, start + pageSize), true)
+ $('main .toolbar h2').textContent = similar ? 'Похожие мемы' : 'Результаты'
+ note.textContent = total ? (start + 1) + '–' + Math.min(start + pageSize, total) + ' из ' + total : 'Нет совпадений'
+ render(filteredResults.slice(start, start + pageSize), true)
  updatePager(pages)
 }
 function updatePager(pages) {
@@ -247,60 +525,76 @@ function updatePager(pages) {
  $('#page-prev').disabled = resultPage === 0
  $('#page-next').disabled = resultPage >= pages - 1
 }
-async function tagGallery(url, signal, ticket) {
- const filter = $('#facet-filter')
- const options = (info.tag_options || []).filter(t => t.count >= minGroupSize)
- $('#filters label').textContent = 'По всей коллекции'
- filter.replaceChildren(new Option('Все теги', ''))
- for (const [key, name] of Object.entries(facetNames)) {
-  const group = document.createElement('optgroup')
-  group.label = name
-  for (const t of options.filter(t => t.key === key).sort((a,b) => tagTitle(key,a.value).localeCompare(tagTitle(key,b.value), 'ru'))) {
-   group.append(new Option(tagTitle(key,t.value) + ' · ' + t.count, JSON.stringify([key, t.value])))
-  }
-  if (group.childElementCount) filter.append(group)
- }
- $('#filters').hidden = !options.length
- const kind = url.searchParams.get('kind'), value = url.searchParams.get('tag')
- // Existing direct links remain valid when a group drops to a single image.
- const selected = info.tag_options?.find(t => t.key === kind && t.value === value)
- if (!selected) { render(info.examples); return }
- if (selected.count >= minGroupSize) filter.value = tagId(kind, value)
- const pages = Math.ceil(selected.count / pageSize)
- const page = Math.min(pages, Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1))
- resultPage = page - 1
- grid.setAttribute('aria-busy', 'true')
- try {
-  const data = await get('/api/tag?' + new URLSearchParams({kind, value, page}), signal)
-  if (ticket !== seq) return
-  const first = resultPage * pageSize
-  $('h2').textContent = tagTitle(kind,value)
-  note.textContent = (first + 1) + '–' + (first + data.items.length) + ' из ' + data.total
-  render(data.items, true)
-  updatePager(Math.ceil(data.total / pageSize))
- } catch {
-  if (ticket === seq) empty('Не удалось загрузить мемы', 'Попробуйте ещё раз.', 'Повторить', () => restore('retry'))
+function fetchTag(tag, page, signal) {
+ const params = new URLSearchParams({kind: tag.key, value: tag.value, page: page + 1})
+ if (tag.emotion_counts && emotion.value) params.set('emotion', emotion.value)
+ return get('/api/tag?' + params, signal)
+}
+function showTagPage(data) {
+ total = data.total
+ resultPage = data.page - 1
+ const first = resultPage * pageSize
+ $('.toolbar h2').textContent = tagTitle(activeTag.key, activeTag.value)
+ note.textContent = total ? (first + 1) + '–' + (first + data.items.length) + ' из ' + total : 'Нет совпадений'
+ render(data.items, true)
+ updatePager(Math.ceil(total / pageSize))
+ if (!total && emotion.value && activeTag.emotion_counts) {
+  empty('Ничего не нашлось', 'Попробуйте другую эмоцию или уберите фильтр.', 'Сбросить эмоцию', () => {
+   emotion.value = ''
+   emotion.onchange()
+  })
  }
 }
-$('#facet-filter').onchange = e => {
- resultPage = 0
- if (!browsingTags) return renderPage()
- if (!e.target.value) return go()
- const [kind, tag] = JSON.parse(e.target.value)
- history.pushState(null, '', '/?' + new URLSearchParams({kind, tag}))
- restore()
+async function tagGallery(options, signal) {
+ setTags(options, false)
+ activeTag = options.find(t => tagId(t.key, t.value) === selectedTag())
+ if (emotion.value && !activeTag?.emotion_counts) {
+  activeTag = options.find(t => t.key === 'emotion' && t.value === emotion.value)
+ }
+ if (!activeTag) {
+  resultPage = 0
+  total = info.examples.length
+  render(info.examples)
+  return
+ }
+ const page = Math.max(0, Math.min(resultPage, Math.ceil(tagCount(activeTag) / pageSize) - 1))
+ const data = await fetchTag(activeTag, page, signal)
+ signal.throwIfAborted()
+ showTagPage(data)
+}
+function resetTags(url) {
+ url.searchParams.delete('kind')
+ url.searchParams.delete('tag')
+ url.searchParams.delete('page')
+}
+filter.onchange = () => {
+ const url = new URL(viewURL)
+ resetTags(url)
+ if (!url.searchParams.has('q') && !similar && emotion.value) {
+  const tag = info.tag_options.find(t => tagId(t.key, t.value) === filter.value)
+  // Old servers can only browse one tag at a time.
+  if (filter.value && !tag?.emotion_counts) url.searchParams.delete('emotion')
+  else url.searchParams.set('emotion', emotion.value)
+ }
+ if (filter.value) {
+  const [kind, tag] = JSON.parse(filter.value)
+  url.searchParams.set('kind', kind)
+  url.searchParams.set('tag', tag)
+ }
+ navigate(url, 'navigation', false, true)
+}
+emotion.onchange = () => {
+ const url = new URL(viewURL)
+ if (activeTag?.emotion_counts) url.searchParams.delete('page')
+ else resetTags(url)
+ if (emotion.value) url.searchParams.set('emotion', emotion.value)
+ else url.searchParams.delete('emotion')
+ navigate(url, 'navigation', false, true)
 }
 function changePage(delta) {
- if (browsingTags) {
-  const url = new URL(location.href)
-  url.searchParams.set('page', resultPage + 1 + delta)
-  history.pushState(null, '', url)
-  restore()
- } else {
-  resultPage += delta
-  renderPage()
- }
- $('.toolbar').scrollIntoView({block:'start'})
+ const url = new URL(viewURL)
+ setPage(url, resultPage + delta)
+ navigate(url, 'navigation', false, true)
 }
 $('#page-prev').onclick = () => changePage(-1)
 $('#page-next').onclick = () => changePage(1)
@@ -320,93 +614,192 @@ function refreshInput() {
   else b.removeAttribute('aria-current')
  }
 }
+
+// Keep page and filters in the URL. Only transient UI state belongs in history.
+history.scrollRestoration = 'manual'
+function savePosition() {
+ if (!info || dlg.open) return
+ history.replaceState({...history.state, top: window.scrollY, loaded}, '')
+}
+window.addEventListener('pagehide', savePosition)
+function plainClick(e) {
+ return !e.ctrlKey && !e.shiftKey && !e.metaKey && !e.altKey && e.button === 0
+}
+function navigate(url, origin = 'navigation', replace = false, toolbar = false) {
+ const draft = input.value
+ const keepDraft = toolbar && draft !== (url.searchParams.get('q') || '')
+ if (url.href !== location.href) {
+  savePosition()
+  const state = {}
+  if (url.hash || url.searchParams.has('similar')) {
+   const sameList = url.hash && (showingSaved || showingRecent)
+   const sameSimilar = !url.hash && !showingSaved && !showingRecent && similar && url.searchParams.get('similar') === similar
+   const parent = sameList || sameSimilar ? history.state : null
+   state.backTo = parent?.backTo || location.href
+   state.steps = (parent?.steps || 0) + (replace ? 0 : 1)
+  }
+  history[replace ? 'replaceState' : 'pushState'](state, '', url)
+ }
+ if (dlg.open) endDetail()
+ loaded = pageSize
+ restore(origin, toolbar && !keepDraft ? 'toolbar' : 0)
+ // Changing a filter or page must not submit or discard an unfinished query.
+ if (keepDraft) {
+  input.value = draft
+  refreshInput()
+ }
+}
+function findSimilar(id) {
+ if (!info.similar || !validId(id)) return
+ const url = new URL('/', location.origin)
+ url.searchParams.set('similar', id)
+ navigate(url)
+}
+function returnToSearch() {
+ if (history.state?.steps) history.go(-history.state.steps)
+ else navigate(new URL($('#back').href))
+}
+for (const link of [$('#favorites'), $('#recent')]) {
+ link.onclick = e => {
+  if (!plainClick(e)) return
+  e.preventDefault()
+  const url = new URL(location.href)
+  url.hash = link.hash
+  navigate(url)
+ }
+}
+$('#back').onclick = e => {
+ if (!plainClick(e)) return
+ e.preventDefault()
+ returnToSearch()
+}
 function go(query = '', origin = 'navigation', replace = false) {
  const url = new URL('/', location.origin)
  if (query) url.searchParams.set('q', query)
  if (route !== 'meaning') url.searchParams.set('mode', route)
- if (url.href !== location.href) history[replace ? 'replaceState' : 'pushState'](null, '', url)
- loaded = 12
- restore(origin)
+ if (emotion.value) url.searchParams.set('emotion', emotion.value)
+ navigate(url, origin, replace)
 }
 async function get(path, signal) {
- const reply = await fetch(path, {signal})
+ const reply = await fetch(path, {signal, cache:'no-store'})
  if (!reply.ok) throw Object.assign(Error(reply.status), {status:reply.status})
  return reply.json()
 }
-async function restore(origin = 'navigation') {
+async function search(q, origin, signal) {
+ const params = new URLSearchParams({k:resultCount})
+ if (similar) params.set('id', similar)
+ else {
+  params.set('q', q)
+  params.set('mode', searchMode)
+ }
+ if (emotion.value) params.set('emotion', emotion.value)
+ const key = (similar ? '/api/similar?' : '/api/search?') + params
+ // Paging and filtering should not reissue the same search or log new queries.
+ if (key !== searchKey || origin !== 'navigation') {
+  const data = await get(similar ? key : key + '&origin=' + origin, signal)
+  signal.throwIfAborted()
+  searchKey = key
+  searchResults = data.items.slice(0, resultCount)
+ }
+ updateFilters()
+ renderPage()
+ if (total) return
+ if (emotion.value) {
+  empty('С этой эмоцией ничего не нашлось', 'Попробуйте убрать фильтр.', 'Все эмоции', () => {
+   emotion.value = ''
+   emotion.onchange()
+  })
+ } else if (similar) {
+  empty('Похожих мемов пока нет', 'Выберите другой мем.', 'Вернуться', returnToSearch)
+ } else if (route === 'meaning') {
+  empty('Ничего не нашлось', 'Попробуйте другие слова.', 'Изменить запрос', () => {
+   input.focus()
+   input.select()
+  })
+ } else {
+  empty('Ничего не нашлось', 'Попробуйте другие слова или смените способ поиска.', 'Искать по смыслу', () => {
+   route = 'meaning'
+   go(q, 'switch')
+  })
+ }
+}
+function restorePosition(top, ticket) {
+ if (top == null) return
+ // The masonry layout measures cards in ResizeObserver after rendering.
+ requestAnimationFrame(() => requestAnimationFrame(() => {
+  if (ticket !== seq) return
+  if (top === 'toolbar') $('.toolbar').scrollIntoView({block:'start'})
+  else window.scrollTo(0, top)
+ }))
+}
+async function restore(origin = 'navigation', top = null) {
  if (!info) { pendingOrigin = origin; return }
  const ticket = ++seq
  controller?.abort()
  controller = new AbortController()
  const signal = controller.signal, url = new URL(location.href)
+ const id = url.searchParams.get('meme')
+ url.searchParams.delete('meme')
+ viewURL = url
  const q = (url.searchParams.get('q') || '').trim().slice(0,512)
  setMode(url.searchParams.get('mode'))
  showingSaved = url.hash === '#saved'
- browsingTags = !q && !showingSaved
+ showingRecent = url.hash === '#recent'
+ const library = showingSaved || showingRecent
+ similar = !library && !q && validId(url.searchParams.get('similar')) ? url.searchParams.get('similar') : ''
  filteredResults = []
- if (showingSaved) $('#favorites').setAttribute('aria-current','page')
- else $('#favorites').removeAttribute('aria-current')
- document.body.className = showingSaved ? 'saved' : q || url.searchParams.has('tag') ? 'results' : ''
- $('#back').href = url.pathname + url.search
- $('.intro').hidden = showingSaved
- $('#back').hidden = !showingSaved
- $('#empty').hidden = $('#more').hidden = $('#filters').hidden = $('#pagination').hidden = true
+ activeTag = null
+ libraryDirty = false
+ resultPage = library ? 0 : Math.max(0, (parseInt(url.searchParams.get('page'), 10) || 1) - 1)
+ for (const [selector, active] of [['#favorites', showingSaved], ['#recent', showingRecent]]) {
+  if (active) $(selector).setAttribute('aria-current','page')
+  else $(selector).removeAttribute('aria-current')
+ }
+ const options = info.tag_options || []
+ const choice = url.searchParams.get('emotion') || (url.searchParams.get('kind') === 'emotion' ? url.searchParams.get('tag') : '')
+ const tag = !library && !q && !similar && options.find(t => tagId(t.key, t.value) === selectedTag())
+ setEmotions(library ? [] : options, choice, tag?.emotion_counts)
+ document.body.className = showingSaved ? 'saved' : showingRecent ? 'recent' : q || similar || emotion.value || url.searchParams.has('tag') ? 'results' : ''
+ $('#back').href = history.state?.backTo || (library ? url.pathname + url.search : '/')
+ $('.intro').hidden = library
+ $('#back').hidden = !library && !similar
+ $('#empty').hidden = $('#more').hidden = $('#filters').hidden = $('#pagination').hidden = $('#clear-recent').hidden = true
  input.value = q
  refreshInput()
- $('h2').textContent = showingSaved ? 'Избранное' : q ? 'Результаты' : 'Подборка'
- note.textContent = ''
- if (showingSaved && saved.length === 0) {
-  empty('Здесь будут избранные мемы','Нажмите на сердце рядом с мемом, чтобы сохранить его в этом браузере.','К поиску', () => go(q))
-  return
- }
- if (browsingTags) return tagGallery(url, signal, ticket)
- if (!showingSaved || loaded === 12 || grid.classList.contains('matches')) render([])
+ $('.toolbar h2').textContent = showingSaved ? 'Избранное' : showingRecent ? 'Недавние' : similar ? 'Похожие мемы' : q ? 'Результаты' : 'Подборка'
+ render([])
  grid.setAttribute('aria-busy', 'true')
- note.textContent = showingSaved ? 'Загружаем…' : 'Ищем…'
+ note.textContent = library ? 'Загружаем…' : q || similar ? 'Ищем…' : ''
  const slow = setTimeout(() => {
-  if (ticket === seq && !showingSaved) note.textContent = 'Сравниваем мемы…'
+  if (ticket === seq && (q || similar) && !library) note.textContent = 'Сравниваем мемы…'
  }, 1300)
  try {
-  if (showingSaved) {
-   const rows = await Promise.all(saved.slice(0,loaded).map(async id => {
-    try { return await get('/api/meme/' + encodeURIComponent(id), signal) }
-    catch (error) { if (error.status === 404) return null; throw error }
-   }))
-   if (ticket !== seq) return
-   note.textContent = rows.includes(null) ? 'Часть мемов недоступна' : saved.length + ' · в этом браузере'
-   render(rows.filter(Boolean))
-   $('#more').hidden = loaded >= saved.length
-  } else {
-   const data = await get('/api/search?' + new URLSearchParams({q,mode:searchMode,k:resultCount,origin}), signal)
-   if (ticket !== seq) return
-   note.textContent = ''
-   if (!data.items.length) {
-    if (route === 'meaning') {
-     empty('Ничего не нашлось', 'Попробуйте другие слова.', 'Изменить запрос', () => {
-      input.focus()
-      input.select()
-     })
-    } else {
-     empty('Ничего не нашлось', 'Попробуйте другие слова или смените способ поиска.', 'Искать по смыслу', () => {
-      route = 'meaning'
-      go(q, 'switch')
-     })
-    }
-    return
-   }
-   searchResults = data.items.slice(0, resultCount)
-   resultPage = 0
-   updateFilters()
-   renderPage()
-  }
- } catch {
+  if (library) await loadLibrary(Math.max(pageSize, loaded), signal, true)
+  else if (q || similar) await search(q, origin, signal)
+  else await tagGallery(options, signal)
   if (ticket !== seq) return
+  restorePosition(top, ticket)
+  if (validId(id)) await show(items.findIndex(r => r.id === id), id)
+ } catch (error) {
+  if (ticket !== seq || error.name === 'AbortError') return
   note.textContent = ''
-  empty('Не удалось загрузить мемы','Попробуйте ещё раз.','Повторить', () => restore('retry'))
+  if (similar && error.status === 404) empty('Мем больше недоступен', 'Выберите другой мем.', 'Вернуться', returnToSearch)
+  else empty('Не удалось загрузить мемы','Попробуйте ещё раз.','Повторить', () => restore('retry'))
  } finally { clearTimeout(slow) }
 }
 
-$('#more').onclick = () => { loaded += 12; restore() }
+$('#more').onclick = async () => {
+ const ticket = seq
+ $('#more').disabled = true
+ try {
+  await loadLibrary(loaded + pageSize, controller.signal)
+  if (ticket === seq) savePosition()
+ } catch (error) {
+  if (ticket === seq) note.textContent = 'Не удалось загрузить мемы. Попробуйте ещё раз.'
+ } finally {
+  $('#more').disabled = false
+ }
+}
 function clearQuery() { go(''); input.focus() }
 $('#clear').onclick = clearQuery
 input.oninput = refreshInput
@@ -423,30 +816,67 @@ for (const radio of modes) radio.onchange = () => {
  route = radio.value
  if (new URLSearchParams(location.search).has('q')) go(draft.trim(), 'switch')
  else {
-  go('', 'switch', true)
+  const url = new URL(viewURL)
+  if (route === 'meaning') url.searchParams.delete('mode')
+  else url.searchParams.set('mode', route)
+  navigate(url, 'switch', true)
   input.value = draft
   refreshInput()
  }
 }
-window.addEventListener('popstate', () => { loaded = 12; restore() })
-window.addEventListener('hashchange', () => {
- if (showingSaved !== (location.hash === '#saved')) restore()
+window.addEventListener('popstate', () => {
+ if (!info) return
+ if (dlg.open && location.href === dialogOrigin) {
+  // Closing a viewer opened on another page keeps the last viewed card visible.
+  endDetail()
+  const changed = viewURL.href !== dialogOrigin
+  history.replaceState({...history.state, loaded}, '', viewURL)
+  if (libraryDirty) restore('navigation', history.state?.top)
+  else {
+   const card = grid.querySelectorAll('.card')[current]
+   card?.focus({preventScroll:true})
+   if (changed || showingSaved || showingRecent) card?.scrollIntoView({block:'nearest'})
+  }
+  return
+ }
+ if (dlg.open) endDetail()
+ loaded = history.state?.loaded || pageSize
+ restore('navigation', history.state?.top || 0)
 })
-
 async function start() {
  info = await get('/api/info')
  for (const t of info.tag_options || []) publicCounts.set(tagId(t.key, t.value), t.count)
  storageKey = 'memdex:saved:' + info.scope
- saved = readSaved()
+ saved = readIds(storageKey)
+ recentKey = 'memdex:recent:' + info.scope
+ recent = readIds(recentKey)
+ loaded = history.state?.loaded || pageSize
  $('#status').textContent = info.count.toLocaleString('ru') + ' мемов'
  $('#status').hidden = false
  $('#benchmark').hidden = !info.benchmark_available
  setMode(new URLSearchParams(location.search).get('mode'))
  const draft = input.value
- restore(pendingOrigin)
+ restore(pendingOrigin, history.state?.top || 0)
  if (draft && !location.search) { input.value = draft; refreshInput() }
 }
-start().catch(() => {
- grid.setAttribute('aria-busy', 'false')
- empty('Поиск пока недоступен','Попробуйте обновить страницу.','Обновить', () => location.reload())
-})
+function enterSearch() {
+ document.documentElement.classList.remove('first-visit')
+ start().catch(() => {
+  grid.setAttribute('aria-busy', 'false')
+  empty('Поиск пока недоступен','Попробуйте обновить страницу.','Обновить', () => location.reload())
+ })
+}
+
+function firstVisit() {
+ const key = 'memdex:welcome:v1'
+ try {
+  if (localStorage.getItem(key) === 'seen') return enterSearch()
+ } catch {}
+ $('#enter-search').onclick = () => welcome.close()
+ welcome.onclose = () => {
+  try { localStorage.setItem(key, 'seen') } catch {}
+  enterSearch()
+ }
+ welcome.showModal()
+}
+firstVisit()

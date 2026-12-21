@@ -5,6 +5,10 @@ name=${1:-qwen3-vl:4b-instruct-q4_K_M}
 visual=${2:-352}
 parallel=${3:-12}
 port=${4:-11440}
+slot_ctx=${MEMDEX_SLOT_CTX:-1280}
+[[ "$slot_ctx" =~ ^[1-9][0-9]*$ ]]
+gpu_layers=${MEMDEX_GPU_LAYERS:-99}
+[[ "$gpu_layers" =~ ^[0-9]+$ ]]
 root=${OLLAMA_MODELS:-$HOME/.ollama/models}
 bin=${LLAMA_DIR:-"$(dirname "$(readlink -f "$(command -v ollama)")")/../lib/ollama"}
 cuda=${LLAMA_CUDA_DIR:-$bin/cuda_v13}
@@ -28,6 +32,6 @@ else
     projector="$root/blobs/$(get_blob projector)"
 fi
 exec "$bin/llama-server" -m "$model" --mmproj "$projector" \
-    --host 127.0.0.1 --port "$port" --cors-origins localhost --no-ui --offline -c "$((parallel * 1280))" -np "$parallel" \
+    --host 127.0.0.1 --port "$port" --cors-origins localhost --no-ui --offline -c "$((parallel * slot_ctx))" -np "$parallel" \
     --image-min-tokens 64 --image-max-tokens "$visual" --cache-type-k q8_0 --cache-type-v q8_0 \
-    --flash-attn on -b 1024 -ub 1024 --reasoning off -ngl 99
+    --flash-attn on -b 1024 -ub 1024 --reasoning off -ngl "$gpu_layers"

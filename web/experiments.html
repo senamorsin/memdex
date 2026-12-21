@@ -3,14 +3,16 @@
 <title>Memdex · Сравнение моделей</title>
 <link rel="icon" href="/ui/logo.svg">
 <link rel="stylesheet" href="/ui/common.css">
+<link rel="stylesheet" href="/ui/theme.css?v=1">
+<script src="/ui/theme.js?v=2"></script>
 <style>
 body{margin:0 auto;width:min(1440px,94%)}
 header,nav,.line,.legend,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 header,.line{justify-content:space-between}header{min-height:84px;border-bottom:1px solid var(--edge)}
 a{color:inherit;text-underline-offset:4px}header>a{font-weight:bold;font-size:23px;letter-spacing:-.7px;text-decoration:none}
-nav{font-size:14px;gap:20px;font-weight:550}nav a{text-decoration:none}nav a:hover{text-decoration:underline}nav #report{padding:10px 16px;border-radius:32px;background:var(--accent)}h1{font-size:clamp(32px,4vw,56px);letter-spacing:-.05em;line-height:1.04;margin:30px 0 13px}
+nav{font-size:14px;gap:20px;font-weight:550}nav a{text-decoration:none}nav a:hover{text-decoration:underline}nav #report{padding:10px 16px;border-radius:32px;color:#191a1c;background:var(--accent)}h1{font-size:clamp(32px,4vw,56px);letter-spacing:-.05em;line-height:1.04;margin:30px 0 13px}
 p{line-height:1.5;max-width:985px;color:var(--sub)}
-button,select,input{font:inherit;letter-spacing:-.018em;background:white;border:1px solid var(--edge);border-radius:10px;padding:10px;color:inherit}
+button,select,input{font:inherit;letter-spacing:-.018em;background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:10px;color:inherit}
 button,select{cursor:pointer}select,input{max-width:100%;margin-top:5px;width:100%;min-width:0;font-size:15px;height:43px}
 :focus-visible{outline:3px solid #245aca;outline-offset:2px}
 label{font-size:13px;font-weight:500;min-width:0}
@@ -19,24 +21,24 @@ label{font-size:13px;font-weight:500;min-width:0}
 #chosen{font-size:14px;cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap;min-height:36px}
 #chosen input{width:18px;height:18px;accent-color:#1d50a6;margin:0}
 .actions{gap:8px}.actions button{font-size:14px;font-weight:560;border-radius:30px;padding:11px 15px}
-#limits{background:var(--ink);color:#fff;border-color:var(--ink)}#limits:hover{background:#3a3b3d}
-#clear:hover,#top:hover{background:#eef1f6}
-#top[aria-pressed=true]{background:var(--accent);border-color:#b6d945}
+#limits{background:var(--ink);color:var(--paper);border-color:var(--ink)}#limits:hover{opacity:.85}
+#clear:hover,#top:hover{background:var(--soft)}
+#top[aria-pressed=true]{color:#191a1c;background:var(--accent);border-color:#b6d945}
 .legend{font-size:13px;color:#404b49;gap:8px 18px;margin:0 0 11px;line-height:1.4}
 .legend span{display:inline-flex;align-items:center;gap:7px}.legend span::before{content:"";flex:none;width:12px;height:15px;border-radius:3px}
 .legend .pick::before{background:#e8f0ff;border-left:4px solid #245aca}
 .legend .winner::before{background:#d2f3de;border:1px solid #85c89f}
-.scroller{overflow:auto;max-height:62vh;border:1px solid var(--edge);border-radius:12px;background:white}
+.scroller{overflow:auto;max-height:62vh;border:1px solid var(--edge);border-radius:12px;background:var(--panel)}
 table{width:100%;border-spacing:0;border-collapse:separate;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
-th,td{text-align:right;border-bottom:1px solid #e7e9e3;padding:11px 10px;background:white}
-th{background:#f2f2ef;position:sticky;top:0;z-index:2;padding:0}
+th,td{text-align:right;border-bottom:1px solid var(--edge);padding:11px 10px;background:var(--panel)}
+th{background:var(--soft);position:sticky;top:0;z-index:2;padding:0}
 th button{border:0;background:transparent;padding:16px 10px;border-radius:0;font-weight:500;width:100%;text-align:inherit}
 th button:focus-visible{outline-offset:-3px}
 th[aria-sort]:not([aria-sort=none]) button{color:#17458f;font-weight:bold}
 th:nth-child(-n+4),td:nth-child(-n+4){text-align:left}
-th:first-child,td:first-child{position:sticky;left:0;border-right:1px solid #dee1de}
+th:first-child,td:first-child{position:sticky;left:0;border-right:1px solid var(--edge)}
 th:first-child{z-index:3}td:first-child{z-index:1}
-tr:hover td:not(.best){background:#f3f5f8}
+tr:hover td:not(.best){background:var(--soft)}
 tr.chosen td:first-child{box-shadow:inset 4px 0 #245aca}
 .badge{display:block;width:fit-content;margin:0 0 4px;padding:2px 6px;border-radius:5px;background:#e8f0ff;color:#15469c;font-size:12px;font-weight:bold;text-decoration:none}
 .badge:hover{text-decoration:underline}
@@ -62,11 +64,11 @@ footer{line-height:1.55;font-size:14px;color:#4b5750;max-width:950px;margin:20px
  .compact{display:block;margin-top:4px;color:#515e65;font:12px/1.4 Memdex,Inter,Arial,sans-serif}
 }
 
-#fusion{padding:18px 22px 14px;border:1px solid var(--edge);background:#fff;border-radius:20px;margin-top:24px}
+#fusion{padding:18px 22px 14px;border:1px solid var(--edge);background:var(--panel);border-radius:20px;margin-top:24px}
 #fusion h2,h2{font-size:clamp(20px,2.4vw,27px);line-height:1.15;letter-spacing:-.03em;margin:28px 0 8px}
 #fusion h2{margin:0}#fusion p{font-size:14px;max-width:none;margin:11px 0 3px}
 #fusion .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
-#fusion .head a{padding:9px 16px;border-radius:24px;background:var(--accent);font-weight:550;font-size:14px;text-decoration:none}
+#fusion .head a{padding:9px 16px;border-radius:24px;color:#191a1c;background:var(--accent);font-weight:550;font-size:14px;text-decoration:none}
 #summary{display:grid;grid-template-columns: minmax(180px,1.8fr) repeat(6,minmax(78px,1fr));min-width:690px;margin-top:12px;font-variant-numeric:tabular-nums}
 #summary>*{padding:9px 5px;text-align:right;border-top:1px solid var(--edge);font-size:14px}
 #summary>*:nth-child(7n+1){text-align:left}
@@ -74,8 +76,14 @@ footer{line-height:1.55;font-size:14px;color:#4b5750;max-width:950px;margin:20px
 #summary .best{background:#e2f5ea;color:#07563d;font-weight:600}
 #summary a{font-weight:500;text-underline-offset:3px}
 @media(max-width:720px){#fusion{padding:14px}#summary>*{font-size:13px}}
+
+#theme{border-radius:24px;padding:8px 13px;font-size:14px}
+:root[data-theme=dark] :is(.legend, .rank, .compact, small, footer){color:var(--sub)}
+:root[data-theme=dark] :is(td.best,#summary .best,.legend .winner::before){background:#194330;color:#bceccc}
+:root[data-theme=dark] :is(.badge,.legend .pick::before){background:#203d68;color:#c8ddff}
+:root[data-theme=dark] th[aria-sort]:not([aria-sort=none]) button{color:#b4d2ff}
 </style>
-<header><a href="/" class="brand" aria-label="Memdex, к поиску"><img src="/ui/logo.svg" alt="">memdex</a><nav><a id="download" href="/api/experiments.csv">Скачать CSV</a><a href="/report.pdf" id="report">PDF-отчёт</a></nav></header>
+<header><a href="/" class="brand" aria-label="Memdex, к поиску"><img src="/ui/logo.svg" alt="">memdex</a><nav><button type="button" id="theme">Тема</button><a id="download" href="/api/experiments.csv">Скачать CSV</a><a href="/report.pdf" id="report">PDF-отчёт</a></nav></header>
 <h1>Сравнение моделей</h1>
 <section id="fusion" hidden>
  <div class="head"><h2>Поиск по 5 000 мемов · <span id="part"></span></h2><a href="/">Попробовать поиск ↗</a></div>

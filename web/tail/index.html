@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>Проверка выдачи · Memdex</title>
+  <link rel="icon" href="/ui/logo.svg">
+  <link rel="stylesheet" href="/ui/common.css">
+  <link rel="stylesheet" href="/assets/rating.css">
+  <link rel="stylesheet" href="/tail/tail.css">
+  <script defer src="/tail/tail.js"></script>
+</head>
+<body class="participant">
+<svg class="icons" width="0" height="0" aria-hidden="true">
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+  <symbol id="report" viewBox="0 0 24 24"><path d="M5 21V4c6-4 9 4 15 0v10c-6 4-9-4-15 0"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9a2.75 2.75 0 1 1 4.1 2.4c-1.2.7-1.4 1-1.4 2.1M12 16.4v.1"/></symbol>
+  <symbol id="yes" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#d2fa48"/><path d="m12 20 5 5 11-11"/></symbol>
+  <symbol id="no" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#c6c3ff"/><path d="M12 20h16"/></symbol>
+</svg>
+<header><div class="wrap bar">
+  <a class="brand" href="/" aria-label="Memdex"><img src="/ui/logo.svg" alt=""><span>memdex</span></a>
+  <span class="section">Проверка выдачи</span>
+  <span id="save" role="status"><svg><use href="#check"/></svg><span>Автосохранение</span></span>
+  <button id="help" aria-label="Как оценивать" aria-haspopup="dialog"><svg><use href="#info"/></svg></button>
+</div></header>
+<main class="wrap">
+  <p id="loading" role="status">Загружаем подборку…</p>
+  <section id="work" hidden>
+    <div class="stage">
+      <button id="zoom" aria-label="Увеличить изображение" aria-haspopup="dialog" disabled>
+        <img id="meme" alt="Мем для оценки" hidden>
+        <span><svg><use href="#expand"/></svg></span>
+      </button>
+      <div id="imageIssue" hidden>
+        <p role="status">Не удалось открыть мем.</p>
+        <button id="retryImage">Попробовать ещё раз</button>
+        <button id="refresh">Обновить подборку</button>
+      </div>
+    </div>
+    <div class="progress">
+      <div class="line"><strong id="counter" aria-live="polite"></strong><span id="count"></span></div>
+      <progress id="progress" value="0" max="30" aria-label="Пройдено"></progress>
+    </div>
+    <div class="panel">
+      <h1>Убрать из выдачи?</h1>
+      <p class="guide">Представь, что мем точно подходит под запрос. Спорные шутки и юмор для своих оставь. Предлагай убрать только совсем несмешные мемы.</p>
+      <div class="choices">
+        <button data-answer="keep" aria-keyshortcuts="1"><svg><use href="#yes"/></svg><b>Оставить</b><kbd aria-hidden="true">1</kbd></button>
+        <button data-answer="omit" aria-keyshortcuts="2"><svg><use href="#no"/></svg><b>Предложить убрать</b><kbd aria-hidden="true">2</kbd></button>
+      </div>
+      <p class="notice">Ответы сохраняются как предложения. Поиск остаётся без изменений.</p>
+      <div class="actions">
+        <button id="back" aria-keyshortcuts="ArrowLeft"><svg class="left"><use href="#arrow"/></svg>Назад</button>
+        <button id="skip" data-answer="skip" aria-keyshortcuts="Space">Пропустить<kbd>Пробел</kbd></button>
+        <button id="next" hidden>Дальше<svg><use href="#arrow"/></svg></button>
+      </div>
+    </div>
+    <div class="under">
+      <button id="flag" data-answer="flag" title="Скрыть без возможности вернуть и отметить для проверки"><svg><use href="#report"/></svg>Скрыть и сообщить</button>
+      <span id="hint">Нажми на мем, чтобы увеличить</span>
+      <button id="toSummary" hidden>К итогам<svg><use href="#arrow"/></svg></button>
+    </div>
+  </section>
+  <section id="complete" hidden>
+    <h1 tabindex="-1">Проверка завершена</h1>
+    <p>Ответы сохранены. Выдача не изменилась.</p>
+    <table aria-label="Предложения по группам">
+      <thead><tr><th scope="col">Ответ</th><th scope="col">Низкие оценки модели</th><th scope="col">Контрольная группа</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <button id="reviewSkips">Вернуться к пропущенным</button>
+    <button id="revise">Проверить ответы</button>
+  </section>
+  <aside id="error" role="alert" hidden><span></span><button id="retry">Повторить</button></aside>
+</main>
+<dialog id="viewer" aria-label="Мем в полном размере">
+  <button id="closeZoom" aria-label="Закрыть"><svg><use href="#x"/></svg></button>
+  <img alt="Мем в полном размере">
+</dialog>
+<dialog id="instructions" aria-labelledby="rules">
+  <button id="closeHelp" aria-label="Закрыть"><svg><use href="#x"/></svg></button>
+  <h2 id="rules">Как оценивать</h2>
+  <p>Мемы перемешаны. Результаты по группам откроются в конце.</p>
+  <p><b>Оставить</b> — шутка может кому-то понравиться, даже если у тебя она не вызвала улыбки.</p>
+  <p><b>Предложить убрать</b> — мем настолько несмешной, что его стоит убрать даже при точном совпадении с запросом.</p>
+  <p>Если сомневаешься, пропусти мем. Вернуться к нему можно в конце.</p>
+  <p>«Скрыть и сообщить» закрывает мем в этой подборке навсегда и отмечает его для проверки.</p>
+  <p class="keys"><kbd>1</kbd> Оставить · <kbd>2</kbd> Предложить убрать<br><kbd>←</kbd> Назад · <kbd>Пробел</kbd> Пропустить</p>
+  <p class="note">Каждый ответ сохраняется автоматически. Можно закрыть страницу и продолжить позже.</p>
+</dialog>
+</body>
+</html>

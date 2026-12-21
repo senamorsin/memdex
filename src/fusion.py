@@ -97,17 +97,26 @@ class HybridIndex:
                 raise ValueError("Incomplete primary channel " + field)
             self.index[field] = (np.array([index[k] for k in keys]), mat)
 
-    def retrieve(self, text_vec, image_vec):
+    def retrieve(self, text_vec, image_vec, *, allowed=None):
+        # Restrict document scores before normalization and top-100 selection.
+        # Slice the score arrays rather than copying the embedding matrices.
+        selected = None
+        if allowed is not None:
+            selected = [i for i, key in enumerate(self.ids) if key in allowed]
+            if not selected:
+                return [], np.empty(0, dtype=np.float32)
         raw = {}
         for name, (position, matrix) in self.index.items():
             value = np.full(len(self.ids), -np.inf, dtype=np.float32)
             value[position] = matrix @ (image_vec if name == "image" else text_vec)
-            raw[name] = value
+            raw[name] = value if selected is None else value[selected]
         order, scores = shortlist(raw, self.spec)
+        if selected is not None:
+            order = np.asarray(selected)[order]
         return [self.ids[i] for i in order], scores
 
     def rerank(self, q, ids, scores, edge, records):
-        depth = self.spec["depth"]
+        depth = min(self.spec["depth"], len(ids))
         if not depth:
             return ids
         b = self.spec["batch_size"]

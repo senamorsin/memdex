@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>Разметка в команде · Memdex</title>
+  <link rel="icon" href="/ui/logo.svg">
+  <link rel="stylesheet" href="/ui/common.css">
+  <link rel="stylesheet" href="/assets/team.css">
+  <script defer src="/assets/team.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="/"><img src="/ui/logo.svg" alt="">memdex</a>
+    <span class="role">Организатор</span>
+    <span id="status">Загрузка…</span>
+  </div>
+</header>
+<main class="wrap">
+  <div class="intro">
+    <div>
+      <h1>Разметка в команде</h1>
+      <p id="plan"></p>
+    </div>
+    <aside id="summary" hidden>
+      <p>Оценено всей командой</p>
+      <strong id="count"></strong>
+      <progress id="overall" aria-label="Оценено всей командой"></progress>
+    </aside>
+  </div>
+  <div id="error" role="alert" hidden>
+    <p>Не удалось обновить данные. Проверяем подключение…</p>
+    <button id="retry">Повторить</button>
+  </div>
+  <section id="team" aria-label="Личные ссылки" hidden>
+    <div class="guide">
+      <p><b>Каждому — своя ссылка.</b> Отправь её лично или покажи QR-код только этому участнику.</p>
+      <p id="network"></p>
+    </div>
+    <div id="people"></div>
+    <p class="note">Прогресс обновляется автоматически. Пропущенные и скрытые мемы не входят в число оценённых.</p>
+  </section>
+</main>
+<template id="participant">
+  <article>
+    <h2>Участник <span class="number"></span></h2>
+    <div class="stats">
+      <p class="line"><strong></strong><span></span></p>
+      <progress></progress>
+    </div>
+    <div class="actions">
+      <button class="copy" aria-live="polite">Копировать ссылку</button>
+      <button class="qr" aria-haspopup="dialog">QR-код</button>
+      <a class="open" target="_blank" rel="noopener noreferrer">Открыть ↗</a>
+    </div>
+  </article>
+</template>
+<dialog id="share" aria-labelledby="shareTitle">
+  <h2 id="shareTitle"></h2>
+  <div id="code"></div>
+  <p id="help"></p>
+  <input id="address" readonly aria-label="Личная ссылка" hidden>
+  <button id="close" autofocus>Закрыть</button>
+</dialog>
+</body>
+</html>

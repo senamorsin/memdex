@@ -1,0 +1,54 @@
+.bar{justify-content:space-between}
+.intro{grid-template-columns:1.15fr 1fr;gap:4%}
+h1{font-size:clamp(38px,6.4vw,82px)}
+h2{font-size:clamp(28px,4vw,44px)}
+#people{margin-top:20px}
+.measure{grid-template-columns:auto 1fr 74px;margin:12px 0}
+.measure b{font-variant-numeric:tabular-nums}
+#people progress{--bar:#a39aff}
+#people progress[value="200"]{--bar:#bfe735}
+.panel+.panel{margin-top:18px}
+.agreementGrid{display:grid;grid-template-columns:1fr 1.14fr;gap:4%;align-items:start;margin-top:22px}
+#pairMatrix{border-spacing:4px;table-layout:fixed}
+#pairMatrix caption,#omit legend{font-weight:620;text-align:left;padding:0 0 9px}
+#pairMatrix :is(th,td){text-align:center;padding:11px 1px;border:0;border-radius:9px;font-size:15px;white-space:nowrap}
+#pairMatrix th:first-child{width:7%}
+#pairMatrix .omitted{background:var(--soft)!important;color:var(--sub)}
+#pairMatrix th.omitted{text-decoration:line-through}
+#omit{border:0;padding:0;margin:0;min-width:0}
+#omit button{width:44px;height:44px;padding:0;flex:none}
+#omit button:disabled{opacity:.42;cursor:default;border-color:var(--edge)}
+.agreementGrid .note{margin-top:9px}
+#subsetScores{margin-top:12px}
+#subsetScores :is(th,td){padding:7px 4px;font-size:14px}
+#subsetScores :is(th,td):not(:first-child){white-space:nowrap}
+#subsetScores td:last-child{font-weight:650}
+#subsetScores tbody tr:last-child{background:var(--light)}
+.weightTable{overflow:auto;margin-top:12px}
+.weightTable table{min-width:540px}
+.weightTable :is(th,td){font-size:14px;padding:10px 6px}
+#visionScores{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:18px 0}
+#visionScores div{border-radius:16px;padding:14px;background:var(--soft)}
+#visionScores .picked{background:var(--accent)}
+#visionScores dt{font-size:14px}
+#visionScores dd{margin:0;font-size:30px;font-weight:720;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+#difference{font-weight:550}
+th:not(:first-child){max-width:175px}
+tbody th{border-top:1px solid var(--edge);color:inherit}
+@media(max-width:920px){
+  .agreementGrid{grid-template-columns:minmax(0,1fr);gap:22px}
+  #pairMatrix{max-width:530px;justify-self:center}
+}
+@media(max-width:795px){
+  h1{font-size:clamp(36px,10.7vw,68px)}
+  #visionScores{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #visionScores div{padding:10px}
+  #visionScores dt{font-size:13px}
+  .tableWrap table{min-width:510px}
+  th:not(:first-child){max-width:130px}
+}
+@media(max-width:480px){
+  #pairMatrix{border-spacing:2px}
+  #pairMatrix :is(th,td){font-size:clamp(11px,3.2vw,14px);padding:9px 0}
+  #subsetScores :is(th,td){padding:7px 2px;font-size:12px}
+}

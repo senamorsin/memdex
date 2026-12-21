@@ -18,11 +18,18 @@ def main():
     if url.scheme not in ("http", "https") or not url.hostname:
         parser.error("Expected an absolute HTTP or HTTPS URL")
 
+    image = make_qr(args.url, scale=20)
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    image.save(OUTPUT)
+    print(OUTPUT)
+
+
+def make_qr(url, scale=10):
     qr = QRCode(None, QRErrorCorrectLevel.H)
-    qr.addData(args.url)
+    qr.addData(url)
     qr.make()
     modules = qr.getModuleCount()
-    border, scale = 4, 20
+    border = 4
     side = (modules + 2 * border) * scale
     image = Image.new("1", (side, side), 1)
     for row in range(modules):
@@ -30,9 +37,7 @@ def main():
             if qr.isDark(row, col):
                 x, y = (col + border) * scale, (row + border) * scale
                 image.paste(0, (x, y, x + scale, y + scale))
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    image.save(OUTPUT)
-    print(OUTPUT)
+    return image
 
 
 if __name__ == "__main__":

@@ -1,6 +1,8 @@
 """Join evidence-backed tags by ID. Only cleared records enter the public catalogue."""
 
 import json
+import math
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -11,6 +13,21 @@ ROOT = Path("data/full")
 PATH = ROOT / "facets.parquet"
 KINDS = ("audience", "templates", "mood")
 TAGS = (*KINDS, "adult")
+LABEL_KINDS = ("topics", "emotion")
+PUBLIC_KINDS = (*KINDS, *LABEL_KINDS, "format")
+WORD = re.compile(r"[^\W_]+(?:[-‐‑'’][^\W_]+)*")
+
+
+def text_format(text):
+    """Count OCR words, joining hyphenated words and ignoring punctuation."""
+    count = len(WORD.findall(text or ""))
+    if not count:
+        return "Без распознанного текста"
+    if count <= 5:
+        return "До 5 слов"
+    if count <= 20:
+        return "6–20 слов"
+    return "Больше 20 слов"
 
 
 def keyed(path, columns=None):
@@ -93,32 +110,145 @@ def build(root=ROOT):
 
 
 class Catalogue:
-    def __init__(self, path, ids):
+    def __init__(self, path, ids, *, cleared=None, aliases=None):
         self.items = {}
         self.groups = defaultdict(list)
+        self.by_emotion = None
+        self.aliases = {}
         if path is None:
             # The separate 100-image demonstration has no full-corpus annotations.
-            self.items = dict.fromkeys(ids)
+            self.items = dict.fromkeys(
+                k for k in ids if cleared is None or k in cleared
+            )
             return
         rows = keyed(path, ["id", "visible", "review", *TAGS])
         if set(ids) != rows.keys():
             raise ValueError("Tag catalogue and search index differ")
+        aliases = aliases or {}
+        # A hold on one copy applies to the whole group. Never turn a blocked
+        # result into a public record by resolving its old identifier.
+        blocked = {
+            aliases.get(k, k)
+            for k, row in rows.items()
+            if (cleared is not None and k not in cleared)
+            or row["visible"] is not True
+            or row["adult"] is not None
+            or row["review"]
+        }
         for key, row in rows.items():
-            if row["visible"] is not True or row["adult"] is not None or row["review"]:
+            if key in aliases or key in blocked:
                 continue
             self.items[key] = {k: row[k] for k in TAGS}
             for kind in KINDS:
                 for label in row[kind] or []:
                     self.groups[kind, label].append(key)
+        self.aliases = {k: v for k, v in aliases.items() if v in self.items}
+
+    def add_labels(self, path, cleared, records):
+        """Join optional annotations to exactly the active, approved release."""
+        if not path.exists() and not path.is_symlink():
+            return
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("Expected a regular labels file")
+        columns = pq.read_schema(path).names
+        scores = [k + "_score" for k in LABEL_KINDS if k + "_score" in columns]
+        rows = keyed(path, ["id", "sha256", *LABEL_KINDS, *scores])
+        if rows.keys() != self.items.keys():
+            raise ValueError("Labels and public catalogue differ")
+        for key, row in rows.items():
+            if not row["sha256"] or row["sha256"] != cleared.get(key):
+                raise ValueError("Stale labels")
+            for name in scores:
+                score = row[name]
+                if score is None:
+                    row[name] = -math.inf
+                elif type(score) not in (int, float) or not math.isfinite(score):
+                    raise ValueError(f"Invalid {name}")
+            for kind in LABEL_KINDS:
+                values = row[kind]
+                if values is None:
+                    continue
+                if (
+                    not isinstance(values, list)
+                    or any(
+                        not isinstance(v, str)
+                        or not 1 <= len(v) <= 128
+                        or v != v.strip()
+                        or not v.isprintable()
+                        for v in values
+                    )
+                    or len(values) != len(set(values))
+                ):
+                    raise ValueError(f"Invalid {kind} labels")
+        # Preserve previous labels. Count the same cleaned OCR shown to the user.
+        for key, row in rows.items():
+            facets = self.items[key] or dict.fromkeys(TAGS)
+            form = text_format(records[key].get("ocr_raw"))
+            facets["format"] = [form]
+            self.groups["format", form].append(key)
+            for kind in LABEL_KINDS:
+                facets[kind] = row[kind] or []
+                for label in facets[kind]:
+                    self.groups[kind, label].append(key)
+            self.items[key] = facets
+        # Stable ties preserve input order. Confidence stays private and only
+        # affects browsing its own category, never text or image search.
+        for (kind, _), group in self.groups.items():
+            score = kind + "_score"
+            if score in scores:
+                group.sort(key=lambda key: rows[key][score], reverse=True)
+        self._index_emotions()
+
+    def _index_emotions(self):
+        """Build intersections once, in each tag's established ranking order."""
+        self.by_emotion = {}
+        for tag, members in self.groups.items():
+            groups = defaultdict(list)
+            for key in members:
+                for emotion in self.items[key]["emotion"]:
+                    groups[emotion].append(key)
+            self.by_emotion[tag] = groups
+
+    def exclude(self, keys):
+        """Remove public representatives and all paths back to them."""
+        keys = set(keys)
+        if not keys <= self.items.keys():
+            raise ValueError("Expected public representatives")
+        for key in keys:
+            del self.items[key]
+        self.aliases = {k: v for k, v in self.aliases.items() if v not in keys}
+        for group, members in list(self.groups.items()):
+            remaining = [k for k in members if k not in keys]
+            if remaining:
+                self.groups[group] = remaining
+            else:
+                del self.groups[group]
+        if self.by_emotion is not None:
+            self._index_emotions()
+
+    def unique(self, ranked):
+        """Retain the first position of a group across the entire result set."""
+        keys = (self.aliases.get(k, k) for k in ranked)
+        return list(dict.fromkeys(k for k in keys if k in self.items))
 
     def options(self):
-        return [
-            {"key": key, "value": label, "count": len(ids)}
-            for (key, label), ids in sorted(self.groups.items())
-        ]
+        options = []
+        for tag, members in sorted(self.groups.items()):
+            kind, label = tag
+            option = {"key": kind, "value": label, "count": len(members)}
+            if self.by_emotion is not None and kind != "emotion":
+                option["emotion_counts"] = {
+                    value: len(ids) for value, ids in self.by_emotion[tag].items()
+                }
+            options.append(option)
+        return options
 
-    def page(self, kind, value, page, size):
-        ids = self.groups.get((kind, value), [])
+    def page(self, kind, value, page, size, emotion=None):
+        if emotion is None:
+            ids = self.groups.get((kind, value), [])
+        else:
+            groups = (self.by_emotion or {}).get((kind, value), {})
+            ids = groups.get(emotion, [])
         start = (page - 1) * size
         return ids[start : start + size], len(ids)
 

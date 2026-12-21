@@ -1,0 +1,66 @@
+.wrap{width:min(1060px,92vw);margin-inline:auto}
+h1,h2,p{margin:0}
+header{border-bottom:1px solid var(--edge)}
+.bar,.intro,.guide,article,h2,.line,.actions,#error{display:flex;align-items:center}
+.bar{height:74px;gap:20px}
+.role{font-weight:550;border-left:1px solid var(--edge);padding-left:20px}
+#status,.note,.line span,#plan,#help{color:var(--sub)}
+#status{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums}
+.intro{justify-content:space-between;gap:24px;padding:38px 0 28px}
+h1{font-size:clamp(34px,5.1vw,62px);font-weight:790;letter-spacing:-.06em;line-height:1.04}
+#plan{margin-top:14px;max-width:530px;font-size:17px}
+#summary{flex:none;padding:17px 24px;width:280px;background:#c7c3ff;border-radius:22px;font-size:14px;font-weight:550}
+#count{display:block;font-size:34px;letter-spacing:-.055em;font-weight:760}
+progress{display:block;appearance:none;width:100%;height:8px;margin-top:8px;border-radius:12px;overflow:hidden;border:0;background:var(--track,#edeee9)}
+progress::-webkit-progress-bar{background:var(--track,#edeee9)}
+progress::-webkit-progress-value{background:var(--bar,#afd12d);border-radius:12px}
+progress::-moz-progress-bar{background:var(--bar,#afd12d);border-radius:12px}
+#overall{--track:#ffffff90;--bar:var(--ink)}
+.guide{align-items:flex-start;gap:28px;padding:18px 22px;background:var(--soft);border-radius:18px;margin-bottom:16px;font-size:15px;text-wrap:pretty}
+.guide p{flex:1}
+.guide p+p{border-left:1px solid #d2d3ca;padding-left:28px}
+article{background:white;border:1px solid var(--edge);border-radius:20px;gap:clamp(16px,3vw,42px);padding:19px 22px}
+article+article{margin-top:10px}
+h2{font-size:19px;letter-spacing:-.04em;gap:12px;font-weight:660}
+.number{order:-1;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#eeedff;font-size:22px}
+.stats{flex:1;min-width:0;font-size:15px;font-variant-numeric:tabular-nums}
+.line{justify-content:space-between;gap:4px;flex-wrap:wrap}
+.line span,.note{font-size:13px}
+.actions{gap:9px}
+button,.open{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:7px 16px;border:1px solid var(--edge);font-size:14px;font-weight:600;line-height:1.2;background:white;border-radius:30px;text-decoration:none;touch-action:manipulation}
+.copy{background:var(--accent);border-color:transparent;width:178px}
+.open{border-color:transparent;padding-inline:8px}
+button:hover{border-color:var(--ink)}
+.open:hover{text-decoration:underline}
+.note{margin:16px 0 32px;text-align:center}
+#error{justify-content:space-between;gap:14px;background:var(--ink);color:white;margin-bottom:16px;border-radius:18px;padding:12px 18px;font-size:14px}
+#retry{color:var(--ink)}
+dialog{width:min(380px,92vw);border:0;border-radius:24px;color:var(--ink);margin:auto;padding:24px;text-align:center}
+dialog::backdrop{background:#121314ad;backdrop-filter:blur(4px)}
+dialog h2{justify-content:center;font-size:25px}
+#code img{display:block;width:100%;height:auto;image-rendering:pixelated}
+#help{margin-top:12px;font-size:15px}
+#address{width:100%;padding:10px;border:1px solid var(--edge);border-radius:12px;margin-top:14px}
+#close{color:white;background:var(--ink);padding-inline:26px;margin-top:20px}
+@media(max-width:940px){
+  article{display:grid;grid-template-columns:auto 1fr;gap:16px 26px}
+  .actions{grid-column:1/-1}
+  .copy{width:auto;flex:1}
+  #summary{width:230px}
+}
+@media(max-width:680px){
+  .bar{height:62px;gap:8px}.role{display:none}#status{font-size:12px}
+  .intro{display:block;padding:24px 0 14px}
+  #plan{font-size:15px;margin-top:10px}
+  #summary{display:grid;width:100%;grid-template-columns:1fr auto;align-items:center;padding:12px 16px;margin-top:16px;border-radius:16px}
+  #overall{grid-column:1/-1}#count{font-size:24px}
+  .guide{display:block;font-size:14px;padding:16px}
+  .guide p+p{margin-top:8px;border:0;padding:0}
+  article{grid-template-columns:1fr;padding:16px;gap:12px}
+  h2{font-size:18px;gap:9px}.number{width:34px;height:34px;font-size:18px}
+  .line{font-size:14px}.line span{font-size:12px}
+  .actions{gap:4px}button,.open{font-size:13px;padding:7px 10px}
+}
+@media(max-width:390px){
+  .actions{flex-wrap:wrap}.copy{flex:1 0 100%}.qr,.open{flex:1}
+}

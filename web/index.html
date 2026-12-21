@@ -1,13 +1,17 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" class="first-visit">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Memdex · Поиск мемов</title>
 <link rel="icon" href="/ui/logo.svg">
+<script src="/ui/theme.js?v=2"></script>
 <link rel="stylesheet" href="/ui/common.css">
-<link rel="stylesheet" href="/ui/search.css?v=5">
-<script defer src="/ui/search.js?v=7"></script>
+<link rel="stylesheet" href="/ui/theme.css?v=1">
+<link rel="stylesheet" href="/ui/search.css?v=8">
+<script defer src="/ui/search.js?v=13"></script>
+<script defer src="/ui/actions.js?v=2"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -21,13 +25,21 @@
  <symbol id="down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
  <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
  <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+ <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+ <symbol id="moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></symbol>
+ <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+ <symbol id="stack" viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="14" rx="3"/><path d="M7 3h11a3 3 0 0 1 3 3v11M4 18l4-4 3 3 2-2 4 4"/><circle cx="8" cy="11.5" r=".7"/></symbol>
+ <symbol id="sheets" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M4.5 16A2 2 0 0 1 3 14V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 1.5"/></symbol>
+ <symbol id="send" viewBox="0 0 24 24"><path d="m8 7 4-4 4 4m-4-4v12M7 10H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/></symbol>
 </svg>
 <header>
  <a href="/" class="brand"><img src="/ui/logo.svg" alt="">memdex</a>
  <div id="status" hidden></div>
  <div class="links">
-  <a id="editor" href="/editor"><svg aria-hidden="true"><use href="#letters"/></svg>Заменить текст</a>
-  <a id="favorites" href="#saved" aria-label="Избранное"><svg><use href="#heart"/></svg><span>Избранное</span><b hidden></b></a>
+  <a id="editor" href="/editor" aria-label="Заменить текст" title="Заменить текст"><svg aria-hidden="true"><use href="#letters"/></svg><span>Заменить текст</span></a>
+  <button type="button" class="icon" id="theme" aria-label="Тёмная тема" aria-pressed="false" title="Сменить тему"><svg aria-hidden="true"><use href="#moon"/></svg></button>
+  <a id="recent" href="#recent" aria-label="Недавние" title="Недавние"><svg aria-hidden="true"><use href="#clock"/></svg><span>Недавние</span></a>
+  <a id="favorites" href="#saved" aria-label="Избранное" title="Избранное"><svg aria-hidden="true"><use href="#heart"/></svg><span>Избранное</span><b hidden></b></a>
  </div>
 </header>
 <main>
@@ -37,12 +49,12 @@
   <h1>Найди <span>тот самый<svg viewBox="0 0 310 25" preserveAspectRatio="none" aria-hidden="true"><path d="M3 19C69 6 194 -1 305 9C307 10 307 14 305 15Q197 9 67 22L74 17L6 25Z" stroke="none" fill="var(--accent)"/></svg></span> мем</h1>
   <div class="modes" role="radiogroup" aria-label="Как искать мем">
    <label><input type="radio" name="mode" value="meaning" checked><span><svg aria-hidden="true"><use href="#idea"/></svg>По смыслу</span></label>
-   <label><input type="radio" name="mode" value="image"><span><svg aria-hidden="true"><use href="#picture"/></svg>По картинке</span></label>
+   <label><input type="radio" name="mode" value="image"><span><svg aria-hidden="true"><use href="#picture"/></svg>По сцене</span></label>
    <label><input type="radio" name="mode" value="text"><span><svg aria-hidden="true"><use href="#letters"/></svg>По тексту</span></label>
   </div>
   <form role="search">
    <svg class="glass" aria-hidden="true"><use href="#search"/></svg>
-   <input id="query" aria-label="Поисковый запрос" aria-describedby="query-notice" maxlength="512" placeholder="О чём шутка?" autocomplete="off" required>
+   <input id="query" aria-label="Поисковый запрос" aria-describedby="query-notice" maxlength="512" placeholder="О чём шутка?" autocomplete="off" enterkeyhint="search" required>
    <kbd aria-hidden="true">/</kbd>
    <button id="clear" type="button" class="icon" aria-label="Очистить запрос" hidden><svg><use href="#cross"/></svg></button>
    <button id="submit" class="action" aria-label="Найти"><span>Найти</span><svg><use href="#arrow"/></svg></button>
@@ -52,11 +64,17 @@
    <button>снова не выспался</button><button>сдача лаб</button><button>дедлайн завтра</button><button>пришла зарплата</button>
   </nav>
  </div>
- <div class="toolbar">
-  <div class="title"><h2>Подборка</h2><small role="status" aria-live="polite"></small></div>
-  <a id="back" class="action" href="/" hidden><svg><use href="#search"/></svg>К поиску</a>
+ <div class="collection-bar">
+  <div class="toolbar">
+   <div class="title"><h2>Подборка</h2><small role="status" aria-live="polite"></small></div>
+   <button type="button" id="clear-recent" hidden>Очистить историю</button>
+   <a id="back" class="action" href="/" hidden><svg aria-hidden="true"><use href="#search"/></svg>К поиску</a>
+  </div>
+  <div class="filter-row">
+   <div id="emotions" class="filters" hidden><label for="emotion-filter">Эмоция</label><select id="emotion-filter"><option value="">Все эмоции</option></select></div>
+   <div id="filters" class="filters" hidden><label for="facet-filter">Фильтр по тегу</label><select id="facet-filter"><option value="">Все теги</option></select></div>
+  </div>
  </div>
- <div id="filters" class="filters" hidden><label for="facet-filter">Фильтр по тегу</label><select id="facet-filter"><option value="">Все теги</option></select></div>
  <section aria-label="Мемы" aria-busy="true"></section>
  <div id="pagination" class="pagination" hidden aria-label="Страницы результатов">
   <button id="page-prev" class="action" type="button">← Назад</button>
@@ -70,21 +88,29 @@
   <a href="/experiments">Сравнение моделей</a><a id="benchmark" href="/benchmark.pdf" hidden>Тест на 5 000 мемах · PDF</a><a href="/report.pdf">Общий отчёт · PDF</a><a href="/docs">API</a>
  </footer>
 </main>
-<dialog aria-labelledby="modalHeading">
+<dialog id="viewer" aria-labelledby="modalHeading">
  <div class="detail">
-  <div class="image"><img alt="Мем"></div>
+  <div class="image"><img alt="Мем" draggable="false"></div>
   <div class="side">
    <div class="head">
     <div class="steps">
      <button id="prev" class="icon" aria-label="Предыдущий мем"><svg><use href="#arrow"/></svg></button>
-     <span id="position"></span>
+     <span id="position" aria-live="polite" aria-atomic="true"></span>
      <button id="next" class="icon" aria-label="Следующий мем"><svg><use href="#arrow"/></svg></button>
     </div>
     <button id="close" class="icon" aria-label="Закрыть" autofocus><svg><use href="#cross"/></svg></button>
    </div>
    <div class="actions">
-    <button id="like" class="action"><svg><use href="#heart"/></svg><span>В избранное</span></button>
-    <a id="download" class="icon" download aria-label="Скачать мем" title="Скачать мем"><svg><use href="#save"/></svg></a>
+    <button id="share" type="button" class="action" disabled><svg aria-hidden="true"><use href="#send"/></svg>Поделиться</button>
+    <button id="copy" type="button" class="action secondary" disabled><svg aria-hidden="true"><use href="#sheets"/></svg>Копировать</button>
+    <button id="similar" type="button" class="action secondary" hidden><svg aria-hidden="true"><use href="#stack"/></svg>Похожие</button>
+    <button id="like" class="icon" aria-label="В избранное"><svg aria-hidden="true"><use href="#heart"/></svg></button>
+    <a id="download" class="icon" download aria-label="Скачать мем" title="Скачать мем"><svg aria-hidden="true"><use href="#save"/></svg></a>
+   </div>
+   <div id="file-help" hidden>
+    <p role="status"></p>
+    <a id="open-file" target="_blank" rel="noopener noreferrer">Открыть файл ↗</a>
+    <a id="save-file" download>Скачать</a>
    </div>
    <a id="edit-meme" class="action" href="/editor"><svg aria-hidden="true"><use href="#letters"/></svg>Заменить текст</a>
    <div id="detail-facets" class="facet-list" hidden></div>
@@ -97,5 +123,12 @@
   </div>
  </div>
 </dialog>
+<dialog id="welcome" aria-labelledby="welcome-title" aria-describedby="welcome-note">
+ <img width="44" height="44" src="/ui/logo.svg" alt="">
+ <h2 id="welcome-title">Перед поиском</h2>
+ <p id="welcome-note">Мемы с отметкой 18+ и карточки на проверке скрыты для всех. В мемах может встречаться грубая лексика.</p>
+ <button class="action" id="enter-search" type="button" autofocus>Продолжить</button>
+</dialog>
+<div id="toast" hidden><span role="status" aria-live="polite" aria-atomic="true"></span><button type="button" hidden></button></div>
 </body>
 </html>
