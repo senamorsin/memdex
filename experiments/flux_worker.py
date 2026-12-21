@@ -1,5 +1,6 @@
 """Private FLUX 3 Klein worker. Run one instance per GPU, behind an SSH socket."""
 
+import base64
 import fcntl
 import io
 import logging
@@ -8,9 +9,12 @@ import secrets
 import threading
 import time
 from pathlib import Path
+from typing import Annotated
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Response
+from fastapi.exceptions import RequestValidationError
+from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -19,10 +23,45 @@ log = logging.getLogger("uvicorn.error")
 SIDE = 768
 LOW_VRAM = os.environ.get("MEMDEX_FLUX_LOW_VRAM") == "1"
 LOW_VRAM_LIMIT = 4352 * 1024**2
+MAX_IMAGES = 2
+MAX_BYTES = 1 << 20
+MAX_BASE64 = 4 * ((MAX_BYTES + 2) // 3)
 
 
 class Render(BaseModel):
-    prompt: str = Field(min_length=3, max_length=1024)
+    prompt: str = Field(min_length=3, max_length=1536)
+    images: list[Annotated[str, Field(min_length=4, max_length=MAX_BASE64)]] = Field(
+        default_factory=list, max_length=MAX_IMAGES
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request, exc):
+    # FastAPI's default validation response includes the rejected input.
+    return Response(status_code=422, headers={"Cache-Control": "no-store"})
+
+
+def decode_reference(encoded, side):
+    """Keep condition tokens bounded and avoid cropping to the VAE grid."""
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+        if len(raw) > MAX_BYTES:
+            raise ValueError
+        with Image.open(io.BytesIO(raw), formats=["JPEG"]) as source:
+            if max(source.size) > 1024:
+                raise ValueError
+            image = ImageOps.exif_transpose(source).convert("RGB")
+    except (ValueError, OSError, Image.DecompressionBombError):
+        raise HTTPException(422, "Invalid reference image") from None
+    image.thumbnail((side, side), Image.Resampling.LANCZOS)
+    canvas = tuple(max(64, (n + 15) // 16 * 16) for n in image.size)
+    if image.size == canvas:
+        return image
+    padded = Image.new("RGB", canvas, image.getpixel((0, 0)))
+    padded.paste(
+        image, ((canvas[0] - image.width) // 2, (canvas[1] - image.height) // 2)
+    )
+    return padded
 
 
 def load_pipeline(root):
@@ -82,17 +121,33 @@ def stream_layers(pipe):
     transformer.norm_out.register_forward_hook(lambda module, args, value: value.half())
     for block in [
         *transformer.mode_blocks["image"],
+        *transformer.mode_blocks["image_cond"],
         *transformer.txt_mode_blocks,
         *transformer.single_transformer_blocks,
     ]:
         block.ff.linear_out = WideProjection(block.ff.linear_out)
         block.norm.register_forward_hook(lambda module, args, value: value.half())
+    # Diffusers traces one fixed prefetch order on first inference. Keep the
+    # optional reference branch out of that trace, so requests with and without
+    # images can alternate regardless of which request arrived first.
+    conditional = [
+        (modules, modules.pop("image_cond"))
+        for modules in (
+            transformer.early_stream_modulations,
+            transformer.single_stream_modulations,
+            transformer.x_embedders,
+            transformer.mode_blocks,
+        )
+    ]
     transformer.enable_group_offload(
         onload_device=device,
         offload_device=torch.device("cpu"),
         offload_type="leaf_level",
         use_stream=True,
     )
+    for modules, branch in conditional:
+        cpu_offload(branch, execution_device=device)
+        modules["image_cond"] = branch
 
 
 def space():
@@ -107,7 +162,12 @@ def space():
 @app.get("/health")
 def health():
     busy = lock.locked()
-    return {"size": SIDE, "busy": busy, "available": busy or space()}
+    return {
+        "size": SIDE,
+        "busy": busy,
+        "available": busy or space(),
+        "max_images": MAX_IMAGES,
+    }
 
 
 def release_idle():
@@ -135,6 +195,10 @@ def render(data: Render):
     try:
         if not space():
             raise HTTPException(503)
+        kwargs = {}
+        if data.images:
+            side = 512 if len(data.images) == 1 else 384
+            kwargs["image"] = [decode_reference(item, side) for item in data.images]
         t = time.monotonic()
         torch.cuda.reset_peak_memory_stats()
         # Fail before committing a result if non-finite pixels would be
@@ -146,6 +210,7 @@ def render(data: Render):
                 width=SIDE,
                 output="images",
                 generator=torch.Generator().manual_seed(secrets.randbits(63)),
+                **kwargs,
             )[0]
         if image.size != (SIDE, SIDE) or image.getbbox() is None:
             raise RuntimeError("Unexpected size")
@@ -188,8 +253,10 @@ def main():
         fcntl.flock(device, fcntl.LOCK_EX | fcntl.LOCK_NB)
         import torch
 
-        if torch.cuda.device_count() != 1 or not space():
-            raise RuntimeError("Specify a single free GPU with CUDA_VISIBLE_DEVICES")
+        # The primary starts with CPU weights, so it can serve /health while
+        # another job occupies the A4000. The fallback moves its VAE immediately.
+        if torch.cuda.device_count() != 1 or (LOW_VRAM and not space()):
+            raise RuntimeError("Select one suitable GPU with CUDA_VISIBLE_DEVICES")
         if LOW_VRAM:
             _, total = torch.cuda.mem_get_info()
             torch.cuda.set_per_process_memory_fraction(LOW_VRAM_LIMIT / total)

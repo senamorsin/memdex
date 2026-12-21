@@ -11,8 +11,8 @@
 <link rel="stylesheet" href="/ui/common.css">
 <link rel="stylesheet" href="/ui/theme.css?v=1">
 <link rel="stylesheet" href="/ui/search.css?v=11">
-<link rel="stylesheet" href="/ui/generate.css?v=3">
-<script defer src="/ui/generate.js?v=4"></script>
+<link rel="stylesheet" href="/ui/generate.css?v=4">
+<script defer src="/ui/generate.js?v=6"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" class="symbols">
@@ -26,6 +26,9 @@
  <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
  <symbol id="cross" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
  <symbol id="search" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="7.5"/><path d="M16 16l5.5 5.5"/></symbol>
+ <symbol id="pen" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l5-1L21 7a2.8 2.8 0 0 0-4-4L5 15z"/></symbol>
+ <symbol id="clip" viewBox="0 0 24 24"><path d="M21 11 12 20a6 6 0 1 1-8-9l9-8a4.2 4.2 0 0 1 6 6l-9 9a2.2 2.2 0 0 1-3-3l8-8"/></symbol>
+ <symbol id="dice" viewBox="0 0 24 24"><g transform="rotate(-12,12,12)"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path stroke-width="3" d="M8 8h.1m3.9 4h.1m3.9 4h.1"/></g></symbol>
 </svg>
 <header>
  <a href="/" class="brand"><img src="/ui/logo.svg" alt="">memdex</a>
@@ -42,24 +45,39 @@
  </div>
  <div id="studio">
   <div class="controls">
-   <div class="modes" role="radiogroup" aria-label="Фон мема">
-    <label><input type="radio" name="mode" value="generate" checked><span><svg aria-hidden="true"><use href="#idea"/></svg>Сгенерировать</span></label>
-    <label><input type="radio" name="mode" value="local"><span><svg aria-hidden="true"><use href="#picture"/></svg>Выбрать картинку</span></label>
+   <div class="modes" role="radiogroup" aria-label="Как создать мем">
+    <label><input type="radio" name="mode" value="generate" checked><span><svg aria-hidden="true"><use href="#pen"/></svg>Сам</span></label>
+    <label><input type="radio" name="mode" value="idea"><span><svg aria-hidden="true"><use href="#idea"/></svg>По паре слов</span></label>
+    <label><input type="radio" name="mode" value="local"><span><svg aria-hidden="true"><use href="#picture"/></svg>Готовый фон</span></label>
    </div>
    <div id="ai-fields">
-    <div class="line"><label for="prompt">Описание картинки</label><button id="example" class="text-button">Подсказать идею</button></div>
-    <textarea id="prompt" rows="3" maxlength="400" minlength="3" autocomplete="off" required placeholder="Сонный кот в халате пытается выключить будильник лапой" aria-describedby="privacy"></textarea>
-    <fieldset id="styles">
-     <legend>Стиль</legend>
-     <div class="choices">
-      <label><input type="radio" name="style" value="comic" checked><span><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#fcb7c9" d="m13 8 7-5 1 6 8-1-4 7 5 4-8 2 1 8-8-4-7 4 1-8-7-4 6-4-4-8z"/><path d="m15 17 2-6m-3 10h.1"/></svg>Комикс</span></label>
-      <label><input type="radio" name="style" value="photo"><span><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#a4d6ff" d="M6 10h4l3-4h6l3 4h4a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V13a3 3 0 0 1 3-3Z"/><circle cx="16" cy="18" r="5" fill="#fff"/><path d="M24 14h1"/></svg>Фото</span></label>
-      <label><input type="radio" name="style" value="pixel"><span><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#c6b8ff" d="M8 5h5v4h6V5h5v4h-3v3h5v4h3v9h-4v-4h-3v5H10v-5H7v4H3v-9h3v-4h5V9H8Z"/><path d="M12 16v2m8-2v2m-7 4h6"/></svg>Пиксели</span></label>
-      <label><input type="radio" name="style" value="clay"><span><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#ffb36b" d="M10 15C2 15 0 26 9 27h15c7-1 6-13-3-12z"/><circle cx="16" cy="12" r="9" fill="#ffda91"/><path d="M13 10v1m6-1v1m-5 4q2 2 4 0"/></svg>Пластилин</span></label>
-      <label><input type="radio" name="style" value="lowres" aria-describedby="lowres-note"><span lang="en"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#a5efde" d="M18 5v6h5v5h6v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3Z"/><circle cx="10" cy="11" r="2.5" fill="#ffda75"/><path fill="#4fc6a7" d="m3 22 6-5 5 4 6-6 9 8v1a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z"/><path fill="#61dec1" d="M22 3h5v5h-5ZM27 10h3v3h-3Z"/></svg>Low resolution</span></label>
+    <div id="idea-fields" hidden>
+     <div class="line"><label for="topic">О чём мем?</label><small>Без траты попытки</small></div>
+     <div class="topic-row">
+      <input class="field" type="text" id="topic" maxlength="80" placeholder="Пара слов" autocomplete="off" aria-describedby="idea-note">
+      <button id="draft" class="action" disabled><svg aria-hidden="true"><use href="#idea"/></svg><span>Придумать</span></button>
      </div>
-     <p id="lowres-note" hidden>Сильно сожмём и картинку, и надпись.</p>
-    </fieldset>
+     <div id="suggestions">
+      <button>Дедлайн</button><button>Первая пара</button><button>Кот-босс</button>
+     </div>
+     <p id="idea-note" role="status"></p>
+     <p id="idea-error" role="alert"></p>
+    </div>
+    <div id="scene">
+     <div class="line">
+      <label for="prompt">Описание сцены</label>
+      <button id="attach" aria-describedby="privacy reference-message" title="JPEG, PNG или WebP до 20 МБ"><svg aria-hidden="true"><use href="#clip"/></svg><span>Добавить фото</span></button>
+     </div>
+     <textarea id="prompt" rows="3" maxlength="400" minlength="3" autocomplete="off" required placeholder="Сонный кот в халате пытается выключить будильник лапой" aria-describedby="privacy"></textarea>
+     <input id="reference" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+     <div id="attachment" hidden>
+      <img alt="Картинка для генерации">
+      <div><strong></strong><p>Фото отправится только при генерации</p></div>
+      <button id="remove-reference" class="icon" aria-label="Убрать картинку"><svg aria-hidden="true"><use href="#cross"/></svg></button>
+     </div>
+     <p id="reference-message" role="status"></p>
+    </div>
+    <p id="portrait" role="status" hidden></p>
    </div>
    <div id="local-fields" hidden>
     <h2>Новая картинка</h2>
@@ -71,10 +89,12 @@
     <p>Бесплатно, без входа. Файлы JPEG, PNG и WebP обрабатываются в браузере.</p>
     <p id="file-message" role="status"></p>
    </div>
-   <div class="line"><label for="caption">Надпись</label><span id="count">0 / 200</span></div>
-   <textarea id="caption" rows="2" maxlength="200" autocomplete="off" placeholder="Можно оставить пустой" aria-describedby="source-note format"></textarea>
-   <p id="source-note" role="status"><span></span> <a id="fragment" hidden>Заменить только фрагмент</a></p>
-   <p id="format">Одна строка внизу. Если нажать Enter, первая строка будет сверху, остальные внизу.</p>
+   <div id="caption-fields">
+    <div class="line"><label for="caption">Надпись</label><span id="count">0 / 200</span></div>
+    <textarea id="caption" rows="2" maxlength="200" autocomplete="off" placeholder="Можно оставить пустой" aria-describedby="source-note format"></textarea>
+    <p id="source-note" role="status"><span></span> <a id="fragment" hidden>Заменить только фрагмент</a></p>
+    <p id="format">Одна строка внизу. Enter разделяет верх и низ.</p>
+   </div>
    <div id="local-actions" hidden>
     <fieldset>
      <legend>Положение надписи</legend>
@@ -88,8 +108,29 @@
     <button class="action" id="export" disabled><svg aria-hidden="true"><use href="#save"/></svg>Скачать PNG</button>
    </div>
    <div id="ai-actions">
-    <p id="privacy">Описание отправится на GPU-сервер. Надпись добавим отдельно. Не вводите личные данные.</p>
-    <button class="action" id="generate" disabled><svg aria-hidden="true"><use href="#idea"/></svg><span>Сгенерировать</span></button>
+    <fieldset id="styles">
+     <legend>Стиль</legend>
+     <div class="choices">
+      <label><input type="radio" name="style" value="comic" checked><span><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#fcb7c9" d="m13 8 7-5 1 6 8-1-4 7 5 4-8 2 1 8-8-4-7 4 1-8-7-4 6-4-4-8z"/><path d="m15 17 2-6m-3 10h.1"/></svg>Комикс</span></label>
+      <label><input type="radio" name="style" value="photo"><span><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#a4d6ff" d="M6 10h4l3-4h6l3 4h4a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V13a3 3 0 0 1 3-3Z"/><circle cx="16" cy="18" r="5" fill="#fff"/><path d="M24 14h1"/></svg>Фотореализм</span></label>
+      <label><input type="radio" name="style" value="lowres" aria-describedby="lowres-note"><span><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#a5efde" d="M18 5v6h5v5h6v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3Z"/><circle cx="10" cy="11" r="2.5" fill="#ffda75"/><path fill="#4fc6a7" d="m3 22 6-5 5 4 6-6 9 8v1a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z"/><path fill="#61dec1" d="M22 3h5v5h-5ZM27 10h3v3h-3Z"/></svg>Низкое качество</span></label>
+      <label><input type="radio" name="style" value="random"><span><svg aria-hidden="true"><use href="#dice"/></svg>Случайный</span></label>
+      <label><input type="radio" name="style" value="custom"><span><svg aria-hidden="true"><use href="#pen"/></svg>Свой или без стиля</span></label>
+     </div>
+     <div id="lowres-options" hidden>
+      <div class="line"><label for="lowres-strength">Степень сжатия</label><output for="lowres-strength" id="strength"></output></div>
+      <input id="lowres-strength" type="range" min="1" max="100" step="1" value="65" aria-describedby="lowres-note">
+      <p id="lowres-note">Чем правее, тем сильнее сжимаются и картинка, и надпись.</p>
+     </div>
+     <div id="style-options" hidden>
+      <label for="custom-style">Свой стиль</label>
+      <input class="field" id="custom-style" type="text" maxlength="100" placeholder="Например, линогравюра" autocomplete="off" aria-describedby="custom-note">
+      <p id="custom-note">Оставьте поле пустым, чтобы не задавать стиль.</p>
+     </div>
+     <p id="random-note" hidden>В подборке есть и другие стили, включая акварель, пластилин и пиксельную графику.</p>
+    </fieldset>
+    <p id="privacy">Описание и фото отправятся на сервер генерации. Не добавляйте личные данные.</p>
+    <button class="action" id="generate" disabled aria-describedby="hint privacy"><svg aria-hidden="true"><use href="#idea"/></svg><span>Сгенерировать</span></button>
     <a class="action" href="/#achievements" id="unlock" target="_blank" rel="noopener" hidden>Открыть достижения</a>
     <p id="hint"></p>
     <p id="issue" role="alert"></p>
@@ -119,7 +160,7 @@
      <a id="insert" class="action secondary" hidden>Вставить фон в исходный мем</a>
     </div>
    </div>
-   <p id="model">FLUX 3 Klein · 768 × 768 · 30–45 с без очереди</p>
+   <p id="model">FLUX 3 Klein · 768 × 768 · около 30–50 с без очереди</p>
   </div>
  </div>
  <div id="history" hidden>

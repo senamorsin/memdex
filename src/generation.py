@@ -2,6 +2,7 @@
 
 import fcntl
 import io
+import json
 import os
 import re
 import secrets
@@ -15,7 +16,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from PIL import Image
 
-from src import accounts
+from src import accounts, generation_references, meme_ideas
 from src.flux_bridge import MODERATION_ERROR, STYLES, Rendered, validate_prompt
 
 GRANTS = {3: 1, 5: 3, 7: 5, 8: 8, 10: 9, 11: 10}
@@ -43,6 +44,8 @@ class Generation:
         self.renderer = renderer
         self.capacity = capacity
         self.lock = threading.Lock()
+        self.drafting = set()
+        self.draft_lock = threading.Lock()
         self.closed = threading.Event()
         self.tasks = SimpleQueue()
         self.threads = []
@@ -58,6 +61,7 @@ class Generation:
                     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                     request_id TEXT,
                     source_id TEXT,
+                    style TEXT,
                     state TEXT NOT NULL CHECK(state IN ('queued', 'running', 'done', 'failed')),
                     finished_at INTEGER,
                     error TEXT,
@@ -77,6 +81,9 @@ class Generation:
             }
             if "background" not in columns:
                 db.execute("ALTER TABLE generations ADD COLUMN background BLOB")
+            if "style" not in columns:
+                # Only the resolved style identifier. Free text stays in memory.
+                db.execute("ALTER TABLE generations ADD COLUMN style TEXT")
             if "charged" not in columns:
                 # All jobs submitted before the migration used earned credits.
                 db.execute(
@@ -178,14 +185,19 @@ class Generation:
             ).fetchone()[0]
             balance["remaining"] = max(0, balance["total"] - used)
         latest = db.execute(
-            """SELECT seq, id, source_id, state, error FROM generations
+            """SELECT seq, id, source_id, style, state, error FROM generations
                WHERE user_id=? ORDER BY seq DESC LIMIT 1""",
             (uid,),
         ).fetchone()
         balance["results"] = [
-            {"id": r["id"], "source_id": r["source_id"], "created_at": r["finished_at"]}
+            {
+                "id": r["id"],
+                "source_id": r["source_id"],
+                "style": r["style"],
+                "created_at": r["finished_at"],
+            }
             for r in db.execute(
-                """SELECT id, source_id, finished_at FROM generations
+                """SELECT id, source_id, style, finished_at FROM generations
                    WHERE user_id=? AND finished_at>? AND png IS NOT NULL ORDER BY seq DESC""",
                 (uid, int(time.time()) - TTL),
             )
@@ -201,6 +213,7 @@ class Generation:
                 "id": latest["id"],
                 "state": latest["state"],
                 "source_id": latest["source_id"],
+                "style": latest["style"],
                 "error": latest["error"],
                 "ahead": ahead,
             }
@@ -214,7 +227,33 @@ class Generation:
             db.execute("BEGIN")
             return self._status(db, uid, balance)
 
-    def submit(self, uid, prompt, caption, style, source_id, request_id):
+    def idea(self, uid, topic):
+        balance = self.status(uid)
+        if not balance["unlimited"] and not balance["remaining"]:
+            raise accounts._error(403, "Нет доступных генераций.")
+        with self.draft_lock:
+            if uid in self.drafting or len(self.drafting) >= 2:
+                raise accounts._error(
+                    429, "Помощник занят. Попробуйте через несколько секунд."
+                )
+            self.drafting.add(uid)
+        try:
+            validate_prompt(topic, "")
+            draft = meme_ideas.draft(topic)
+            validate_prompt(draft["prompt"], draft["caption"])
+            return draft
+        except ValueError:
+            raise accounts._error(422, MODERATION_ERROR) from None
+        except RuntimeError:
+            raise accounts._error(
+                503,
+                "Не удалось придумать мем. Попробуйте ещё раз или опишите сцену сами.",
+            ) from None
+        finally:
+            with self.draft_lock:
+                self.drafting.remove(uid)
+
+    def submit(self, uid, prompt, caption, style, source_id, request_id, **options):
         balance = self._balance(uid)
         # Serialize the commit and FIFO insertion together. Polling, downloads
         # and inference never need this lock.
@@ -249,15 +288,17 @@ class Generation:
                     "DELETE FROM generations WHERE user_id=? AND state='failed'", (uid,)
                 )
                 key = secrets.token_urlsafe(24)
+                if style == "random":
+                    style = secrets.choice(tuple(STYLES))
                 db.execute(
-                    """INSERT INTO generations(id, user_id, request_id, source_id, state, charged)
-                       VALUES (?, ?, ?, ?, 'queued', ?)""",
-                    (key, uid, request_id, source_id, not status["unlimited"]),
+                    """INSERT INTO generations(id, user_id, request_id, source_id, style, state, charged)
+                       VALUES (?, ?, ?, ?, ?, 'queued', ?)""",
+                    (key, uid, request_id, source_id, style, not status["unlimited"]),
                 )
                 status = self._status(db, uid, balance)
                 # The worker must claim the row with a write, so it cannot
                 # begin inference until this transaction commits.
-                self.tasks.put((key, prompt, caption, style))
+                self.tasks.put((key, prompt, caption, style, options))
             return status
 
     def result(self, uid, key, background=False):
@@ -275,7 +316,7 @@ class Generation:
                     )
         raise accounts._error(404, "Результат не найден или срок хранения истёк.")
 
-    def _run(self, key, prompt, caption, style):
+    def _run(self, key, prompt, caption, style, options):
         try:
             with self.accounts.connection() as db:
                 claimed = db.execute(
@@ -284,7 +325,7 @@ class Generation:
                 ).rowcount
             if not claimed:
                 return
-            rendered = self.renderer(prompt, caption, style)
+            rendered = self.renderer(prompt, caption, style, **options)
             if isinstance(rendered, bytes):
                 rendered = Rendered(rendered, None)
             _validate_png(rendered.png)
@@ -349,7 +390,32 @@ def status(request: Request):
 
 async def _payload(request: Request):
     # Bound input and keep the raw description out of validation responses.
-    return await accounts._body(request, 12 * 1024)
+    body = await accounts._body(request, generation_references.MAX_BASE64 + 12 * 1024)
+    text_fields = {k: v for k, v in body.items() if k != "reference"}
+    if len(json.dumps(text_fields)) > 12 * 1024:
+        raise accounts._error(413, "Слишком большой запрос.")
+    return body
+
+
+async def _idea_payload(request: Request):
+    return await accounts._body(request, 2048)
+
+
+@router.post("/idea")
+def idea(
+    request: Request,
+    uid: Annotated[int, Depends(accounts.require_user)],
+    body: Annotated[dict, Depends(_idea_payload)],
+):
+    topic = body.get("topic")
+    if (
+        not isinstance(topic, str)
+        or not topic.strip()
+        or len(topic) > 80
+        or not topic.isprintable()
+    ):
+        raise accounts._error(422, "Введите тему длиной до 80 символов.")
+    return request.app.state.generation.idea(uid, topic.strip())
 
 
 @router.post("", status_code=202)
@@ -360,14 +426,36 @@ def create(
 ):
     prompt = body.get("prompt")
     caption = body.get("caption", "")
-    style = body.get("style")
+    style = body.get("style", "custom")
+    custom_style = body.get("custom_style", "")
+    topic = body.get("topic", "")
     source_id = body.get("source_id")
     if not isinstance(prompt, str) or len(prompt) > 400 or len(prompt.strip()) < 3:
         raise accounts._error(422, "Описание должно содержать от 3 до 400 символов.")
     if not isinstance(caption, str) or len(caption) > 200:
         raise accounts._error(422, "Подпись должна содержать не более 200 символов.")
-    if not isinstance(style, str) or style not in STYLES:
+    if not isinstance(style, str) or (
+        style not in STYLES and style not in ("custom", "random")
+    ):
         raise accounts._error(422, "Выберите стиль изображения.")
+    if (
+        not isinstance(custom_style, str)
+        or len(custom_style) > 100
+        or (custom_style and style != "custom")
+    ):
+        raise accounts._error(422, "Опишите свой стиль в пределах 100 символов.")
+    if not isinstance(topic, str) or len(topic) > 80:
+        raise accounts._error(422, "Слишком длинная тема.")
+    options = {}
+    if custom_style.strip():
+        options["custom_style"] = custom_style.strip()
+    if topic.strip():
+        options["topic"] = topic.strip()
+    if "lowres_strength" in body:
+        strength = body["lowres_strength"]
+        if style != "lowres" or type(strength) is not int or not 1 <= strength <= 100:
+            raise accounts._error(422, "Степень сжатия должна быть от 1 до 100.")
+        options["lowres_strength"] = strength
     if source_id is not None:
         if not isinstance(source_id, str) or not 1 <= len(source_id) <= 128:
             raise accounts._error(422, "Некорректный идентификатор мема.")
@@ -385,16 +473,27 @@ def create(
     caption = caption.replace("\r\n", "\n")
     if any(
         unicodedata.category(c) in ("Cc", "Cs")
-        for c in prompt + caption.replace("\n", "")
+        for c in prompt + caption.replace("\n", "") + custom_style + topic
     ):
         raise accounts._error(422, "Уберите управляющие символы.")
     prompt = prompt.strip()
     try:
         validate_prompt(prompt, caption)
+        if custom_style or topic:
+            validate_prompt(custom_style, topic)
     except ValueError:
         raise accounts._error(422, MODERATION_ERROR) from None
+    if "reference" in body:
+        try:
+            options["reference"] = generation_references.decode_upload(
+                body["reference"]
+            )
+        except ValueError:
+            raise accounts._error(
+                422, "Выберите изображение JPEG, PNG или WebP до 1024 пикселей и 1 МБ."
+            ) from None
     return request.app.state.generation.submit(
-        uid, prompt, caption, style, source_id, request_id
+        uid, prompt, caption, style, source_id, request_id, **options
     )
 
 

@@ -230,6 +230,125 @@ class GenerationTests(unittest.TestCase):
         self.assertEqual(self.wait("done")["remaining"], 0)
         self.renderer.assert_called_once_with(PROMPT, CAPTION, "lowres")
 
+    def test_editable_idea_requires_credit_but_does_not_spend_it(self):
+        def idea(topic, uid=1):
+            return self.client.post(
+                API + "/idea", headers=self.headers[uid], json={"topic": topic}
+            )
+
+        with patch.object(
+            generation.meme_ideas,
+            "draft",
+            return_value={"prompt": PROMPT, "caption": CAPTION},
+        ) as model:
+            self.assertEqual(idea("Кот", None).status_code, 401)
+            self.assertEqual(idea("Кот").status_code, 403)
+            self.earn(3)
+            for topic in (None, {}, "", "  ", "д" * 81, "ввод\x00", "nude"):
+                self.assertEqual(idea(topic).status_code, 422)
+            model.assert_not_called()
+            draft = idea(" ИИ ")
+            model.assert_called_once_with("ИИ")
+            self.assertEqual(draft.json(), {"prompt": PROMPT, "caption": CAPTION})
+            self.assertEqual(draft.headers["cache-control"], "private, no-store")
+            self.assertEqual(self.status()["remaining"], 1)
+            self.assertIsNone(self.status()["job"])
+            model.side_effect = RuntimeError(PROMPT)
+            failed = idea("Дедлайн")
+            self.assertEqual(failed.status_code, 503)
+            self.assertNotIn(PROMPT, failed.text)
+            self.assertFalse(self.state.generation.drafting)
+            self.renderer.assert_not_called()
+
+    def test_idea_concurrency_is_bounded_per_user_and_globally(self):
+        for uid in (1, 2, 3):
+            self.earn(3, uid)
+        queue = self.state.generation
+        arrived = threading.Barrier(3)
+        release = threading.Event()
+
+        def hold(topic):
+            arrived.wait(5)
+            release.wait(5)
+            return {"prompt": PROMPT, "caption": CAPTION}
+
+        with (
+            patch.object(generation.meme_ideas, "draft", side_effect=hold),
+            ThreadPoolExecutor(2) as pool,
+        ):
+            jobs = [pool.submit(queue.idea, uid, "Сессия") for uid in (1, 2)]
+            arrived.wait(5)
+            try:
+                for uid in (1, 3):
+                    response = self.client.post(
+                        API + "/idea", headers=self.headers[uid], json={"topic": "Кот"}
+                    )
+                    self.assertEqual(response.status_code, 429)
+            finally:
+                release.set()
+            for job in jobs:
+                self.assertEqual(job.result()["caption"], CAPTION)
+
+    def test_random_is_resolved_once_and_remembered_on_retries(self):
+        self.earn(3)
+        key = {"Idempotency-Key": str(uuid4())}
+        with patch.object(
+            generation.secrets, "choice", return_value="engraving"
+        ) as choice:
+            job = self.submit(style="random", headers=key).json()["job"]
+            done = self.wait("done")
+            repeated = self.submit(style="random", headers=key).json()["job"]
+            choice.assert_called_once()
+            self.assertGreater(len(choice.call_args.args[0]), 3)
+        self.assertEqual(repeated["id"], job["id"])
+        self.assertEqual(job["style"], "engraving")
+        self.assertEqual(done["results"][0]["style"], job["style"])
+        self.renderer.assert_called_once_with(PROMPT, "", "engraving")
+
+    def test_custom_style_upload_and_strength_are_ephemeral(self):
+        self.earn(5)
+        reference = base64.b64encode(PNG).decode()
+        for changes in (
+            {"style": "custom", "custom_style": "x" * 101},
+            {"style": "custom", "custom_style": "nude"},
+            {"style": "photo", "custom_style": "другое"},
+            {"style": "lowres", "lowres_strength": 0},
+            {"style": "lowres", "lowres_strength": True},
+            {"style": "lowres", "lowres_strength": 101},
+            {"style": "lowres", "lowres_strength": 1.1},
+            {"style": "photo", "lowres_strength": 50},
+            {"reference": "http://example.org/ref.png"},
+            {"reference": "AAAA"},
+            {"reference": ["abc"]},
+            {"topic": "nude"},
+        ):
+            self.assertEqual(self.submit(**changes).status_code, 422)
+        self.renderer.assert_not_called()
+        accepted = self.submit(
+            style="custom",
+            custom_style="Гуашь",
+            topic="Вечер",
+            reference=reference,
+            caption=CAPTION,
+        )
+        self.assertEqual(accepted.status_code, 202)
+        first = self.wait("done")
+        self.assertEqual(first["remaining"], 2)
+        opts = self.renderer.call_args.kwargs
+        self.assertEqual(opts["custom_style"], "Гуашь")
+        self.assertEqual(opts["topic"], "Вечер")
+        self.assertTrue(opts["reference"].startswith(b"\xff\xd8"))
+        for private in (reference, "Гуашь", PROMPT, CAPTION, "Вечер"):
+            self.assertNotIn(private, str(first))
+        self.assertEqual(
+            self.submit(style="lowres", lowres_strength=88).status_code, 202
+        )
+        self.assertEqual(self.wait("done")["remaining"], 1)
+        self.renderer.assert_called_with(PROMPT, "", "lowres", lowres_strength=88)
+        self.assertEqual(self.submit(style="custom").status_code, 202)
+        self.assertEqual(self.wait("done")["remaining"], 0)
+        self.renderer.assert_called_with(PROMPT, "", "custom")
+
     def test_fifo_capacity_and_account_reservations(self):
         release = self.hold_worker()
         for uid in range(1, 5):
@@ -371,6 +490,7 @@ class GenerationTests(unittest.TestCase):
         with self.accounts.connection() as db:
             db.execute("ALTER TABLE generations DROP COLUMN background")
             db.execute("ALTER TABLE generations DROP COLUMN charged")
+            db.execute("ALTER TABLE generations DROP COLUMN style")
             db.execute("DROP TABLE generation_unlimited")
         self.start(self.renderer)
         self.assertFalse(self.status()["unlimited"])

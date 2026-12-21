@@ -1,18 +1,24 @@
 """Private scene transport, captions and screening without a GPU or a network."""
 
+import base64
 import io
+import json
 import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import httpx
 import numpy as np
 from PIL import Image, ImageChops
 
+from src import generation_references as refs
 from src.flux_bridge import (
     MODERATION_ERROR,
     Flux,
     Screen,
+    build_scene,
     compose,
     configured,
     validate_prompt,
@@ -233,3 +239,124 @@ class FluxTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, MODERATION_ERROR):
             flux("nude", "", "comic")
         self.assertEqual(len(calls), 3)
+
+    def test_reference_upload_is_bounded_and_exif_is_removed(self):
+        source = io.BytesIO()
+        exif = Image.Exif()
+        exif[0x010E] = "private"
+        Image.new("RGB", (72, 96), "orange").save(source, "JPEG", exif=exif)
+        converted = refs.decode_upload(base64.b64encode(source.getvalue()).decode())
+        self.assertNotIn(b"private", converted)
+        with Image.open(io.BytesIO(converted)) as image:
+            self.assertEqual(image.size, (72, 96))
+            self.assertEqual(image.format, "JPEG")
+        for invalid in (
+            "!",
+            "A" * (refs.MAX_BASE64 + 1),
+            base64.b64encode(png(1025)).decode(),
+        ):
+            with self.assertRaises(ValueError):
+                refs.decode_upload(invalid)
+
+    def test_portrait_has_a_fixed_digest_and_a_word_boundary(self):
+        for text in (
+            "Соколов!",
+            "я у Соколова",
+            "К СОКОЛОВУ",
+            "Соколовым",
+            "о соколове",
+        ):
+            self.assertTrue(refs.mentions_sokolov("пара", text))
+        for text in ("Соколовский", "Новосоколов", "сокол", "Соколовы"):
+            self.assertFalse(refs.mentions_sokolov(text))
+        with tempfile.TemporaryDirectory() as tmp:
+            wrong = Path(tmp) / "wrong.jpg"
+            wrong.write_bytes(b"unexpected photo")
+            with (
+                patch.object(refs, "PORTRAIT_FILE", wrong),
+                self.assertRaises(ValueError),
+            ):
+                refs.portrait.__wrapped__()
+
+    def test_both_images_reach_only_a_capable_worker(self):
+        primary = Mock(
+            return_value=httpx.Response(200, json={"size": 768, "available": True})
+        )
+        secondary = Mock(
+            side_effect=[
+                httpx.Response(
+                    200, json={"size": 768, "available": True, "max_images": 2}
+                ),
+                httpx.Response(200, content=png()),
+            ]
+        )
+        flux = self.workers(primary, secondary)
+        photo = refs.decode_upload(base64.b64encode(png(128)).decode())
+        with patch.object(refs, "portrait", return_value=b"portrait") as portrait:
+            flux(
+                "Преподаватель читает лекцию",
+                "",
+                "comic",
+                topic="Соколов",
+                reference=photo,
+            )
+        portrait.assert_called_once()
+        primary.assert_called_once()
+        self.assertEqual(primary.call_args.args[0].url.path, "/health")
+        body = json.loads(secondary.call_args.args[0].content)
+        self.assertEqual(
+            [base64.b64decode(v) for v in body["images"]], [b"portrait", photo]
+        )
+        self.assertIn("Evgeny Sokolov", body["prompt"])
+        self.assertNotIn("family", body["prompt"])
+        self.assertEqual(flux.screen.call_count, 2)
+
+    def test_screen_rejects_upload_before_contacting_worker(self):
+        first, second = Mock(), Mock()
+        flux = self.workers(first, second)
+        flux.screen.side_effect = ValueError(MODERATION_ERROR)
+        photo = refs.decode_upload(base64.b64encode(png(128)).decode())
+        with self.assertRaises(ValueError):
+            flux("Кот читает", "", "photo", reference=photo)
+        first.assert_not_called()
+        second.assert_not_called()
+
+    def test_neutral_and_custom_style_do_not_inherit_presets(self):
+        prompt = "Кот читает"
+        neutral = build_scene(prompt, "custom")
+        self.assertTrue(neutral.startswith(prompt))
+        self.assertNotIn("Visual style", neutral)
+        self.assertIn("Мозаика", build_scene(prompt, "custom", "Мозаика"))
+        self.assertNotIn("family", build_scene(prompt, "comic"))
+
+    @unittest.skipUnless(font_path(), "No Cyrillic font installed")
+    def test_strength_degrades_both_caption_and_background(self):
+        source = Image.new("RGB", (768, 768), "#a5b581")
+        for x in range(0, 768, 8):
+            source.paste("black", (x, 230, x + 3, 540))
+        data = io.BytesIO()
+        source.save(data, format="PNG")
+
+        def encoded(strength):
+            return compose(
+                data.getvalue(),
+                "Сессия близко",
+                Mock(),
+                font_path(),
+                lowres=True,
+                strength=strength,
+            )
+
+        mild, harsh = encoded(1), encoded(100)
+        for field, box in (
+            ("png", (0, 560, 768, 768)),
+            ("background", (0, 300, 768, 450)),
+        ):
+            with (
+                Image.open(io.BytesIO(getattr(mild, field))) as a,
+                Image.open(io.BytesIO(getattr(harsh, field))) as b,
+            ):
+                self.assertIsNotNone(ImageChops.difference(a, b).crop(box).getbbox())
+                self.assertGreater(
+                    np.asarray(a.crop(box)).std(), np.asarray(b.crop(box)).std()
+                )

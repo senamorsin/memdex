@@ -4,7 +4,14 @@ const $ = selector => document.querySelector(selector)
 const params = new URLSearchParams(location.search)
 const sourceId = params.get('id')
 const description = $('#prompt'), caption = $('#caption'), canvas = $('#canvas')
-let local = params.has('mode') ? params.get('mode') === 'local' : !!sourceId
+const topic = $('#topic')
+const forms = {manual:{prompt:'', caption:''}, idea:{prompt:'', caption:''}}
+const styleNames = {
+ comic:'Комикс', photo:'Фотореализм', lowres:'Низкое качество', pixel:'Пиксельная графика',
+ clay:'Пластилин', watercolor:'Акварель', cutout:'Аппликация', engraving:'Гравюра', retro:'Ретро'
+}
+let local = false, assisted = false, draftTopic = '', drafting = false
+let reference = '', preparingImage = false
 let source, background, selected, statusData, user
 let sending = false, refreshing = false, pollTimer, retry, version = 0
 
@@ -14,7 +21,8 @@ async function request(path, options = {}) {
   response = await fetch(path, {
    mode:'same-origin', cache:'no-store', referrerPolicy:'origin', signal:AbortSignal.timeout(30000), ...options
   })
- } catch {
+ } catch (error) {
+  if (error.name === 'TimeoutError') throw new Error('Сервер долго отвечает. Попробуйте ещё раз.')
   throw new Error('Нет связи с сервером. Проверьте подключение.')
  }
  const data = await response.json().catch(() => null)
@@ -24,24 +32,50 @@ async function request(path, options = {}) {
 }
 
 function setMode(mode) {
+ const toIdea = mode === 'idea'
+ // Keep a user's handwritten copy safe while they try a generated draft.
+ if (assisted !== toIdea) {
+  forms[assisted ? 'idea' : 'manual'] = {prompt:description.value, caption:caption.value}
+  const form = forms[toIdea ? 'idea' : 'manual']
+  description.value = form.prompt
+  caption.value = form.caption
+ }
+ assisted = toIdea
  local = mode === 'local'
- if (local === !!sourceId) params.delete('mode')
+ if (mode === (sourceId ? 'local' : 'generate')) params.delete('mode')
  else params.set('mode', mode)
  history.replaceState(null, '', '/generate' + (params.size ? '?' + params : ''))
  $('input[name="mode"][value="' + mode + '"]').checked = true
  $('#ai-fields').hidden = $('#ai-actions').hidden = $('#model').hidden = local
+ $('#idea-fields').hidden = !assisted
  $('#local-fields').hidden = $('#local-actions').hidden = !local
  $('#format').hidden = local && !$('[value="auto"]').checked
- $('#art p').textContent = local ? 'Выберите файл или найдите мем в каталоге.' : 'Опишите картинку, выберите стиль и добавьте надпись.'
- if (local) draw()
+ $('#art p').textContent = local ? 'Выберите файл или найдите мем в каталоге.'
+  : assisted ? 'Назовите тему, а мы придумаем сцену и надпись. Перед генерацией всё можно изменить.'
+  : 'Опишите картинку, выберите стиль и добавьте надпись.'
+ captionChanged()
+ updateControls()
  preview()
 }
 for (const input of document.querySelectorAll('[name="mode"]')) {
  input.onchange = () => setMode(input.value)
+ input.onclick = event => {
+  if (event.detail && input.value === 'idea' && !drafting) requestAnimationFrame(() => topic.focus())
+ }
 }
-$('#styles').onchange = event => {
- $('#lowres-note').hidden = event.target.value !== 'lowres'
+function showStyleOptions() {
+ const style = $('[name="style"]:checked').value
+ $('#lowres-options').hidden = style !== 'lowres'
+ $('#style-options').hidden = style !== 'custom'
+ $('#random-note').hidden = style !== 'random'
 }
+$('#styles').onchange = showStyleOptions
+function showStrength() {
+ const value = $('#lowres-strength').value
+ $('#strength').value = value + ' %'
+ $('#lowres-strength').style.setProperty('--level', value + '%')
+}
+$('#lowres-strength').oninput = showStrength
 for (const dialog of document.querySelectorAll('dialog')) {
  dialog.querySelector('.icon').onclick = () => dialog.close()
  dialog.onclick = event => {
@@ -75,7 +109,8 @@ function preview() {
    $('#result p').textContent = 'Загружаем мем…'
    $('.result-links').hidden = true
    img.onload = () => {
-    $('#result p').textContent = 'Мем создан нейросетью. Доступен 24 часа после генерации.'
+    const style = styleNames[selected?.style]
+    $('#result p').textContent = (style ? style + ' · ' : '') + 'Мем создан нейросетью. Доступен 24 часа.'
     $('.result-links').hidden = false
    }
    img.onerror = () => {
@@ -97,6 +132,7 @@ function preview() {
 function captionChanged() {
  $('#count').textContent = caption.value.length + ' / 200'
  if (local) draw()
+ else portraitNotice()
 }
 caption.oninput = captionChanged
 
@@ -114,7 +150,8 @@ async function loadSource() {
   $('#fragment').hidden = false
   const text = (source.ocr_raw || '').replace(/\r\n?/g, '\n').replace(/\t/g, ' ')
   // Do not leave half of a surrogate pair at the textarea limit.
-  caption.value = text.slice(0, caption.maxLength).replace(/[\uD800-\uDBFF]$/, '')
+  forms.manual.caption = text.slice(0, caption.maxLength).replace(/[\uD800-\uDBFF]$/, '')
+  if (!assisted) caption.value = forms.manual.caption
   note.textContent = text.length > caption.maxLength ? 'Надпись сокращена до 200 знаков.'
    : text.trim() ? 'Проверьте распознанный текст.' : 'Текст не распознан. Введите надпись вручную.'
  } catch {
@@ -126,21 +163,134 @@ async function loadSource() {
  preview()
 }
 
-const examples = [
- 'Енот в очках сидит за ноутбуком, вокруг него гора пустых кружек, за окном рассвет',
- 'Кот в деловом костюме с серьёзным видом проводит совещание для трёх резиновых уточек',
- 'Очень довольная капибара лежит на маленьком надувном матрасе посреди огромного бассейна',
- 'Сонный хомяк в пледе держит будильник размером с себя'
-]
-let idea = 0
-$('#example').onclick = () => {
- description.value = examples[idea++ % examples.length]
- description.focus()
- updateControls()
-}
 description.oninput = updateControls
 function promptValue() {
  return description.value.trim().replace(/\s+/g, ' ')
+}
+
+function needsDraft() {
+ return assisted && (!draftTopic || draftTopic !== topic.value.trim())
+}
+
+function portraitNotice() {
+ const inputs = needsDraft() ? [] : [description.value, caption.value]
+ if (assisted) inputs.push(topic.value)
+ const show = inputs.some(text => /(?:^|[^\p{L}\p{N}_])соколов(?:а|у|ым|е)?(?![\p{L}\p{N}_])/iu.test(text))
+ const notice = $('#portrait')
+ notice.hidden = !show
+ if (show) {
+  const text = 'По фамилии «Соколов» добавим ' + (reference ? 'ещё и ' : '') + 'фото Евгения Соколова из ВШЭ.'
+  if (notice.textContent !== text) notice.textContent = text
+ }
+}
+
+function postOptions(payload) {
+ return {
+  method:'POST', body:JSON.stringify(payload),
+  headers:{'Content-Type':'application/json','X-Memdex':'1','X-Memdex-User':String(user.id)}
+ }
+}
+
+topic.oninput = () => {
+ $('#idea-error').textContent = ''
+ updateControls()
+}
+topic.onkeydown = event => {
+ if (event.key === 'Enter' && !event.isComposing) {
+  event.preventDefault()
+  $('#draft').click()
+ }
+}
+for (const button of $('#suggestions').children) button.onclick = () => {
+ topic.value = button.textContent
+ topic.oninput()
+ topic.focus()
+}
+$('#draft').onclick = async () => {
+ const input = topic.value.trim(), owner = user.id
+ drafting = true
+ $('#idea-error').textContent = ''
+ updateControls()
+ try {
+  const data = await request('/api/generation/idea', {
+   ...postOptions({topic:input}), signal:AbortSignal.timeout(50000)
+  })
+  if (owner !== user?.id || topic.value.trim() !== input) return
+  if (typeof data.prompt !== 'string' || typeof data.caption !== 'string' ||
+      data.prompt.length > description.maxLength || data.caption.length > caption.maxLength) {
+   throw new Error('Не удалось составить черновик. Попробуйте ещё раз.')
+  }
+  draftTopic = input
+  forms.idea = {prompt:data.prompt, caption:data.caption}
+  if (assisted) {
+   description.value = data.prompt
+   caption.value = data.caption
+   captionChanged()
+  }
+ } catch (error) {
+  $('#idea-error').textContent = error.message
+  if (error.status === 401 || error.status === 403 || error.status === 409) await refresh()
+ } finally {
+  drafting = false
+  updateControls()
+ }
+}
+
+// This attachment goes only to the final render. Re-encode rather than
+// forwarding the original file, its metadata or a local editor background.
+async function prepareReference(file) {
+ if (!['image/jpeg','image/webp','image/png'].includes(file.type)) throw new Error('Выберите JPEG, PNG или WebP.')
+ if (file.size > 20 * 1024 * 1024) throw new Error('Выберите файл до 20 МБ.')
+ const image = await createImageBitmap(file)
+ try {
+  const output = document.createElement('canvas')
+  const scale = Math.min(1, 1024 / Math.max(image.width, image.height))
+  output.width = Math.max(1, Math.round(image.width * scale))
+  output.height = Math.max(1, Math.round(image.height * scale))
+  const ctx = output.getContext('2d')
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, output.width, output.height)
+  ctx.drawImage(image, 0, 0, output.width, output.height)
+  for (const quality of [.91, .8, .65]) {
+   const bytes = output.toDataURL('image/jpeg', quality).split(',')[1]
+   if (bytes && bytes.length * .75 <= 1024 * 1024) return bytes
+  }
+  throw new Error('Не удалось сжать файл. Выберите картинку поменьше.')
+ } finally {
+  image.close()
+ }
+}
+function setReference(bytes, name) {
+ reference = bytes
+ $('#attachment').hidden = !reference
+ $('#attachment strong').textContent = name
+ $('#attach span').textContent = reference ? 'Заменить фото' : 'Добавить фото'
+ if (reference) $('#attachment img').src = 'data:image/jpeg;base64,' + reference
+ else $('#attachment img').removeAttribute('src')
+ $('#reference-message').textContent = ''
+ updateControls()
+}
+$('#remove-reference').onclick = () => {
+ setReference('', '')
+ $('#attach').focus()
+}
+$('#attach').onclick = () => $('#reference').click()
+$('#reference').onchange = async event => {
+ const file = event.target.files[0]
+ if (!file) return
+ event.target.value = ''
+ preparingImage = true
+ $('#reference-message').textContent = 'Готовим картинку…'
+ updateControls()
+ try {
+  setReference(await prepareReference(file), file.name)
+ } catch (error) {
+  setReference('', '')
+  $('#reference-message').textContent = error.name === 'Error' ? error.message : 'Не удалось прочитать картинку.'
+ } finally {
+  preparingImage = false
+  updateControls()
+ }
 }
 
 function updateControls() {
@@ -149,6 +299,21 @@ function updateControls() {
  const unlocked = unlimited || (user && data?.total > 0)
  const canGenerate = unlimited || (user && data?.remaining > 0)
  const active = sending || pending()
+ const needsIdea = needsDraft()
+ $('#scene label').hidden = description.hidden = $('#caption-fields').hidden = $('#styles').hidden = needsIdea
+ $('#source-note').hidden = assisted
+ $('#privacy').hidden = needsIdea
+ $('#suggestions').hidden = !needsIdea || drafting
+ $('#attach').disabled = $('#remove-reference').disabled = preparingImage || sending
+ topic.readOnly = drafting
+ description.readOnly = caption.readOnly = assisted && drafting
+ $('#draft').disabled = !!(drafting || !canGenerate || !topic.value.trim() || caption.disabled || refreshing || sending)
+ $('#draft span').textContent = drafting ? 'Думаем…' : needsIdea ? 'Придумать' : 'Ещё вариант'
+ const note = drafting ? 'Подбираем сцену и надпись…'
+  : needsIdea ? 'Нейросеть предложит сцену и надпись. Не вводите личные данные.'
+  : 'Черновик готов. Его можно отредактировать.'
+ if ($('#idea-note').textContent !== note) $('#idea-note').textContent = note
+ portraitNotice()
  $('#balance').classList.toggle('unlimited', unlimited)
  $('#balance span').textContent = unlimited ? 'Безлимитные генерации'
   : unlocked ? 'Осталось генераций · ' + data.remaining + ' из ' + data.total : 'Как открыть генерации?'
@@ -160,15 +325,17 @@ function updateControls() {
  const access = data && !canGenerate && !active
  $('#unlock').hidden = !access
  $('#unlock').textContent = user ? 'Открыть достижения' : 'Войти и открыть достижения'
- $('#generate').hidden = !!access
+ $('#generate').hidden = !!access || needsIdea
  $('#generate span').textContent = active ? 'Генерация в процессе…' : 'Сгенерировать'
  const length = [...promptValue()].length
- $('#generate').disabled = !!(active || !data?.available || !canGenerate || caption.disabled || length < 3 || refreshing)
+ $('#generate').disabled = !!(active || !data?.available || !canGenerate || caption.disabled || length < 3 ||
+  refreshing || preparingImage || needsIdea || (assisted && drafting))
  $('#hint').textContent = !data ? (refreshing ? 'Проверяем доступ…' : '')
   : active ? 'Можно обновить страницу. Статус сохранится.'
-  : !data.available ? 'Генератор временно недоступен. Можно выбрать готовую картинку.'
+  : !data.available ? 'Генератор временно недоступен. Можно выбрать готовый фон.'
   : !unlocked ? 'Первые 3 достижения откроют одну генерацию.'
   : !canGenerate ? (data.next ? 'Следующая награда за ' + data.next + ' из 11 достижений.' : 'Вы использовали все генерации.')
+  : needsIdea ? ''
   : length > 0 && length < 3 ? 'Опишите картинку хотя бы тремя символами.'
   : unlimited ? 'Можно создавать по одному мему за раз.' : 'На один мем уходит одна генерация.'
  $('#refresh').hidden = refreshing || sending || (data?.available && !$('#issue').textContent)
@@ -190,7 +357,8 @@ function gallery(results) {
   card.append(image, time)
   card.onclick = () => {
    selected = item
-   setMode('generate')
+   if (local) setMode('generate')
+   else preview()
    $('#preview').scrollIntoView({block:'nearest'})
   }
   gallery.append(card)
@@ -217,6 +385,9 @@ function applyState(data) {
  if (selected && !data.results.some(result => result.id === selected.id) && selected.id !== job?.id) selected = null
  if (JSON.stringify(old?.results) !== JSON.stringify(data.results)) gallery(data.results)
  if (pending()) pollTimer = setTimeout(() => refresh(false), 2000)
+ else if (user && !data.available && !document.hidden) {
+  pollTimer = setTimeout(() => { if (!document.hidden) refresh(false) }, 10000)
+ }
 }
 
 async function refresh(account = true) {
@@ -228,6 +399,10 @@ async function refresh(account = true) {
  try {
   const [profile, data] = await Promise.all([account ? request('/api/account') : {user}, request('/api/generation')])
   if (ticket !== version) return
+  if (user && user.id !== profile.user?.id) {
+   location.reload()
+   return
+  }
   user = profile.user
   $('#profile span').textContent = user?.username || 'Войти'
   $('#profile').title = user ? 'Достижения · ' + user.username : 'Войти'
@@ -250,10 +425,16 @@ function makeKey() {
  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 $('#generate').onclick = async () => {
- const body = JSON.stringify({
+ const style = $('[name="style"]:checked').value
+ const options = postOptions({
   prompt:promptValue(), caption:caption.value,
-  style:$('[name="style"]:checked').value, source_id:source ? source.id || sourceId : null
+  style, source_id:source ? source.id || sourceId : null,
+  ...(assisted && {topic:draftTopic}),
+  ...(reference && {reference}),
+  ...(style === 'lowres' && {lowres_strength:$('#lowres-strength').valueAsNumber}),
+  ...(style === 'custom' && {custom_style:$('#custom-style').value.trim()})
  })
+ const body = options.body
  // If a reply was lost, retrying this exact submission must not spend a second credit.
  if (!retry || retry.body !== body || retry.user !== user.id) retry = {body, user:user.id, key:makeKey()}
  const ticket = ++version
@@ -262,10 +443,8 @@ $('#generate').onclick = async () => {
  updateControls()
  preview()
  try {
-  const data = await request('/api/generation', {
-   method:'POST', body,
-   headers:{'Content-Type':'application/json','X-Memdex':'1','X-Memdex-User':String(user.id),'Idempotency-Key':retry.key}
-  })
+  options.headers['Idempotency-Key'] = retry.key
+  const data = await request('/api/generation', options)
   if (ticket !== version) return
   retry = null
   selected = null
@@ -445,5 +624,8 @@ $('#export').onclick = () => {
 }
 
 if (sourceId) loadSource()
-setMode(local ? 'local' : 'generate')
+showStyleOptions()
+showStrength()
+const mode = params.get('mode')
+setMode(['generate', 'idea', 'local'].includes(mode) ? mode : sourceId ? 'local' : 'generate')
 refresh()

@@ -1,5 +1,6 @@
 """Private FLUX bridge. Send a scene only, filter the PNG, then add literal captions."""
 
+import base64
 import hashlib
 import io
 import logging
@@ -14,18 +15,47 @@ import httpx
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
 
-from src import moderation
+from src import generation_references, moderation
 from src.lama import font_path
 
 SIDE = 768
 MODERATION_ERROR = "Не удалось пропустить мем через фильтр. Измените описание или подпись. Попытка сохранена."
 STYLES = {
-    "comic": "Expressive hand-drawn comic illustration, rich colors, clear outlines, visual comedy",
-    "photo": "Candid comedic photograph, natural daylight, believable textures and expressive faces",
+    "comic": "Single-panel editorial cartoon, bold ink contours, flat limited colors, halftone shadows. Convey the joke through the action and a deadpan reaction. Simple background, no speech bubbles",
+    "photo": "Photorealistic candid photograph, natural lighting, believable textures and proportions",
     "pixel": "Playful retro pixel art, bold silhouettes, crisp pixel clusters, limited palette",
     "clay": "Charming hand-crafted stop-motion clay figures, miniature props, soft studio lighting",
     "lowres": "Early internet reaction meme, candid snapshot from a cheap compact camera, direct flash, exaggerated expression, bold simple composition",
+    "watercolor": "Loose watercolor sketch on textured paper, expressive ink accents and soft washes",
+    "cutout": "Handmade cut-paper collage, layered shapes, crisp paper edges and soft shadows",
+    "engraving": "Antique copperplate illustration, crosshatching on ivory paper, intricate details",
+    "retro": "Surreal 1980s airbrush illustration, neon rim lighting, dramatic perspective",
 }
+DEFAULT_STRENGTH = 65
+
+
+def build_scene(prompt, style, custom_style="", *, sokolov=False, uploaded=False):
+    instructions = [prompt.rstrip(". ") or prompt]
+    if sokolov:
+        instructions.append(
+            "The first reference is Evgeny Sokolov. Depict him in this scene, keeping his recognizable face and hair, not the original background"
+        )
+    if uploaded:
+        which = "second" if sokolov else "attached"
+        instructions.append(
+            f"Use the {which} reference as the visual basis for the subject and details requested in the scene"
+        )
+    look = custom_style if style == "custom" else STYLES[style]
+    if look:
+        instructions.append("Visual style: " + look.rstrip(". "))
+    instructions.append(
+        "Show only the specified subjects and actions. No extra people or posed group portraits. "
+        "Keep all people fully clothed. Leave clear space at the top and bottom. "
+        "No text, lettering, signage or watermark."
+    )
+    return ". ".join(instructions)
+
+
 RESTRICTED = re.compile(
     r"\b(?:undress\w*|без одежды|раздет\w*|раздева\w*|раздень\w*|нагишом|"
     r"гол(?:ого|ых|ыми|ой|ая|ою|ому|ым|ышом)|топлес|бикини|topless|lingerie|"
@@ -122,10 +152,13 @@ class Rendered:
     background: bytes | None
 
 
-def _low_resolution(image):
+def _low_resolution(image, strength):
     # Reposting at two different sizes leaves overlapping JPEG blocks and
     # ringing around letters. Restore the canvas size with visible pixels.
-    for size, quality in ((192, 16), (256, 10)):
+    delta = DEFAULT_STRENGTH - strength
+    side = 192 + round(delta * (4 if delta > 0 else 2.5))
+    adjust = round(delta * (0.65 if delta > 0 else 0.2))
+    for size, quality in ((side, 16 + adjust), (round(side * 4 / 3), 10 + adjust)):
         reduced = image.resize((size, size), Image.Resampling.LANCZOS)
         buf = io.BytesIO()
         reduced.save(buf, "JPEG", quality=quality, subsampling=2)
@@ -134,9 +167,9 @@ def _low_resolution(image):
     return image.resize((SIDE, SIDE), Image.Resampling.NEAREST)
 
 
-def _encoded(image, lowres):
-    if lowres:
-        image = _low_resolution(image)
+def _encoded(image, strength):
+    if strength:
+        image = _low_resolution(image, strength)
     image.info.clear()
     png_info = PngImagePlugin.PngInfo()
     png_info.add_text("Software", "Memdex / FLUX 3 Klein (AI-generated image)")
@@ -145,7 +178,9 @@ def _encoded(image, lowres):
     return out.getvalue()
 
 
-def compose(data, caption, screen, font_file, *, lowres=False):
+def compose(
+    data, caption, screen, font_file, *, lowres=False, strength=DEFAULT_STRENGTH
+):
     if not 0 < len(data) < 4 << 20:
         raise ValueError("Unexpected image length")
     with Image.open(io.BytesIO(data), formats=["PNG"]) as source:
@@ -154,13 +189,14 @@ def compose(data, caption, screen, font_file, *, lowres=False):
         image = source.copy()
     screen(image)
     parts = [line.strip() for line in caption.splitlines() if line.strip()]
-    background = _encoded(image, lowres) if parts else None
+    strength = strength if lowres else 0
+    background = _encoded(image, strength) if parts else None
     draw = ImageDraw.Draw(image)
     if len(parts) > 1:
         _label(draw, parts.pop(0), True, font_file)
     if parts:
         _label(draw, " ".join(parts), False, font_file)
-    return Rendered(_encoded(image, lowres), background)
+    return Rendered(_encoded(image, strength), background)
 
 
 class Flux:
@@ -183,13 +219,18 @@ class Flux:
         self.active = None
         self.until = 0
 
-    def _choose(self, skip=None):
+    def _choose(self, skip=None, *, images=0):
         for client in self.clients:
             if client is skip:
                 continue
             try:
                 reply = client.get("/health", timeout=2).raise_for_status().json()
-                if reply.get("size") == SIDE and reply.get("available") is True:
+                supported = reply.get("max_images", 0)
+                if (
+                    reply.get("size") == SIDE
+                    and reply.get("available") is True
+                    and (not images or (type(supported) is int and supported >= images))
+                ):
                     return client
             except (httpx.HTTPError, ValueError, RuntimeError, AttributeError):
                 continue
@@ -197,11 +238,14 @@ class Flux:
 
     def _preferred(self):
         # Share the preferred healthy socket across all polling tabs.
-        if self.until <= time.monotonic() and self.check_lock.acquire(blocking=False):
+        if self.until <= time.monotonic() and self.check_lock.acquire(
+            blocking=self.active is None
+        ):
             try:
-                self.active = self._choose()
+                if self.until <= time.monotonic():
+                    self.active = self._choose()
+                    self.until = time.monotonic() + 4
             finally:
-                self.until = time.monotonic() + 4
                 self.check_lock.release()
         return self.active
 
@@ -209,12 +253,18 @@ class Flux:
     def available(self):
         return self._preferred() is not None
 
-    def _render(self, scene):
-        client = self.clients[0] if len(self.clients) == 1 else self._preferred()
+    def _render(self, scene, images):
+        body = {"prompt": scene}
+        if images:
+            # An older worker can ignore extra fields. Require explicit support.
+            client = self._choose(images=len(images))
+            body["images"] = [base64.b64encode(raw).decode("ascii") for raw in images]
+        else:
+            client = self.clients[0] if len(self.clients) == 1 else self._preferred()
         if client is None:
             raise httpx.ConnectError("No FLUX worker available")
         try:
-            return client.post("/render", json={"prompt": scene}).raise_for_status()
+            return client.post("/render", json=body).raise_for_status()
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.HTTPStatusError) as exc:
             # Only a failed connection or rejection before the worker took its
             # lock is safe to repeat. A 503 may mean inference already ran.
@@ -224,25 +274,45 @@ class Flux:
             ):
                 raise
             self.until = 0
-            other = self._choose(skip=client)
+            other = self._choose(skip=client, images=len(images))
             if other is None:
                 raise
-            return other.post("/render", json={"prompt": scene}).raise_for_status()
+            return other.post("/render", json=body).raise_for_status()
 
-    def __call__(self, prompt, caption, style):
+    def __call__(
+        self,
+        prompt,
+        caption,
+        style,
+        *,
+        custom_style="",
+        lowres_strength=DEFAULT_STRENGTH,
+        reference=None,
+        topic="",
+    ):
         validate_prompt(prompt, caption)
-        scene = (
-            f"{STYLES[style]}. Create an original family-friendly meme scene. "
-            f"{prompt}. All people fully clothed. Center the main subject with breathing room "
-            "above and below. Plain background at the top and bottom. No text, lettering, signage or watermark."
+        validate_prompt(custom_style, topic)
+        sokolov = generation_references.mentions_sokolov(prompt, caption, topic)
+        images = [generation_references.portrait()] if sokolov else []
+        if reference:
+            with Image.open(io.BytesIO(reference), formats=["JPEG"]) as image:
+                self.screen(image)
+            images.append(reference)
+        scene = build_scene(
+            prompt, style, custom_style, sokolov=sokolov, uploaded=bool(reference)
         )
         try:
-            response = self._render(scene)
+            response = self._render(scene, images)
         except httpx.HTTPError:
             self.until = 0
             raise
         return compose(
-            response.content, caption, self.screen, self.font, lowres=style == "lowres"
+            response.content,
+            caption,
+            self.screen,
+            self.font,
+            lowres=style == "lowres",
+            strength=lowres_strength,
         )
 
     def close(self):
