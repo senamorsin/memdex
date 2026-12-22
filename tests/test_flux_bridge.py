@@ -18,6 +18,7 @@ from PIL import Image, ImageChops
 from src import generation_references as refs
 from src.flux_bridge import (
     MODERATION_ERROR,
+    CapacityTimeout,
     Flux,
     Screen,
     build_scene,
@@ -131,6 +132,64 @@ class FluxTests(unittest.TestCase):
                     fallback.assert_not_called()
                     flux.screen.assert_not_called()
                 self.assertEqual(primary.call_count, 2)
+
+    def test_busy_primary_skipped_when_reserve_is_idle(self):
+        def worker(busy):
+            return httpx.Response(
+                200, json={"size": 768, "available": True, "busy": busy}
+            )
+
+        primary = Mock(return_value=worker(True))
+        reserve = Mock(side_effect=[worker(False), httpx.Response(200, content=png())])
+        flux = self.workers(primary, reserve)
+        self.assertTrue(flux.available)
+        flux("Кот", "", "comic")
+        self.assertEqual(primary.call_count, 1)
+        self.assertEqual(reserve.call_count, 2)
+
+    def test_both_busy_wait_then_recover_and_preserve_job(self):
+        idle = {"size": 768, "available": True, "busy": False}
+        busy = {**idle, "busy": True}
+        primary = Mock(
+            side_effect=[
+                httpx.Response(200, json=idle),
+                httpx.Response(429),
+                httpx.Response(200, json=busy),
+                httpx.Response(200, json=idle),
+                httpx.Response(200, content=png()),
+            ]
+        )
+        reserve = Mock(
+            side_effect=[
+                httpx.Response(200, json=idle),
+                httpx.Response(429),
+                httpx.Response(200, json=busy),
+            ]
+        )
+        flux = self.workers(primary, reserve)
+        with patch.object(flux.stopping, "wait", return_value=False) as wait:
+            flux("Кот", "", "comic")
+        self.assertEqual(wait.call_count, 2)
+        self.assertEqual(
+            primary.call_args_list[1].args[0].content, primary.call_args.args[0].content
+        )
+        self.assertFalse(flux.waiting)
+        flux.screen.assert_called_once()
+
+    def test_exhausted_busy_budget_never_spins(self):
+        primary = Mock(
+            side_effect=[
+                httpx.Response(200, json={"size": 768, "available": True}),
+                httpx.Response(429),
+            ]
+        )
+        reserve = Mock()
+        flux = self.workers(primary, reserve)
+        flux.wait_seconds = 0
+        with self.assertRaises(CapacityTimeout):
+            flux("Кот", "", "comic")
+        reserve.assert_not_called()
+        self.assertFalse(flux.waiting)
 
     def test_validate_prompt_and_caption(self):
         validate_prompt("Кот несёт ноутбук", "Вопросов нет?")

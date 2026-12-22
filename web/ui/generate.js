@@ -130,7 +130,8 @@ function preview() {
   view = 'waiting'
   const message = sending ? 'Отправляем задание…'
    : waitingForIdea ? 'Придумываем мем…'
-   : job.state === 'queued' ? 'В очереди · впереди ' + job.ahead : 'Рисуем мем…'
+   : job.state === 'queued' ? 'В очереди · впереди ' + job.ahead
+   : job.waiting ? 'Ждём свободную видеокарту…' : 'Рисуем мем…'
   if ($('#waiting h2').textContent !== message) $('#waiting h2').textContent = message
  } else if (selected) {
   view = 'result'

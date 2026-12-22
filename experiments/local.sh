@@ -29,7 +29,7 @@ if systemctl --user is-active --quiet memdex-web; then
     [[ "$(systemctl --user show memdex-web --value -p WorkingDirectory)" == "$PWD" ]]
     systemctl --user stop memdex-web
 fi
-systemd-run --user --collect --unit memdex-web --working-directory="$PWD" "${env_args[@]}" "$PWD"/experiments/serve.sh "$scope"
+systemd-run --user --collect --unit memdex-web --property=Restart=always --property=RestartSec=5s --working-directory="$PWD" "${env_args[@]}" "$PWD"/experiments/serve.sh "$scope"
 for i in {1..95};do
   if curl --max-time 2 --noproxy '*' -fs "http://127.0.0.1:8731/api/info" >results/web-info.tmp;then
     .venv/bin/python - "$scope" "$device" <<'PY'

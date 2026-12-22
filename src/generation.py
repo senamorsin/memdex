@@ -3,6 +3,7 @@
 import fcntl
 import io
 import json
+import logging
 import os
 import re
 import secrets
@@ -17,7 +18,13 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from PIL import Image
 
 from src import accounts, generation_references, meme_ideas
-from src.flux_bridge import MODERATION_ERROR, STYLES, Rendered, validate_prompt
+from src.flux_bridge import (
+    MODERATION_ERROR,
+    STYLES,
+    CapacityTimeout,
+    Rendered,
+    validate_prompt,
+)
 
 GRANTS = {3: 1, 5: 3, 7: 5, 8: 8, 10: 9, 11: 10}
 TTL = 24 * 3600
@@ -169,8 +176,7 @@ class Generation:
             "results": [],
         }
 
-    @staticmethod
-    def _status(db, uid, balance):
+    def _status(self, db, uid, balance):
         unlimited = db.execute(
             "SELECT 1 FROM generation_unlimited WHERE user_id=?", (uid,)
         ).fetchone()
@@ -217,6 +223,8 @@ class Generation:
                 "style": latest["style"],
                 "error": latest["error"],
                 "ahead": ahead,
+                "waiting": latest["state"] == "running"
+                and getattr(self.renderer, "waiting", False) is True,
             }
         return balance
 
@@ -350,11 +358,18 @@ class Generation:
             return
         except Exception as exc:  # noqa: BLE001 - any failed render releases its credit
             # Renderer errors can include the prompt or local server details.
+            logging.getLogger(__name__).warning(
+                "Render failed (%s, HTTP %s)",
+                type(exc).__name__,
+                getattr(getattr(exc, "response", None), "status_code", "-"),
+            )
             error = (
                 MODERATION_ERROR
                 if isinstance(exc, ValueError) and str(exc) == MODERATION_ERROR
                 else FAILED
             )
+            if isinstance(exc, CapacityTimeout):
+                error = "Не дождались свободной видеокарты. Попытка сохранена. Повторите позже."
 
         while not self.closed.is_set():
             try:

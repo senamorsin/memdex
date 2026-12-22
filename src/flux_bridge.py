@@ -269,7 +269,14 @@ def compose(
     return Rendered(_encoded(image, strength), background)
 
 
+class CapacityTimeout(RuntimeError):
+    """No worker accepted this request within the queue budget."""
+
+
 class Flux:
+    wait_seconds = 120
+    poll_seconds = 2
+
     def __init__(self, socket, fallback=None):
         self.font = font_path()
         if not self.font:
@@ -285,11 +292,14 @@ class Flux:
             for path in dict.fromkeys((socket, fallback))
             if path
         )
+        self.stopping = threading.Event()
+        self.waiting = False
         self.check_lock = threading.Lock()
         self.active = None
         self.until = 0
 
-    def _choose(self, skip=None, *, images=0):
+    def _choose(self, skip=None, *, images=0, idle_only=False):
+        busy = None
         for client in self.clients:
             if client is skip:
                 continue
@@ -301,10 +311,14 @@ class Flux:
                     and reply.get("available") is True
                     and (not images or (type(supported) is int and supported >= images))
                 ):
-                    return client
+                    # Busy workers are healthy but should lose to an idle peer.
+                    if reply.get("busy") is not True:
+                        return client
+                    if busy is None:
+                        busy = client
             except (httpx.HTTPError, ValueError, RuntimeError, AttributeError):
                 continue
-        return None
+        return None if idle_only else busy
 
     def _preferred(self):
         # Share the preferred healthy socket across all polling tabs.
@@ -333,21 +347,49 @@ class Flux:
             client = self.clients[0] if len(self.clients) == 1 else self._preferred()
         if client is None:
             raise httpx.ConnectError("No FLUX worker available")
+        # A 429 is emitted before the worker takes its render lock. A lost
+        # response, read timeout or 503 may mean inference already ran.
+        deadline = time.monotonic() + self.wait_seconds
+        first_attempt = True
         try:
-            return client.post("/render", json=body).raise_for_status()
-        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.HTTPStatusError) as exc:
-            # Only a failed connection or rejection before the worker took its
-            # lock is safe to repeat. A 503 may mean inference already ran.
-            if (
-                isinstance(exc, httpx.HTTPStatusError)
-                and exc.response.status_code != 429
-            ):
-                raise
-            self.until = 0
-            other = self._choose(skip=client, images=len(images))
-            if other is None:
-                raise
-            return other.post("/render", json=body).raise_for_status()
+            while not self.stopping.is_set():
+                self.waiting = False
+                try:
+                    return client.post("/render", json=body).raise_for_status()
+                except (
+                    httpx.ConnectError,
+                    httpx.ConnectTimeout,
+                    httpx.HTTPStatusError,
+                ) as exc:
+                    if (
+                        isinstance(exc, httpx.HTTPStatusError)
+                        and exc.response.status_code != 429
+                    ):
+                        raise
+                    self.until = 0
+                if time.monotonic() >= deadline:
+                    break
+                # One immediate failover, then wait for a healthy
+                # idle worker instead of replaying the POST in a tight loop.
+                self.waiting = True
+                if first_attempt:
+                    first_attempt = False
+                    peer = self._choose(skip=client, images=len(images), idle_only=True)
+                    if peer is not None:
+                        client = peer
+                        continue
+                while True:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0 or self.stopping.wait(
+                        min(remaining, self.poll_seconds)
+                    ):
+                        raise CapacityTimeout
+                    client = self._choose(images=len(images), idle_only=True)
+                    if client is not None:
+                        break
+            raise CapacityTimeout
+        finally:
+            self.waiting = False
 
     def __call__(
         self,
@@ -413,6 +455,7 @@ class Flux:
         )
 
     def close(self):
+        self.stopping.set()
         for client in self.clients:
             client.close()
 
