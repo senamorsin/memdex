@@ -28,6 +28,8 @@ from src import (
     final_catalogue,
     flux_bridge,
     generation,
+    personal_api,
+    personal_study,
     previews,
     watermark_filter,
 )
@@ -216,6 +218,7 @@ class Search(CatalogueData):
                 self.visual[mode] = (name, ids, mat, meta)
         if self.related is not None:
             self.related_index = {key: i for i, key in enumerate(self.related[0])}
+        self.personalizer = personal_api.index(self)
         self.hybrid = None
         profile = Path("experiments/fusion_frozen.json")
         if profile.exists() and self.reranker is not None and "mistral" in self.visual:
@@ -495,11 +498,14 @@ def accepts_gzip(request):
 
 
 def result_response(
-    engine, ids, ms, mode="auto", fallback=False, grid=False, compress=False, progress=None
+    engine, ids, ms, mode="auto", fallback=False, grid=False, compress=False, progress=None,
+    personalization=None,
 ):
     meta = {"ms": ms, "fallback": fallback}
     if progress is not None:
         meta["achievements"] = progress
+    if personalization is not None:
+        meta["personalization"] = personalization
     cards = getattr(engine, "grid" if grid else "cards", None)
     if cards is None or mode == "quality":
         return {**meta, "items": [engine.details(i, mode) for i in ids]}
@@ -512,6 +518,8 @@ def result_response(
         + b"]}"
     )
     headers = {"Cache-Control": "no-store", "Vary": "Accept-Encoding"}
+    if personalization is not None:
+        headers.update(accounts.PRIVATE)
     if compress and len(body) >= 1024:
         body = gzip.compress(body, compresslevel=1)
         headers["Content-Encoding"] = "gzip"
@@ -557,6 +565,9 @@ def editor_engine():
 @asynccontextmanager
 async def startup(app):
     app.state.accounts = accounts.Accounts()
+    app.state.personal_study = personal_study.Store(
+        app.state.accounts.path.with_name("personal-study.sqlite3")
+    )
     editor = editor_engine()
     app.state.search_log = SearchLog()
     app.state.search = Search(os.getenv("MEMDEX_SCOPE", "validation"))
@@ -587,6 +598,7 @@ async def startup(app):
 
 app = FastAPI(title="Memdex", lifespan=startup)
 app.include_router(accounts.router)
+app.include_router(personal_study.router)
 app.include_router(achievements.router)
 app.include_router(generation.router)
 app.include_router(editor_router)
@@ -656,6 +668,7 @@ def info(response: Response):
         "mistral": "mistral" in engine.visual,
         "image_upload": getattr(engine, "image_index", None) is not None,
         "similar": getattr(engine, "related", None) is not None,
+        "personalization": getattr(engine, "personalizer", None) is not None,
         "visual_profiles": {k: v[3]["method"] for k, v in engine.visual.items()},
         "examples": [engine.details(id) for id in ids],
     }
@@ -736,6 +749,18 @@ async def search(
     )
 
 
+def rank_query(engine, q, mode, k, emotion, arrived):
+    if mode == "quality" and "quality" not in engine.vec:
+        raise HTTPException(
+            400, "Поиск с Qwen3.5-2B доступен только на валидационной сотне."
+        )
+    if hasattr(engine, "adaptive"):
+        return engine.adaptive.search(q, mode, k, emotion, arrived)
+    if emotion is None:
+        return engine.search(q, mode, k), False
+    return engine.search(q, mode, k, emotion=emotion), False
+
+
 def run_search(engine, q, mode, k, origin, emotion, arrived, grid, compress,
                request=None, started_at=None):
     log = getattr(app.state, "search_log", None)
@@ -744,17 +769,7 @@ def run_search(engine, q, mode, k, origin, emotion, arrived, grid, compress,
     start = time.perf_counter()
     completed = None
     try:
-        if mode == "quality" and "quality" not in engine.vec:
-            raise HTTPException(
-                400, "Поиск с Qwen3.5-2B доступен только на валидационной сотне."
-            )
-        fallback = False
-        if hasattr(engine, "adaptive"):
-            ids, fallback = engine.adaptive.search(q, mode, k, emotion, arrived)
-        elif emotion is None:
-            ids = engine.search(q, mode, k)
-        else:
-            ids = engine.search(q, mode, k, emotion=emotion)
+        ids, fallback = rank_query(engine, q, mode, k, emotion, arrived)
         ms = round((time.perf_counter() - start) * 1000, 2)
         progress = search_progress(request, started_at, "search", q, ids)
         result = result_response(engine, ids, ms, mode, fallback, grid, compress, progress)
@@ -763,6 +778,40 @@ def run_search(engine, q, mode, k, origin, emotion, arrived, grid, compress,
     finally:
         if log is not None:
             log.finish(row, completed, round((time.perf_counter() - start) * 1000, 2))
+
+
+@app.post("/api/personalize")
+@app.post("/api/personalize/compare")
+async def personalize(request: Request, response: Response):
+    response.headers.update(accounts.PRIVATE)
+    arrived, started_at = time.perf_counter(), time.time()
+    options = await personal_api.parse(request)
+    engine = request.app.state.search
+    compare = request.url.path.endswith("/compare")
+    compress = accepts_gzip(request)
+
+    def lookup():
+        control, ids, fallback, meta = personal_api.rank(
+            request, options, compare, arrived, rank_query
+        )
+        ms = round((time.perf_counter() - arrived) * 1000, 2)
+        mode = "auto" if options.kind == "feed" else options.mode
+        if compare:
+            return {
+                "ms": ms, "fallback": fallback, "personalization": meta,
+                "control": personal_api.cards(engine, control, mode, options.grid),
+                "variant": personal_api.cards(engine, ids, mode, options.grid),
+            }
+        progress = None
+        if options.origin == "typed" and options.kind != "feed":
+            progress = search_progress(request, started_at, "search", options.q, ids)
+        return result_response(
+            engine, ids, ms, mode, fallback, options.grid, compress, progress, meta
+        )
+
+    return await anyio.to_thread.run_sync(
+        lookup, limiter=getattr(engine, "search_slots", None)
+    )
 
 
 @app.post("/api/search/image")

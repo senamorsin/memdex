@@ -5,6 +5,8 @@
 <link rel="stylesheet" href="/ui/common.css">
 <link rel="stylesheet" href="/ui/theme.css?v=1">
 <script src="/ui/theme.js?v=2"></script>
+<script defer src="/ui/study-events.js"></script>
+<script defer src="/ui/personal-experiments.js?v=1"></script>
 <style>
 body{margin:0 auto;width:min(1440px,94%)}
 header,nav,.line,.legend,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -83,7 +85,76 @@ footer{line-height:1.55;font-size:14px;color:#4b5750;max-width:950px;margin:20px
 :root[data-theme=dark] :is(.badge,.legend .pick::before){background:#203d68;color:#c8ddff}
 :root[data-theme=dark] th[aria-sort]:not([aria-sort=none]) button{color:#b4d2ff}
 </style>
+<link rel="stylesheet" href="/ui/personal-experiments.css?v=1">
 <header><a href="/" class="brand" aria-label="Memdex, к поиску"><img src="/ui/logo.svg" alt="">memdex</a><nav><button type="button" id="theme">Тема</button><a id="download" href="/api/experiments.csv">Скачать CSV</a><a href="/report.pdf" id="report">PDF-отчёт</a></nav></header>
+<nav class="lab-tabs" aria-label="Эксперименты">
+ <a href="#models" aria-current="page">Сравнение моделей</a>
+ <a href="#personalization">Персонализация</a>
+</nav>
+<section id="personalization" hidden aria-labelledby="study-title">
+ <h1 id="study-title">Сравните две выдачи</h1>
+ <p>Выберите подборку для себя. Алгоритмы и метрики откроются после ответа. Стороны выбираются случайно.</p>
+ <div class="study-panel">
+  <div class="study-status"><span id="study-library" role="status">Загружаем избранное…</span><a href="/?order=feed">Открыть рекомендации ↗</a></div>
+  <form id="pair-form">
+   <fieldset id="pair-fields" disabled>
+    <div class="pair-setup">
+     <label>Режим<select name="kind">
+      <option value="personal">Для меня</option>
+      <option value="discover">Открытия</option>
+      <option value="feed">Рекомендации</option>
+     </select></label>
+     <label id="study-query">Поисковый запрос<input name="query" type="search" placeholder="Например, когда завтра экзамен" maxlength="512" autocomplete="off" required></label>
+     <label id="study-emotion">Эмоция<select name="emotion"><option value="">Все эмоции</option></select></label>
+     <button type="submit" class="study-go">Сравнить выдачи →</button>
+    </div>
+    <p id="study-hint"></p>
+    <details class="study-tuning">
+     <summary>Настроить алгоритм</summary>
+     <div>
+      <label data-for="personal">Максимальный вес избранного <output id="study-weight">10%</output><input type="range" min="0" max="10" value="10" name="weight"></label>
+      <label data-for="personal" class="study-checkbox"><input type="checkbox" name="categories">Отдать 20% веса категориям</label>
+      <label data-for="discover feed">Вес релевантности в MMR <output id="study-diversity">80%</output><input type="range" min="70" max="100" step="10" value="80" name="diversity"></label>
+      <label data-for="feed">Групп интересов<select name="centers"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+     </div>
+    </details>
+   </fieldset>
+  </form>
+  <p id="pair-notice" role="status" hidden></p>
+ </div>
+ <div id="pair-area" hidden>
+  <div class="pair-head"><strong id="pair-left">Слева</strong><strong id="pair-right">Справа</strong></div>
+  <div class="pair-columns">
+   <div id="left-memes" role="group" aria-labelledby="pair-left"></div>
+   <div id="right-memes" role="group" aria-labelledby="pair-right"></div>
+  </div>
+  <form class="study-panel" id="pair-vote">
+   <fieldset id="pair-polls"></fieldset>
+   <button type="submit" class="study-go">Ответить и открыть метрики</button>
+   <p role="alert" id="pair-error" hidden></p>
+  </form>
+  <div class="study-panel" id="pair-outcome" hidden tabindex="-1">
+   <h2>Результат сравнения</h2>
+   <p id="pair-answer"></p>
+   <table id="pair-metrics" aria-label="Метрики сравнения">
+    <thead><tr><th>Метрика</th><th>Слева</th><th>Справа</th></tr></thead>
+    <tbody></tbody>
+   </table>
+   <p id="pair-shift"></p>
+   <small>Разнообразие показывает различия между изображениями. Повторы считаются по карточкам с известным шаблоном. Прочерк означает, что для расчёта не хватает данных.</small>
+   <a href="#personalization" id="pair-again">Сравнить ещё →</a>
+  </div>
+ </div>
+ <div class="study-panel" id="search-study">
+  <h2>Исследование поиска</h2>
+  <p>Можно отдельно поучаствовать в A/B-тесте. Если у вас есть избранное, в поиске «По смыслу» за этим браузером закрепится один вариант выдачи. Переключатель порядка будет скрыт.</p>
+  <p>Для сравнения записываются код участника, показы, позиции мемов, сохранения и время ответа. Выйти из теста можно здесь в любой момент.</p>
+  <button type="button" id="study-opt" disabled>Участвовать в тесте</button>
+  <span id="study-message" role="status"></span>
+ </div>
+ <dialog id="study-view" aria-label="Просмотр мема"><button type="button" aria-label="Закрыть">×</button><img alt=""></dialog>
+</section>
+<div id="models">
 <h1>Сравнение моделей</h1>
 <section id="fusion" hidden>
  <div class="head"><h2>Поиск по 5 000 мемов · <span id="part"></span></h2><a href="/">Попробовать поиск ↗</a></div>
@@ -119,6 +190,7 @@ footer{line-height:1.55;font-size:14px;color:#4b5750;max-width:950px;margin:20px
 <div class="scroller" tabindex="0" role="region" aria-label="Сравнение моделей"><table aria-describedby="legend"><thead><tr></tr></thead><tbody></tbody></table></div>
 <small>«Сбросить» открывает все 1 457 вариантов. Для сортировки нажмите на заголовок. Лимиты dev составляют 1 с на мем и 50 мс на запрос по p95. Qwen3.5-2B доступна на валидационной сотне. Полный каталог использует основной режим и Mistral.</small>
 <footer>В таблице из 1 457 вариантов поиск идёт по одной и той же сотне мемов. В среднее с одинаковым весом входят Hit@5, MRR@10, NDCG@10 и Recall@10. Метрики «Цель» учитывают только исходное изображение. Для остальных показателей допускается несколько подходящих ответов. Индекс — сумма времени стадий для одного мема. Задержка p95 измерена на тёплом поиске без HTTP. У смешанного поиска процент указывает долю надписи. Время подготовки вариантов BM25 с одинаковым текстом приведено один раз. В PDF отдельно рассмотрены реранжирование, пропуски блоков, CER и WER.</footer>
+</div>
 <script>
 const $=q=>document.querySelector(q)
 const labels={model:'Кодировщик',ocr:'OCR',vlm:'Описание',mode:'Поиск',quality:'Среднее',hit5:'Hit@5',mrr10:'MRR@10',ndcg10:'NDCG@10',recall10:'Recall@10',p95_ms:'p95, мс',index_ms:'Индекс, мс',target5:'Цель@5',hit1:'Hit@1',map10:'MAP@10',target10:'Цель@10',target_mrr:'MRR цели',p50_ms:'p50, мс'}
@@ -162,7 +234,7 @@ function update(){
   if(values.length)best[k]=fmt(k,k.endsWith('_ms')?Math.min(...values):Math.max(...values))
  }
  $('#count').textContent=list.length+' из '+rows.length+' вариантов'
- document.querySelectorAll('th').forEach((el,i)=>{
+ document.querySelectorAll('#models th').forEach((el,i)=>{
  const active=keys[i]===sort
  el.setAttribute('aria-sort',active?(direction===1?'ascending':'descending'):'none')
  el.firstChild.textContent=labels[keys[i]]+(active?(direction===1?' ↑':' ↓'):'')
@@ -201,7 +273,7 @@ function update(){
  }
  frag.append(tr)
  }
- $('tbody').replaceChildren(frag);$('.scroller').scrollTop=0
+ $('#models tbody').replaceChildren(frag);$('.scroller').scrollTop=0
 }
 function showFusion(s,split){
  $('#fusion').hidden=!s
@@ -230,7 +302,7 @@ function showFusion(s,split){
 }
 async function load(){
  const seq=++number,split=$('#split').value
- rows=[];$('tbody').replaceChildren();$('#count').textContent='Загружаем результаты…'
+ rows=[];$('#models tbody').replaceChildren();$('#count').textContent='Загружаем результаты…'
  try{
  const res=await fetch('/api/experiments?split='+split);if(!res.ok)throw Error()
  const d=await res.json();if(seq!==number)return;rows=d.rows;available=d.available
@@ -256,7 +328,7 @@ async function load(){
 for(const k of keys){
  const th=document.createElement('th'),b=document.createElement('button')
  b.onclick=()=>{direction=sort===k?-direction:(k.endsWith('_ms')||filters.includes(k)?1:-1);sort=k;update()}
- th.append(b);$('thead tr').append(th)
+ th.append(b);$('#models thead tr').append(th)
 }
 function reset(limits,top=false){
  $('#top').setAttribute('aria-pressed',top)
@@ -276,5 +348,10 @@ $('#pinned').onchange=()=>{if($('#pinned').checked){$('#top').setAttribute('aria
 $('#split').onchange=load;$('#delay').oninput=$('#cost').oninput=()=>{$('#pinned').checked=false;update()}
 if(new URLSearchParams(location.search).get('all')==='1')$('#pinned').checked=false
 if(new URLSearchParams(location.search).get('top')==='10'){$('#pinned').checked=false;$('#top').setAttribute('aria-pressed','true')}
-load()
+// Skip the full benchmark download when opening a blind comparison.
+function showModels() {
+ if (location.hash !== '#personalization' && !number) load()
+}
+window.addEventListener('hashchange',showModels)
+showModels()
 </script></html>

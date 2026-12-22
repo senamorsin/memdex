@@ -12,10 +12,12 @@
 <link rel="stylesheet" href="/ui/search.css?v=15">
 <link rel="stylesheet" href="/ui/account.css?v=5">
 <link rel="stylesheet" href="/ui/discover.css?v=6">
+<link rel="stylesheet" href="/ui/personalization.css?v=1">
 <link rel="stylesheet" href="/ui/cursor.css?v=1">
 <script defer src="/ui/cursor.js?v=1"></script>
 <script defer src="/ui/account.js?v=5"></script>
-<script defer src="/ui/search.js?v=24"></script>
+<script defer src="/ui/study-events.js"></script>
+<script defer src="/ui/search.js?v=25"></script>
 <script defer src="/ui/actions.js?v=3"></script>
 </head>
 <body class="home">
@@ -105,6 +107,15 @@
   <p id="query-notice">Команда сохраняет текстовые запросы, чтобы улучшать поиск. Не вводите личные данные.</p>
  </div>
  <div class="collection-bar">
+  <div id="preferences" hidden>
+   <div id="ordering" role="radiogroup" aria-label="Порядок результатов" aria-describedby="order-note">
+    <label title="Результаты по запросу"><input type="radio" name="order" value="normal" checked><span>Обычный</span></label>
+    <label title="Выше будут мемы, близкие к избранному"><input type="radio" name="order" value="personal"><span>Для меня</span></label>
+    <label title="Разные мемы по запросу без уже сохранённых"><input type="radio" name="order" value="discover"><span>Открытия</span></label>
+   </div>
+   <a id="recommendations" href="/?order=feed" title="Открыть ленту по избранному без запроса"><svg aria-hidden="true"><use href="#spark"/></svg>Рекомендации</a>
+  </div>
+  <p id="order-note" role="status" hidden></p>
   <div class="toolbar">
    <button id="photo-clear" type="button" aria-label="Убрать картинку из поиска" title="Убрать картинку из поиска" hidden><img alt=""><svg aria-hidden="true"><use href="#cross"/></svg></button>
    <div class="title">
@@ -130,6 +141,7 @@
  <footer>
   <span>Мемы 18+ и карточки на проверке скрыты. Возможна грубая лексика.</span>
   <a href="/experiments">Сравнение моделей</a>
+  <a id="compare-feed" href="/experiments#personalization" hidden>Сравнить выдачи</a>
   <a id="benchmark" href="/benchmark.pdf" hidden>Тест на 5 000 мемах · PDF</a>
   <div><a href="/report.pdf">Общий отчёт · PDF</a><a href="/docs">API</a></div>
  </footer>

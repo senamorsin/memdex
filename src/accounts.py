@@ -62,9 +62,16 @@ class Accounts:
                     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                     scope TEXT NOT NULL,
                     meme TEXT NOT NULL,
+                    saved_at INTEGER,
                     UNIQUE(user_id, scope, meme)
                 );
             """)
+            # Serialize migrations when two local processes share this file.
+            # Unknown save times stay NULL, including imports from older browsers.
+            db.execute("BEGIN IMMEDIATE")
+            columns = {r["name"] for r in db.execute("PRAGMA table_info(favorites)")}
+            if "saved_at" not in columns:
+                db.execute("ALTER TABLE favorites ADD COLUMN saved_at INTEGER")
 
     @contextmanager
     def connection(self):
@@ -228,7 +235,7 @@ def _authenticate(request, response, name, password, register):
     return _profile(request, {"id": user_id, "username": name})
 
 
-def _favorites(request, user_id, *, add=(), remove=None):
+def favorite_history(request, user_id, *, add=(), remove=None, saved_at=None):
     engine = request.app.state.search
     catalogue = engine.catalogue
     aliases = getattr(catalogue, "aliases", {})
@@ -236,9 +243,9 @@ def _favorites(request, user_id, *, add=(), remove=None):
     with request.app.state.accounts.connection() as db:
         if add:
             db.executemany(
-                """INSERT INTO favorites(user_id, scope, meme) VALUES (?, ?, ?)
+                """INSERT INTO favorites(user_id, scope, meme, saved_at) VALUES (?, ?, ?, ?)
                    ON CONFLICT(user_id, scope, meme) DO NOTHING""",
-                ((user_id, scope, key) for key in reversed(add)),
+                ((user_id, scope, key, saved_at) for key in reversed(add)),
             )
         if remove is not None:
             # A previously saved id may now be an alias after a catalogue refresh.
@@ -248,12 +255,20 @@ def _favorites(request, user_id, *, add=(), remove=None):
                 ((user_id, scope, key) for key in ids),
             )
         rows = db.execute(
-            """SELECT meme FROM favorites WHERE user_id = ? AND scope = ?
+            """SELECT meme, saved_at FROM favorites WHERE user_id = ? AND scope = ?
                ORDER BY id DESC""",
             (user_id, scope),
         )
-        keys = (aliases.get(row["meme"], row["meme"]) for row in rows)
-        return list(dict.fromkeys(key for key in keys if key in catalogue.items))
+        history = {}
+        for row in rows:
+            key = aliases.get(row["meme"], row["meme"])
+            if key in catalogue.items:
+                history.setdefault(key, row["saved_at"])
+        return history
+
+
+def _favorites(request, user_id, **changes):
+    return list(favorite_history(request, user_id, **changes))
 
 
 def _profile(request, user):
@@ -326,7 +341,11 @@ def favorite(request: Request, id: str):
     key = getattr(catalogue, "aliases", {}).get(id, id)
     if key not in catalogue.items:
         raise _error(404, "Мем не найден.")
-    change = {"add": [key]} if request.method == "PUT" else {"remove": key}
+    change = (
+        {"add": [key], "saved_at": int(time.time())}
+        if request.method == "PUT"
+        else {"remove": key}
+    )
     return {"favorites": _favorites(request, user_id, **change)}
 
 

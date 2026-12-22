@@ -18,6 +18,9 @@ const tagId = (key, value) => JSON.stringify([key, value])
 const publicCounts = new Map()
 let searchResults = [], resultPage = 0, filteredResults = [], searchKey = '', similar = ''
 let fastResults = false
+let ordering = 'normal', savedRevision = 0, searchStats = null, exposureRevision = 0
+const preferences = $('#preferences'), orderList = $('#ordering'), orderNote = $('#order-note')
+const orderChoices = [...document.querySelectorAll('input[name=order]')]
 let activeTag = null, total = 0, viewURL, libraryDirty = false, libraryIds = []
 let photo = null, photoId = ''
 const emotion = $('#emotion-filter'), filter = $('#facet-filter')
@@ -94,6 +97,58 @@ function setMode(requested) {
  if (currentExamples !== kind) showExamples(kind)
 }
 
+// Order is opt-in and separate from the query channel. Quoted and text-only
+// searches stay on the original endpoint, including during an experiment.
+function isQuote(q) {
+ return /"[^"]+"|«[^»]+»|“[^”]+”|„[^“]+“|‘[^’]+’|'[^']+'/.test(q)
+}
+function setOrdering(url, q, library) {
+ const requested = url.searchParams.get('order')
+ const enabled = info.personalization && !library && !photoId && !similar
+ const feed = enabled && requested === 'feed' && !q
+ const eligible = enabled && !feed && ['meaning','image'].includes(route) && !isQuote(q)
+ const variant = eligible && route === 'meaning' && saved.length ? window.memdexExperiment?.variant?.() : null
+ ordering = 'normal'
+ if (feed) ordering = 'feed'
+ else if (eligible) ordering = variant || (['personal','discover'].includes(requested) ? requested : 'normal')
+ for (const radio of orderChoices) radio.checked = radio.value === ordering
+ orderList.hidden = !eligible || !!variant
+ preferences.hidden = !enabled || feed
+ orderNote.textContent = ''
+ if (feed && saved.length) orderNote.textContent = 'По вашему избранному. Уже сохранённые мемы скрыты.'
+ else if (ordering === 'personal' && !variant) {
+  orderNote.textContent = saved.length ? 'Мемы, похожие на избранные, поднимаются выше.' :
+   'Пока порядок обычный. Сохраните мем в избранное, чтобы учесть его в поиске.'
+ } else if (ordering === 'discover') {
+  orderNote.textContent = 'Больше разных мемов по запросу. Уже сохранённые мемы скрыты.'
+ } else if (enabled && !eligible && !feed && ['personal','discover'].includes(requested)) {
+  orderNote.textContent = 'Для точного поиска сохраняем обычный порядок.'
+ }
+ orderNote.hidden = !orderNote.textContent
+}
+for (const radio of orderChoices) radio.onchange = () => {
+ if (!radio.checked || !info?.personalization || orderList.hidden) return
+ const url = new URL(viewURL)
+ if (radio.value === 'normal') url.searchParams.delete('order')
+ else url.searchParams.set('order', radio.value)
+ const submitted = url.searchParams.has('q')
+ if (submitted) url.searchParams.delete('page')
+ const draft = input.value
+ navigate(url, submitted ? 'switch' : 'navigation', !submitted)
+ input.value = draft
+ refreshInput()
+}
+$('#recommendations').onclick = e => {
+ if (!plainClick(e)) return
+ e.preventDefault()
+ navigate(new URL(e.currentTarget.href))
+}
+window.addEventListener('memdex:experiment', () => {
+ if (!viewURL || !info.personalization || dlg.open || showingSaved || showingRecent ||
+     route !== 'meaning' || ordering === 'feed' || photoId || similar) return
+ restore()
+})
+
 // Store only opaque IDs. Refetch public details before showing a saved or recent meme.
 const validId = id => typeof id === 'string' && /^(?:[a-zA-Z0-9]+|ext-[a-f0-9]{64})$/.test(id)
 function readIds(key) {
@@ -106,9 +161,23 @@ function readIds(key) {
 function writeIds(key, ids) {
  try {
   localStorage.setItem(key, JSON.stringify(ids))
+  return true
  } catch {
   window.memdexToast?.('Изменения сохранятся только до закрытия страницы')
+  return false
  }
+}
+// Guest saves predating this feature remain undated. The server owns account dates.
+function guestTimes(ids) {
+ try {
+  const all = JSON.parse(localStorage.getItem(storageKey + ':time'))
+  if (all) return Object.fromEntries(ids.filter(id => Number.isSafeInteger(all[id]) && all[id] > 0).map(id => [id, all[id]]))
+ } catch {}
+ return {}
+}
+function savedEvent(id, revision = exposureRevision) {
+ const detail = revision === exposureRevision ? {id} : {id,stale:true}
+ window.dispatchEvent(new CustomEvent('memdex:saved', {detail}))
 }
 function remember(id) {
  // Opening an item in this list must not change its neighbours while paging through it.
@@ -130,6 +199,7 @@ function syncSaved() {
  }
 }
 function updateLibrary(recentChanged = false) {
+ if (!recentChanged) savedRevision++
  syncSaved()
  if (recentChanged ? !showingRecent : !showingSaved) return
  if (dlg.open) libraryDirty = true
@@ -145,14 +215,19 @@ function setLibrary({user, favorites}) {
  saved = user ? favorites : readIds(storageKey)
  recentKey = 'memdex:recent:' + info.scope + (user ? ':' + user.id : '')
  recent = readIds(recentKey)
- if (changed) typedResults = []
+ if (changed) {
+  typedResults = []
+  savedRevision++
+  searchKey = ''
+ }
  return changed
 }
 window.addEventListener('memdex:account', event => {
  if (!storageKey) return
  const previous = saved
  const changed = setLibrary(event.detail)
- if (changed && (showingSaved || showingRecent)) {
+ if (changed && (showingSaved || showingRecent || ordering !== 'normal' ||
+     (info.personalization && route === 'meaning' && window.memdexExperiment?.variant?.()))) {
   if (dlg.open) {
    endDetail()
    history.replaceState({}, '', viewURL)
@@ -193,18 +268,21 @@ importSaved.onclick = async () => {
  await saveChange(() => account.write('/api/account/import', 'POST', {ids: guestFavorites()}))
  importSaved.disabled = false
 }
-function toggleSaved(id, undoIndex = null) {
+function toggleSaved(id, undoIndex = null, previousTime = null) {
  if (!validId(id)) return
- const owner = libraryOwner
- const offerUndo = index => window.memdexToast?.('Убрано из избранного', 'Вернуть', () => {
-  if (owner === libraryOwner) toggleSaved(id, index)
+ const owner = libraryOwner, revision = exposureRevision
+ const offerUndo = (index, time) => window.memdexToast?.('Убрано из избранного', 'Вернуть', () => {
+  if (owner === libraryOwner) toggleSaved(id, index, time)
  })
  if (owner) {
   return saveChange(async () => {
    const index = saved.indexOf(id)
    const remove = undoIndex === null && index >= 0
    const data = await account.write('/api/account/favorites/' + encodeURIComponent(id), remove ? 'DELETE' : 'PUT')
-   if (remove && libraryOwner === owner) offerUndo(index)
+   if (libraryOwner === owner) {
+    if (remove) offerUndo(index)
+    else if (index < 0 && undoIndex === null && data.favorites.includes(id)) savedEvent(id,revision)
+   }
    return data
   })
  }
@@ -212,9 +290,16 @@ function toggleSaved(id, undoIndex = null) {
  if (index < 0) saved.splice(undoIndex ?? 0, 0, id)
  else if (undoIndex === null) {
   saved.splice(index, 1)
-  offerUndo(index)
+  offerUndo(index, guestTimes([id])[id])
  }
- writeIds(storageKey, saved)
+ if (writeIds(storageKey, saved)) {
+  const times = guestTimes(saved)
+  if (index < 0 && undoIndex === null) {
+   times[id] = Math.floor(Date.now() / 1000)
+   savedEvent(id)
+  } else if (index < 0 && previousTime) times[id] = previousTime
+  writeIds(storageKey + ':time', times)
+ }
  updateLibrary()
 }
 $('#clear-recent').onclick = () => {
@@ -270,7 +355,16 @@ async function loadLibrary(limit, signal, reset = false, detailTicket = null) {
   if (!libraryDirty) {
    if (showingSaved) saved = [...resolved]
    else recent = [...resolved]
-   if (!showingSaved || !libraryOwner) writeIds(showingSaved ? storageKey : recentKey, resolved)
+   if (!showingSaved) writeIds(recentKey, resolved)
+   else if (!libraryOwner && writeIds(storageKey, resolved)) {
+    const dates = guestTimes(ids), merged = {}
+    for (const id of ids) {
+     const key = aliases.get(id) || id
+     if (dates[id]) merged[key] = Math.max(merged[key] || 0, dates[id])
+    }
+    writeIds(storageKey + ':time',merged)
+    savedRevision++
+   }
   }
  }
  const size = libraryIds.length
@@ -651,6 +745,16 @@ function updateFilters() {
  }
  setTags([...tags.values()].filter(t => t.count < searchResults.length || tagId(t.key, t.value) === selected), true)
 }
+function reportExposure(stats, rows, offset) {
+ const ticket = ++exposureRevision, {started, ...detail} = stats
+ const eligible = !!info.personalization && !!saved.length && !!stats.query && route === 'meaning' && !isQuote(stats.query) &&
+  !photoId && !similar && !activeTag && ['normal','personal'].includes(stats.kind)
+ requestAnimationFrame(() => {
+  if (ticket !== exposureRevision) return
+  const elapsed = started == null ? 0 : performance.now() - started
+  window.dispatchEvent(new CustomEvent('memdex:exposure', {detail:{...detail,offset,items:rows,eligible,elapsed}}))
+ })
+}
 function renderPage() {
  filteredResults = searchResults
  if (filter.value) {
@@ -661,11 +765,15 @@ function renderPage() {
  const pages = Math.ceil(total / pageSize)
  resultPage = Math.max(0, Math.min(resultPage, pages - 1))
  const start = resultPage * pageSize
- $('main .toolbar h2').textContent = similar || photoId ? 'Похожие мемы' : 'Результаты'
+ $('main .toolbar h2').textContent = similar || photoId ? 'Похожие мемы' : ordering === 'feed' ? 'Рекомендации' : 'Результаты'
  $('#fallback').hidden = !fastResults
  note.textContent = total ? (start + 1) + '–' + Math.min(start + pageSize, total) + ' из ' + total : 'Нет совпадений'
  render(filteredResults.slice(start, start + pageSize), true)
  updatePager(pages)
+ if (searchStats && !photoId && !similar) {
+  reportExposure(searchStats, items, start)
+  searchStats = {...searchStats, cached:true, origin:'navigation', started:null}
+ }
 }
 function updatePager(pages) {
  $('#pagination').hidden = pages <= 1
@@ -718,7 +826,7 @@ function resetTags(url) {
 filter.onchange = () => {
  const url = new URL(viewURL)
  resetTags(url)
- if (!url.searchParams.has('q') && !similar && !photoId && emotion.value) {
+ if (!url.searchParams.has('q') && !similar && !photoId && ordering !== 'feed' && emotion.value) {
   const tag = info.tag_options.find(t => tagId(t.key, t.value) === filter.value)
   // Old servers can only browse one tag at a time.
   if (filter.value && !tag?.emotion_counts) url.searchParams.delete('emotion')
@@ -733,7 +841,7 @@ filter.onchange = () => {
 }
 emotion.onchange = () => {
  const url = new URL(viewURL)
- if (activeTag?.emotion_counts || url.searchParams.has('q') || similar || photoId) url.searchParams.delete('page')
+ if (activeTag?.emotion_counts || url.searchParams.has('q') || similar || photoId || ordering === 'feed') url.searchParams.delete('page')
  else resetTags(url)
  if (emotion.value) url.searchParams.set('emotion', emotion.value)
  else url.searchParams.delete('emotion')
@@ -779,10 +887,11 @@ function navigate(url, origin = 'navigation', replace = false, toolbar = false) 
  if (url.href !== location.href) {
   savePosition()
   const state = {}
-  if (url.hash || url.searchParams.has('similar')) {
+  if (url.hash || url.searchParams.has('similar') || url.searchParams.get('order') === 'feed') {
    const sameList = url.hash && (showingSaved || showingRecent)
    const sameSimilar = !url.hash && !showingSaved && !showingRecent && similar && url.searchParams.get('similar') === similar
-   const parent = sameList || sameSimilar ? history.state : null
+   const sameFeed = !url.hash && ordering === 'feed' && url.searchParams.get('order') === 'feed'
+   const parent = sameList || sameSimilar || sameFeed ? history.state : null
    state.backTo = parent?.backTo || location.href
    state.steps = (parent?.steps || 0) + (replace ? 0 : 1)
   }
@@ -833,6 +942,8 @@ function go(query = '', origin = 'navigation', replace = false) {
  const url = new URL('/', location.origin)
  if (query) url.searchParams.set('q', query)
  if (route !== 'meaning') url.searchParams.set('mode', route)
+ const requested = viewURL?.searchParams.get('order')
+ if (['personal','discover'].includes(requested)) url.searchParams.set('order', requested)
  if (emotion.value) url.searchParams.set('emotion', emotion.value)
  navigate(url, origin, replace)
 }
@@ -885,11 +996,15 @@ photoFile.onchange = async () => {
 }
 async function get(path, signal, body, owner) {
  const headers = owner ? {'X-Memdex':'1', 'X-Memdex-User': String(owner)} : {}
+ if (typeof body === 'string') {
+  headers['Content-Type'] = 'application/json'
+  headers['X-Memdex'] = '1'
+ }
  const reply = await fetch(path, {signal, headers, cache:'no-store', referrerPolicy:'origin', method:body ? 'POST' : 'GET', body})
  if (!reply.ok) throw Object.assign(Error(reply.status), {status:reply.status})
  return reply.json()
 }
-async function search(q, origin, signal) {
+async function search(q, origin, signal, started) {
  const params = new URLSearchParams({k:resultCount, grid:1})
  if (similar) params.set('id', similar)
  else if (!photoId) {
@@ -898,11 +1013,27 @@ async function search(q, origin, signal) {
  }
  if (emotion.value) params.set('emotion', emotion.value)
  const path = (similar ? '/api/similar?' : photoId ? '/api/search/image?' : '/api/search?') + params
- const key = photoId ? path + '#' + photoId : path
+ const personalized = ordering !== 'normal'
+ const key = personalized ? [path,ordering,libraryOwner,savedRevision,Math.floor(Date.now()/86400000)].join('|') :
+  photoId ? path + '#' + photoId : path
  // Paging and filtering should not reissue the same search or log new queries.
- if (key !== searchKey || origin !== 'navigation') {
+ const cached = key === searchKey && origin === 'navigation'
+ if (!cached) {
   const owner = ['typed', 'similar', 'photo'].includes(origin) ? libraryOwner : null
-  const data = photoId ? await get(path, signal, photo.body, owner) : await get(similar ? path : path + '&origin=' + origin, signal, null, owner)
+  let data
+  if (personalized) {
+   const payload = {
+    kind:ordering, q, mode:ordering === 'feed' ? 'auto' : searchMode,
+    emotion:emotion.value || null, k:resultCount, grid:true, origin
+   }
+   if (!libraryOwner) {
+    payload.saved = saved.slice(0, 50000)
+    payload.times = guestTimes(payload.saved)
+   }
+   data = await get('/api/personalize', signal, JSON.stringify(payload), libraryOwner)
+  } else {
+   data = photoId ? await get(path, signal, photo.body, owner) : await get(similar ? path : path + '&origin=' + origin, signal, null, owner)
+  }
   signal.throwIfAborted()
   typedResults = []
   if (owner && owner === libraryOwner) {
@@ -913,6 +1044,10 @@ async function search(q, origin, signal) {
   }
   searchKey = key
   fastResults = data.fallback === true
+  searchStats = {
+   kind:ordering, ms:data.ms, fallback:fastResults, query:q, mode:ordering === 'feed' ? 'auto' : searchMode,
+   used:data.personalization?.used, applied:data.personalization?.applied
+  }
   searchResults = data.items.slice(0, resultCount)
   for (const card of searchResults) {
    if (card.image) continue
@@ -921,6 +1056,10 @@ async function search(q, origin, signal) {
    card.thumbnail = '/thumbnail/' + id
   }
  }
+ if (ordering === 'personal' && !orderList.hidden && saved.length && !searchStats.used) {
+  orderNote.textContent = 'Для этих сохранений пока нет данных. Показан обычный порядок.'
+ }
+ searchStats = {...searchStats, origin, started, cached}
  updateFilters()
  renderPage()
  if (total) return
@@ -929,6 +1068,12 @@ async function search(q, origin, signal) {
    filter.value = ''
    filter.onchange()
   })
+ } else if (ordering === 'feed' && !searchStats.used) {
+  orderNote.hidden = true
+  $('#back').hidden = true
+  empty('Лента по вашему избранному', saved.length ?
+   'Пока не удалось подобрать мемы. Попробуйте сохранить другие.' :
+   'Нажмите на сердце рядом с понравившимся мемом. Здесь появятся рекомендации.', 'К поиску', returnToSearch)
  } else if (emotion.value) {
   empty('С этой эмоцией ничего не нашлось', 'Попробуйте убрать фильтр.', 'Все эмоции', () => {
    emotion.value = ''
@@ -938,6 +1083,11 @@ async function search(q, origin, signal) {
   empty('Похожих мемов пока нет', 'Попробуйте другую картинку.', 'Выбрать картинку', photoPick.onclick)
  } else if (similar) {
   empty('Похожих мемов пока нет', 'Выберите другой мем.', 'Вернуться', returnToSearch)
+ } else if (ordering === 'feed') {
+  $('#back').hidden = true
+  empty('Пока нет новых рекомендаций', 'Попробуйте сохранить ещё несколько мемов.', 'К поиску', returnToSearch)
+ } else if (ordering === 'discover') {
+  empty('Нет новых мемов по запросу', 'Поищите другую тему или верните в выдачу избранное.', 'Обычный поиск', () => orderChoices[0].click())
  } else if (route === 'meaning') {
   empty('Ничего не нашлось', 'Попробуйте другие слова.', 'Изменить запрос', () => {
    input.focus()
@@ -965,6 +1115,8 @@ function restorePosition(top, ticket, focusId) {
 }
 async function restore(origin = 'navigation', top = null, focusId = null) {
  if (!info) { pendingOrigin = origin; return }
+ exposureRevision++
+ window.dispatchEvent(new Event('memdex:results-change'))
  const ticket = ++seq
  controller?.abort()
  controller = new AbortController()
@@ -981,9 +1133,10 @@ async function restore(origin = 'navigation', top = null, focusId = null) {
  const library = showingSaved || showingRecent
  similar = !library && !q && validId(url.searchParams.get('similar')) ? url.searchParams.get('similar') : ''
  photoId = !library && !q && !similar && info.image_upload ? url.searchParams.get('photo') || '' : ''
+ setOrdering(url, q, library)
  photoClear.hidden = !photoId || photo?.id !== photoId
  if (!photoClear.hidden) $('#photo-clear img').src = photo.preview
- const hasQuery = q || similar || photoId
+ const hasQuery = q || similar || photoId || ordering === 'feed'
  if (library || !q) typedResults = []
  filteredResults = []
  activeTag = null
@@ -1003,34 +1156,42 @@ async function restore(origin = 'navigation', top = null, focusId = null) {
  else $('#home-link').setAttribute('aria-current', 'page')
  $('#back').href = history.state?.backTo || (library ? url.pathname + url.search : '/')
  $('.intro').hidden = library
- $('#back').hidden = !library && !similar
+ $('#back').hidden = !library && !similar && ordering !== 'feed'
  $('#fallback').hidden = true
  $('#empty').hidden = $('#more').hidden = $('#filters').hidden = $('#pagination').hidden = $('#clear-recent').hidden = true
  // Preserve an unfinished query in the hidden input while visiting the library.
  if (!sameSearch || !(library || wasLibrary)) input.value = q
  refreshInput()
- $('.toolbar h2').textContent = showingSaved ? 'Избранное' : showingRecent ? 'Недавние' : similar || photoId ? 'Похожие мемы' : q ? 'Результаты' : 'По тегу'
+ $('.toolbar h2').textContent = showingSaved ? 'Избранное' : showingRecent ? 'Недавние' : similar || photoId ? 'Похожие мемы' : ordering === 'feed' ? 'Рекомендации' : q ? 'Результаты' : 'По тегу'
  render([])
  grid.setAttribute('aria-busy', 'true')
  note.textContent = library ? 'Загружаем…' : hasQuery || tag || emotion.value ? 'Ищем…' : ''
  const slow = setTimeout(() => {
   if (ticket === seq && hasQuery && !library) note.textContent = 'Сравниваем мемы…'
  }, 1300)
+ const started = performance.now()
  try {
   if (library) await loadLibrary(Math.max(pageSize, loaded), signal, true)
   else if (photoId && photo?.id !== photoId) {
    note.textContent = ''
    empty('Выберите картинку снова', 'После обновления страницы картинка не сохраняется.', 'Выбрать картинку', photoPick.onclick)
   }
-  else if (hasQuery) await search(q, origin, signal)
+  else if (hasQuery) await search(q, origin, signal, started)
   else await tagGallery(options, signal)
   if (ticket !== seq) return
   restorePosition(top, ticket, focusId)
   if (validId(id)) await show(items.findIndex(r => r.id === id), id)
  } catch (error) {
   if (ticket !== seq || error.name === 'AbortError') return
+  if (!library && !photoId && !similar && (q || ordering === 'feed')) {
+   reportExposure({started, origin, mode:searchMode, query:q, kind:ordering, error:true, fallback:false, cached:false, ms:0}, [], 0)
+  }
   note.textContent = ''
-  if (photoId && [400, 413, 415, 422].includes(error.status)) empty('Не удалось прочитать картинку', 'Попробуйте другой JPEG, PNG или WebP.', 'Выбрать картинку', photoPick.onclick)
+  if (ordering !== 'normal' && [401,409].includes(error.status)) {
+   refreshAccount()
+   empty('Аккаунт изменился','Проверьте его и повторите поиск.','Повторить', () => restore('retry'))
+  }
+  else if (photoId && [400, 413, 415, 422].includes(error.status)) empty('Не удалось прочитать картинку', 'Попробуйте другой JPEG, PNG или WebP.', 'Выбрать картинку', photoPick.onclick)
   else if (similar && error.status === 404) empty('Мем больше недоступен', 'Выберите другой мем.', 'Вернуться', returnToSearch)
   else empty('Не удалось загрузить мемы','Попробуйте ещё раз.','Повторить', () => restore('retry'))
  } finally { clearTimeout(slow) }
@@ -1063,7 +1224,7 @@ for (const radio of modes) radio.onchange = () => {
  const draft = input.value
  route = radio.value
  // A mode change may repeat the last submitted query, never submit a draft.
- if (photoId) go('', 'switch')
+ if (photoId || ordering === 'feed') go('', 'switch')
  else {
   const url = new URL(viewURL)
   if (route === 'meaning') url.searchParams.delete('mode')
@@ -1090,6 +1251,7 @@ window.addEventListener('popstate', () => {
 async function start() {
  const [metadata, profile] = await Promise.all([get('/api/info'), account?.init()])
  info = metadata
+ $('#compare-feed').hidden = !info.personalization
  $('#create-meme').hidden = $('#editor').hidden = $('#edit-meme').hidden = $('#replace-picture').hidden = !!info.test_instance
  photoPick.hidden = !info.image_upload
  for (const t of info.tag_options || []) publicCounts.set(tagId(t.key, t.value), t.count)
