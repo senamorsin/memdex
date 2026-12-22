@@ -21,6 +21,7 @@ from src.flux_bridge import MODERATION_ERROR, STYLES, Rendered, validate_prompt
 
 GRANTS = {3: 1, 5: 3, 7: 5, 8: 8, 10: 9, 11: 10}
 TTL = 24 * 3600
+MAX_TEXT_BYTES = 12 * 1024
 FAILED = "Не удалось создать мем. Попытка сохранена."
 INTERRUPTED = "Генерация прервалась. Попытка сохранена."
 PENDING = "state IN ('queued', 'running')"
@@ -227,7 +228,7 @@ class Generation:
             db.execute("BEGIN")
             return self._status(db, uid, balance)
 
-    def idea(self, uid, topic):
+    def idea(self, uid, topic, previous=None):
         balance = self.status(uid)
         if not balance["unlimited"] and not balance["remaining"]:
             raise accounts._error(403, "Нет доступных генераций.")
@@ -239,7 +240,7 @@ class Generation:
             self.drafting.add(uid)
         try:
             validate_prompt(topic, "")
-            draft = meme_ideas.draft(topic)
+            draft = meme_ideas.draft(topic, previous=previous)
             validate_prompt(draft["prompt"], draft["caption"])
             return draft
         except ValueError:
@@ -284,9 +285,18 @@ class Generation:
                         "Очередь заполнена. Попробуйте позже.",
                         headers={**accounts.PRIVATE, "Retry-After": "30"},
                     )
-                db.execute(
-                    "DELETE FROM generations WHERE user_id=? AND state='failed'", (uid,)
-                )
+                previous = status["job"]
+                if previous and previous["state"] == "failed":
+                    # Preserve keyed receipts across subsequent submissions. A
+                    # delayed retry must never reserve another generation.
+                    db.execute(
+                        "DELETE FROM generations WHERE id=? AND request_id IS NULL",
+                        (previous["id"],),
+                    )
+                    db.execute(
+                        "UPDATE generations SET source_id=NULL, style=NULL, error=NULL WHERE id=?",
+                        (previous["id"],),
+                    )
                 key = secrets.token_urlsafe(24)
                 if style == "random":
                     style = secrets.choice(tuple(STYLES))
@@ -390,15 +400,18 @@ def status(request: Request):
 
 async def _payload(request: Request):
     # Bound input and keep the raw description out of validation responses.
-    body = await accounts._body(request, generation_references.MAX_BASE64 + 12 * 1024)
+    body = await accounts._body(
+        request, generation_references.MAX_BASE64 + MAX_TEXT_BYTES
+    )
     text_fields = {k: v for k, v in body.items() if k != "reference"}
-    if len(json.dumps(text_fields)) > 12 * 1024:
+    if len(json.dumps(text_fields)) > MAX_TEXT_BYTES:
         raise accounts._error(413, "Слишком большой запрос.")
     return body
 
 
 async def _idea_payload(request: Request):
-    return await accounts._body(request, 2048)
+    # A previous scene and caption can contain up to 600 JSON-escaped characters.
+    return await accounts._body(request, MAX_TEXT_BYTES)
 
 
 @router.post("/idea")
@@ -415,7 +428,7 @@ def idea(
         or not topic.isprintable()
     ):
         raise accounts._error(422, "Введите тему длиной до 80 символов.")
-    return request.app.state.generation.idea(uid, topic.strip())
+    return request.app.state.generation.idea(uid, topic.strip(), body.get("previous"))
 
 
 @router.post("", status_code=202)
@@ -429,6 +442,7 @@ def create(
     style = body.get("style", "custom")
     custom_style = body.get("custom_style", "")
     topic = body.get("topic", "")
+    pose_from_reference = body.get("pose_from_reference", False)
     source_id = body.get("source_id")
     if not isinstance(prompt, str) or len(prompt) > 400 or len(prompt.strip()) < 3:
         raise accounts._error(422, "Описание должно содержать от 3 до 400 символов.")
@@ -446,7 +460,20 @@ def create(
         raise accounts._error(422, "Опишите свой стиль в пределах 100 символов.")
     if not isinstance(topic, str) or len(topic) > 80:
         raise accounts._error(422, "Слишком длинная тема.")
+    try:
+        pose = generation_references.validate_pose(
+            body.get("pose", ""),
+            pose_from_reference,
+            sokolov=generation_references.mentions_sokolov(prompt, caption, topic),
+            uploaded=bool(body.get("reference")),
+        )
+    except ValueError as exc:
+        raise accounts._error(422, str(exc)) from None
     options = {}
+    if pose:
+        options["pose"] = pose
+    if pose_from_reference:
+        options["pose_from_reference"] = True
     if custom_style.strip():
         options["custom_style"] = custom_style.strip()
     if topic.strip():
@@ -481,6 +508,8 @@ def create(
         validate_prompt(prompt, caption)
         if custom_style or topic:
             validate_prompt(custom_style, topic)
+        if pose:
+            validate_prompt(pose, "")
     except ValueError:
         raise accounts._error(422, MODERATION_ERROR) from None
     if "reference" in body:

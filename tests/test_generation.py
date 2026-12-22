@@ -1,6 +1,7 @@
 """Exercise the real account/session DB and queue without a GPU or a catalogue."""
 
 import base64
+import json
 import secrets
 import tempfile
 import threading
@@ -248,9 +249,16 @@ class GenerationTests(unittest.TestCase):
                 self.assertEqual(idea(topic).status_code, 422)
             model.assert_not_called()
             draft = idea(" ИИ ")
-            model.assert_called_once_with("ИИ")
+            model.assert_called_once_with("ИИ", previous=None)
             self.assertEqual(draft.json(), {"prompt": PROMPT, "caption": CAPTION})
             self.assertEqual(draft.headers["cache-control"], "private, no-store")
+            variant = self.client.post(
+                API + "/idea",
+                headers=self.headers[1],
+                json={"topic": "ИИ", "previous": draft.json()},
+            )
+            self.assertEqual(variant.status_code, 200)
+            model.assert_called_with("ИИ", previous=draft.json())
             self.assertEqual(self.status()["remaining"], 1)
             self.assertIsNone(self.status()["job"])
             model.side_effect = RuntimeError(PROMPT)
@@ -267,7 +275,7 @@ class GenerationTests(unittest.TestCase):
         arrived = threading.Barrier(3)
         release = threading.Event()
 
-        def hold(topic):
+        def hold(topic, *, previous=None):
             arrived.wait(5)
             release.wait(5)
             return {"prompt": PROMPT, "caption": CAPTION}
@@ -288,6 +296,25 @@ class GenerationTests(unittest.TestCase):
                 release.set()
             for job in jobs:
                 self.assertEqual(job.result()["caption"], CAPTION)
+
+    def test_previous_idea_fits_when_json_escapes_russian_text(self):
+        self.earn(3)
+        previous = {
+            "prompt": ("Дружелюбный котёнок танцует " * 12).strip(),
+            "caption": "Праздничное настроение включается после горячего кофе с молоком.",
+        }
+        with patch.object(
+            generation.meme_ideas,
+            "draft",
+            return_value={"prompt": PROMPT, "caption": CAPTION},
+        ) as model:
+            response = self.client.post(
+                API + "/idea",
+                headers=self.headers[1],
+                content=json.dumps({"topic": "Кофе", "previous": previous}),
+            )
+        self.assertEqual(response.status_code, 200)
+        model.assert_called_once_with("Кофе", previous=previous)
 
     def test_random_is_resolved_once_and_remembered_on_retries(self):
         self.earn(3)
@@ -348,6 +375,44 @@ class GenerationTests(unittest.TestCase):
         self.assertEqual(self.submit(style="custom").status_code, 202)
         self.assertEqual(self.wait("done")["remaining"], 0)
         self.renderer.assert_called_with(PROMPT, "", "custom")
+
+    def test_sokolov_pose_checked_before_reservation_and_only_sent_to_renderer(self):
+        self.earn(5)
+        scene = "Соколов в аудитории"
+        upload = base64.b64encode(PNG).decode()
+        for bad in (
+            {"pose": None},
+            {"pose": "п" * 161},
+            {"pose": "руки\nвверх"},
+            {"pose": "nude"},
+            {"pose": "сидит", "prompt": "Кот"},
+            {"pose_from_reference": 1, "reference": upload},
+            {"pose_from_reference": True},
+            {"pose_from_reference": True, "reference": upload, "pose": "сидит"},
+            {"pose_from_reference": True, "reference": upload, "prompt": "Кот"},
+        ):
+            with self.subTest(bad=bad):
+                response = self.submit(**{"prompt": scene, **bad})
+                self.assertEqual(response.status_code, 422)
+        self.renderer.assert_not_called()
+        self.assertEqual(self.status()["remaining"], 3)
+        self.assertIsNone(self.status()["job"])
+        pose = "Скрестил руки на груди"
+        self.assertEqual(self.submit(prompt=scene, pose=" " + pose).status_code, 202)
+        done = self.wait("done")
+        self.assertNotIn(pose, str(done))
+        self.renderer.assert_called_once_with(scene, "", "comic", pose=pose)
+        self.assertEqual(
+            self.submit(
+                topic="О Соколове", pose_from_reference=True, reference=upload
+            ).status_code,
+            202,
+        )
+        self.assertEqual(self.wait("done")["remaining"], 1)
+        opts = self.renderer.call_args.kwargs
+        self.assertTrue(opts["pose_from_reference"])
+        self.assertTrue(opts["reference"].startswith(b"\xff\xd8"))
+        self.assertNotIn("pose", opts)
 
     def test_fifo_capacity_and_account_reservations(self):
         release = self.hold_worker()
@@ -414,6 +479,25 @@ class GenerationTests(unittest.TestCase):
         ) as other:
             self.assertTrue(other.status(1)["available"])
             self.assertEqual(other.status(1)["remaining"], 0)
+
+    def test_replay_of_replaced_failed_job_does_not_spend_a_credit(self):
+        self.earn(5)
+        key = {"Idempotency-Key": str(uuid4())}
+        self.renderer.side_effect = [RuntimeError(), PNG]
+        failed = self.submit(headers=key, source_id="x").json()["job"]
+        self.assertEqual(self.wait("failed")["remaining"], 3)
+        self.assertEqual(self.submit().status_code, 202)
+        done = self.wait("done")
+        self.start(self.renderer)
+        replay = self.submit(headers=key, source_id="x")
+        self.assertEqual(replay.status_code, 202)
+        self.assertEqual(replay.json(), done)
+        self.assertEqual(self.renderer.call_count, 2)
+        with self.accounts.connection() as db:
+            receipt = db.execute(
+                "SELECT source_id FROM generations WHERE id=?", (failed["id"],)
+            ).fetchone()
+            self.assertIsNone(receipt["source_id"])
 
     def test_shutdown_refunds_running_and_queued_work_and_ignores_late_results(self):
         self.start(self.renderer, workers=2)

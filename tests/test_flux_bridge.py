@@ -318,7 +318,10 @@ class FluxTests(unittest.TestCase):
         )
         flux = self.workers(primary, secondary)
         photo = refs.decode_upload(base64.b64encode(png(128)).decode())
-        with patch.object(refs, "portrait", return_value=b"portrait") as portrait:
+        with (
+            patch.object(refs, "face_portrait", return_value=b"portrait") as portrait,
+            patch("src.local_llm.complete", return_value={"camera": "", "pose": ""}),
+        ):
             flux(
                 "Преподаватель читает лекцию",
                 "",
@@ -334,8 +337,218 @@ class FluxTests(unittest.TestCase):
             [base64.b64decode(v) for v in body["images"]], [b"portrait", photo]
         )
         self.assertIn("Evgeny Sokolov", body["prompt"])
+        self.assertIn("image 2 for the requested scene details", body["prompt"])
         self.assertNotIn("family", body["prompt"])
         self.assertEqual(flux.screen.call_count, 2)
+
+    def test_sokolov_pose_uses_the_face_and_keeps_caption_private(self):
+        primary = Mock(
+            side_effect=[
+                httpx.Response(
+                    200, json={"size": 768, "available": True, "max_images": 1}
+                ),
+                httpx.Response(200, content=png()),
+            ]
+        )
+        flux = self.workers(primary, Mock())
+        pose = "Поднял обе руки над головой"
+        with (
+            patch.object(refs, "face_portrait", return_value=b"face"),
+            patch("src.flux_bridge._label"),
+            patch("src.local_llm.complete", return_value=None) as translate,
+        ):
+            flux("В аудитории", "Вопрос к Соколову", "photo", pose=pose)
+        self.assertEqual(translate.call_args.args[1], pose)
+        body = json.loads(primary.call_args.args[0].content)
+        self.assertEqual([base64.b64decode(v) for v in body["images"]], [b"face"])
+        scene = body["prompt"]
+        self.assertIn("identity only", scene)
+        self.assertLess(scene.index(pose), scene.index("В аудитории"))
+        self.assertNotIn("Вопрос к Соколову", scene)
+        self.assertNotIn("image 2", scene)
+        with self.assertRaisesRegex(ValueError, MODERATION_ERROR):
+            flux("Соколов", "", "photo", pose="nude")
+        self.assertEqual(primary.call_count, 2)
+
+    def test_invalid_pose_fails_before_loading_images_or_contacting_worker(self):
+        primary, fallback = Mock(), Mock()
+        flux = self.workers(primary, fallback)
+        with patch.object(refs, "face_portrait") as portrait:
+            for scene, pose, photo in (
+                ("Соколов", "", None),
+                ("Соколов", "Сидит", b"photo"),
+                ("Кот", "", b"photo"),
+            ):
+                with (
+                    self.subTest(scene=scene, pose=pose),
+                    self.assertRaises(ValueError),
+                ):
+                    flux(
+                        scene,
+                        "",
+                        "photo",
+                        pose=pose,
+                        reference=photo,
+                        pose_from_reference=True,
+                    )
+            portrait.assert_not_called()
+        primary.assert_not_called()
+        fallback.assert_not_called()
+
+    def test_full_body_in_scene_or_pose_uses_same_framing_at_low_quality(self):
+        flux = self.workers(Mock(), Mock())
+        text = "соколов стоит прямо в полный рост и смотрит в камеру"
+        with (
+            patch.object(refs, "face_portrait", return_value=b"face") as portrait,
+            patch("src.local_llm.complete") as translate,
+            patch.object(flux, "_render") as render,
+            patch("src.flux_bridge.compose") as compose,
+        ):
+            translate.return_value = {
+                "camera": "Full length",
+                "pose": "He stands upright making direct eye contact.",
+            }
+            for prompt, pose in ((text, ""), ("Соколов в розовой рубашке", text)):
+                flux(prompt, "Подпись", "photo", pose=pose)
+                photo = render.call_args
+                scene = photo.args[0]
+                self.assertTrue(scene.startswith("Wide full-body"))
+                self.assertIn("stands upright", scene)
+                self.assertIn("direct eye contact", scene)
+                self.assertIn("all limbs within the frame", scene)
+                self.assertNotIn("both shoes", scene)
+                self.assertIn(prompt, scene)
+                self.assertNotIn("Подпись", scene)
+                self.assertNotIn("exaggerated expression", scene)
+                portrait.assert_called_with(full_body=True)
+                self.assertTrue(compose.call_args.kwargs["full_body"])
+                self.assertFalse(compose.call_args.kwargs["lowres"])
+                flux(prompt, "Подпись", "lowres", pose=pose, lowres_strength=20)
+                self.assertEqual(render.call_args, photo)
+                self.assertTrue(compose.call_args.kwargs["full_body"])
+                self.assertTrue(compose.call_args.kwargs["lowres"])
+                self.assertEqual(compose.call_args.kwargs["strength"], 20)
+            self.assertEqual(
+                [call.args[1] for call in translate.call_args_list], [text] * 4
+            )
+        self.assertIn("exaggerated expression", build_scene("Кот", "lowres"))
+
+    def test_custom_pose_translation_is_checked_before_rendering(self):
+        flux = self.workers(Mock(), Mock())
+        pose = "На одном колене"
+        with (
+            patch("src.local_llm.complete") as translate,
+            patch.object(refs, "face_portrait", return_value=b"face"),
+            patch.object(flux, "_render") as render,
+            patch("src.flux_bridge.compose"),
+        ):
+            translate.return_value = {
+                "camera": "Side view",
+                "pose": "He kneels on one knee.",
+            }
+            flux("Соколов в парке", "Надпись", "photo", pose=pose)
+            self.assertEqual(translate.call_args.args[1], pose)
+            scene = render.call_args.args[0]
+            self.assertLess(scene.index("Side view"), scene.index("kneels"))
+            self.assertLess(scene.index("kneels"), scene.index("в парке"))
+            translate.return_value = {"camera": "", "pose": "He is nude."}
+            with self.assertRaisesRegex(ValueError, MODERATION_ERROR):
+                flux("Соколов в парке", "", "photo", pose=pose)
+            render.assert_called_once()
+
+    def test_uploaded_pose_is_separate_from_identity(self):
+        scene = build_scene(
+            "Соколов на сцене",
+            "comic",
+            sokolov=True,
+            uploaded=True,
+            pose_from_reference=True,
+        )
+        self.assertIn("Edit image 1", scene)
+        self.assertIn("entire head from image 2", scene)
+        self.assertNotIn("head to toe", scene)
+        self.assertNotIn("scene details", scene)
+        self.assertNotIn("Sokolov", build_scene("Кот", "photo", uploaded=True))
+
+    def test_photo_pose_is_first_and_full_length_only_for_standing_guide(self):
+        primary = Mock(
+            side_effect=[
+                httpx.Response(
+                    200, json={"size": 768, "available": True, "max_images": 2}
+                ),
+                httpx.Response(200, content=png()),
+            ]
+            * 2
+        )
+        flux = self.workers(primary, Mock())
+        photo = refs.decode_upload(base64.b64encode(png(128)).decode())
+        for guide in (None, b"standing"):
+            with (
+                patch.object(refs, "face_portrait", return_value=b"face"),
+                patch.object(refs, "standing_guide", return_value=guide),
+            ):
+                flux(
+                    "СОКОЛОВ в розовой рубашке",
+                    "",
+                    "photo",
+                    reference=photo,
+                    pose_from_reference=True,
+                )
+            body = json.loads(primary.call_args.args[0].content)
+            self.assertEqual(
+                [base64.b64decode(v) for v in body["images"]], [guide or photo, b"face"]
+            )
+            self.assertEqual("head to toe" in body["prompt"], bool(guide))
+            self.assertIn("розовой рубашке", body["prompt"])
+        self.assertEqual(flux.screen.call_count, 4)
+
+    @unittest.skipUnless(font_path(), "No Cyrillic font installed")
+    def test_full_length_caption_keeps_shoes_and_original_background(self):
+        source = Image.new("RGB", (768, 768), "white")
+        source.paste("black", (300, 730, 460, 760))
+        raw = io.BytesIO()
+        source.save(raw, "PNG")
+        for caption in ("Подпись на всю ширину кадра", "Первая строка\nВторая строка"):
+            result = compose(
+                raw.getvalue(), caption, Mock(), font_path(), full_body=True
+            )
+            with (
+                Image.open(io.BytesIO(result.png)) as meme,
+                Image.open(io.BytesIO(result.background)) as background,
+            ):
+                self.assertIsNone(ImageChops.difference(background, source).getbbox())
+                self.assertEqual(meme.size, source.size)
+                self.assertEqual(meme.getpixel((384, 620)), (0, 0, 0))
+                self.assertEqual(
+                    meme.crop((0, 640, 768, 650)).getextrema()[0], (255, 255)
+                )
+                self.assertLess(meme.crop((0, 652, 768, 768)).getextrema()[0][0], 50)
+
+    def test_longest_pose_and_scene_fit_the_worker(self):
+        from experiments.flux_worker import Render
+        from src.flux_bridge import STYLES
+
+        for style in [*STYLES, "custom"]:
+            scene = build_scene(
+                "я" * 400,
+                style,
+                "к" * 100,
+                sokolov=True,
+                uploaded=True,
+                pose="p" * 322,
+                full_body=True,
+            )
+            self.assertEqual(Render(prompt=scene).prompt, scene)
+            full = build_scene(
+                "я" * 400,
+                style,
+                "к" * 100,
+                sokolov=True,
+                uploaded=True,
+                pose_from_reference=True,
+                full_body=True,
+            )
+            self.assertEqual(Render(prompt=full).prompt, full)
 
     def test_screen_rejects_upload_before_contacting_worker(self):
         first, second = Mock(), Mock()

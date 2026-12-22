@@ -8,12 +8,13 @@ import httpx
 
 from src import meme_ideas
 
-SCENE = "Сонная сова подсовывает гигантскую кружку к розетке."
-LINE = "Батарейка на нуле"
+SCENE = "Сонная сова подключает гигантскую кружку к розетке."
+LINE = "До полной зарядки три чашки"
+FIRST = {"prompt": SCENE, "caption": LINE}
 
 
 def answer(scene=SCENE, line=LINE):
-    data = {"prompt": scene, "caption": line}
+    data = {"замысел": "Кофе буквально заряжает.", "сцена": scene, "подпись": line}
     return httpx.Response(
         200,
         request=httpx.Request("POST", "http://localhost"),
@@ -21,66 +22,99 @@ def answer(scene=SCENE, line=LINE):
     )
 
 
-@patch("src.meme_ideas.httpx.post")
+def messages(call):
+    system, user = call.kwargs["json"]["messages"]
+    return system["content"], json.loads(user["content"])
+
+
+@patch("src.local_llm.httpx.post")
 class MemeIdeaTests(unittest.TestCase):
-    def test_local_model_gets_just_topic_and_brief(self, post):
+    def test_only_the_topic_is_supplied_for_both_known_and_novel_subjects(self, post):
         post.return_value = answer()
+        for topic in ("Кофе", "дедлайн", "Космический пельмень", 'C++ и "ёж"'):
+            with self.subTest(topic=topic):
+                meme_ideas.draft(" " + topic + " ")
+                system, data = messages(post.call_args)
+                self.assertEqual(data, {"тема": topic})
+                self.assertEqual(system, meme_ideas.SYSTEM_PROMPT)
         self.assertEqual(
-            meme_ideas.draft(" Кофе "),
-            {"prompt": SCENE, "caption": f"Кофе\n{LINE}"},
-        )
-        self.assertEqual(post.call_count, 1)
-        self.assertEqual(
-            post.call_args.args[0], "http://127.0.0.1:11471/v1/chat/completions"
+            post.call_args.args[0], "http://127.0.0.1:11472/v1/chat/completions"
         )
         kwargs = post.call_args.kwargs
         self.assertFalse(kwargs["trust_env"])
-        messages = kwargs["json"]["messages"]
-        self.assertEqual(messages[0]["role"], "system")
-        self.assertEqual(messages[1]["role"], "user")
-        self.assertIn("Кофе", messages[1]["content"])
-        self.assertTrue(
-            any(
-                image in messages[1]["content"]
-                for image, _ in meme_ideas._briefs("Кофе")
-            )
+        self.assertEqual(
+            [m["role"] for m in kwargs["json"]["messages"]], ["system", "user"]
         )
+        schema = kwargs["json"]["response_format"]["json_schema"]["schema"]
+        self.assertEqual(schema["required"], ["замысел", "сцена", "подпись"])
 
-    def test_unknown_topic_guides_scene_and_is_the_exact_headline(self, post):
-        for topic in ("Авокадо", "Космический пельмень", "C++", "3D принтер"):
-            post.return_value = answer("Хомяк в скафандре парит над планетой.")
-            self.assertEqual(meme_ideas.draft(topic)["caption"], topic + "\n" + LINE)
-            message = post.call_args.kwargs["json"]["messages"][1]["content"]
-            self.assertIn(topic, message.split("Образы")[1])
+    def test_existing_qwen_only_installation_uses_same_creative_request(self, post):
+        post.side_effect = [httpx.ConnectError("refused"), answer()]
+        self.assertEqual(meme_ideas.draft("Кофе"), FIRST)
+        first, second = post.call_args_list
+        self.assertEqual(second.args[0], "http://127.0.0.1:11471/v1/chat/completions")
+        self.assertEqual(first.kwargs["json"], second.kwargs["json"])
 
-    def test_preserve_complete_phrase_without_repeating_it(self, post):
-        post.return_value = answer(line="Уже ранняя пара?")
-        self.assertEqual(meme_ideas.draft("ранняя пара")["caption"], "Уже ранняя пара?")
-        post.return_value = answer(line="Всё теперь происходит параллельно")
-        self.assertTrue(meme_ideas.draft("пара")["caption"].startswith("пара\n"))
+    def test_model_owns_both_fields_including_line_breaks(self, post):
+        for line in (LINE, "Перерыв окончен\nКофе ещё работает", "Уже можно включать?"):
+            post.return_value = answer(line=line)
+            self.assertEqual(
+                meme_ideas.draft("Кофе"), {"prompt": SCENE, "caption": line}
+            )
+        self.assertEqual(post.call_count, 3)
 
-    def test_implicit_reference_tracks_user_intent(self, post):
-        post.return_value = answer("Робот у доски засыпает над учебником.")
+    def test_new_variant_excludes_repeated_scene_or_caption(self, post):
+        scene = "Бариста бережно ставит будильник под кофемашину."
+        line = "Он тоже не проснулся"
+        for duplicate in (
+            answer(scene=scene, line=LINE.lower() + "!"),
+            answer(scene=SCENE.replace("гигантскую", "большую"), line=line),
+        ):
+            post.reset_mock()
+            post.side_effect = [duplicate, answer(scene, line)]
+            result = meme_ideas.draft("Кофе", previous=FIRST)
+            self.assertEqual(result, {"prompt": scene, "caption": line})
+            self.assertEqual(post.call_count, 2)
+            for call in post.call_args_list:
+                _, data = messages(call)
+                self.assertEqual(data["тема"], "Кофе")
+                self.assertEqual(
+                    data["предыдущий вариант"], {"сцена": SCENE, "подпись": LINE}
+                )
+
+    def test_reference_must_be_part_of_the_models_own_scene(self, post):
+        scene = "Евгений Соколов в аудитории ставит будильник за парту."
+        post.side_effect = [answer(), answer(scene, "Опять проспал")]
         draft = meme_ideas.draft("у Соколова")
-        self.assertIn("Евгений Соколов", draft["prompt"])
-        self.assertIn("у Соколова", draft["caption"])
-        post.return_value = answer("Соколов у доски разглядывает рисунок.")
+        self.assertEqual(draft, {"prompt": scene, "caption": "Опять проспал"})
+        self.assertEqual(post.call_count, 2)
+        post.side_effect = [answer(scene), answer(line="У Соколова")]
         with self.assertRaises(RuntimeError):
             meme_ideas.draft("кот")
 
-    def test_retries_a_bad_response_using_a_different_brief(self, post):
+    def test_retries_a_bad_response_without_supplying_a_plot(self, post):
         post.side_effect = [answer(scene=None), answer()]
-        self.assertEqual(meme_ideas.draft("первая пара")["prompt"], SCENE)
-        requests = [
-            call.kwargs["json"]["messages"][1]["content"]
-            for call in post.call_args_list
-        ]
-        self.assertEqual(len(set(requests)), 2)
+        self.assertEqual(meme_ideas.draft("Кофе"), FIRST)
+        first, retry = map(messages, post.call_args_list)
+        self.assertEqual(first[1], retry[1])
+        self.assertNotEqual(first[0], retry[0])
 
-    def test_invalid_topic_never_reaches_model(self, post):
+    def test_invalid_topic_or_previous_idea_never_reaches_model(self, post):
         for topic in (None, " ", "а" * 81, "подмена\0текста", "только для взрослых"):
             with self.assertRaises(ValueError):
                 meme_ideas.draft(topic)
+        for previous in (
+            [],
+            {},
+            {**FIRST, "reference": "abc"},
+            {**FIRST, "prompt": 5},
+            {**FIRST, "prompt": "только для взрослых"},
+            {**FIRST, "caption": "а" * 201},
+            {**FIRST, "prompt": "а" * 401},
+            {**FIRST, "caption": "a\0b"},
+        ):
+            with self.assertRaises(ValueError):
+                meme_ideas.draft("Кофе", previous=previous)
         post.assert_not_called()
 
     def test_screen_generated_output(self, post):
@@ -94,26 +128,17 @@ class MemeIdeaTests(unittest.TestCase):
             answer(scene="Сова держит табличку с надписью «Проснись»."),
             answer(),
         ]
-        draft = meme_ideas.draft("Кофе")
-        self.assertEqual(draft["prompt"], SCENE)
+        self.assertEqual(meme_ideas.draft("Кофе"), FIRST)
         self.assertEqual(post.call_count, 2)
 
-    def test_description_is_not_a_punchline(self, post):
-        post.side_effect = [
-            answer(
-                scene="Хомяк в каске смотрит на часы.",
-                line="Хомяк в каске смотрит на часы",
-            ),
-            answer(),
-        ]
-        self.assertEqual(meme_ideas.draft("Кофе")["caption"], f"Кофе\n{LINE}")
-        self.assertEqual(post.call_count, 2)
-
-    def test_fail_closed_on_malformed_response_or_timeout(self, post):
+    def test_no_canned_fallback_on_bad_response_or_timeout(self, post):
         for response in (
             answer(scene="Буква " + "о" * 400 + " на столе"),
-            answer(line="Кофе"),
-            answer(line="Можно ещё пять минут?"),
+            answer(line="КОФЕ!"),
+            answer(line=SCENE.rstrip(".")),
+            answer(line="Верх\nСередина\nНиз"),
+            answer(scene="Студент заoran в книгу и спит."),
+            answer(scene="Sтудент уснул на парте."),
             answer(scene="English only for this photo"),
             httpx.Response(
                 200, request=httpx.Request("POST", "http://localhost"), content=b"{"

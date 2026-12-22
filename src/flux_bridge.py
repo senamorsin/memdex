@@ -15,7 +15,7 @@ import httpx
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
 
-from src import generation_references, moderation
+from src import generation_poses, generation_references, moderation
 from src.lama import font_path
 
 SIDE = 768
@@ -34,20 +34,70 @@ STYLES = {
 DEFAULT_STRENGTH = 65
 
 
-def build_scene(prompt, style, custom_style="", *, sokolov=False, uploaded=False):
-    instructions = [prompt.rstrip(". ") or prompt]
-    if sokolov:
+def build_scene(
+    prompt,
+    style,
+    custom_style="",
+    *,
+    sokolov=False,
+    uploaded=False,
+    pose="",
+    pose_from_reference=False,
+    full_body=False,
+):
+    instructions = []
+    if pose_from_reference:
+        if full_body:
+            instructions.append(
+                "Full length in color, head to toe with both shoes visible"
+            )
         instructions.append(
-            "The first reference is Evgeny Sokolov. Depict him in this scene, keeping his recognizable face and hair, not the original background"
+            "Edit image 1. Keep the exact pose, framing, hands and feet in place. "
+            "Use Evgeny Sokolov's entire head from image 2, matching his face, hair, "
+            "round glasses and beard. Change his outfit and surroundings as requested"
         )
-    if uploaded:
-        which = "second" if sokolov else "attached"
+    elif sokolov and (full_body or pose):
+        if full_body:
+            instructions.append("Wide full-body shot from a distance")
+        if pose:
+            instructions.append(pose.rstrip(". ") or pose)
+        if full_body:
+            instructions.append(
+                "Keep the entire gesture and all limbs within the frame, including fingertips"
+            )
+        else:
+            instructions.append("Frame the entire requested gesture")
+    elif sokolov:
         instructions.append(
-            f"Use the {which} reference as the visual basis for the subject and details requested in the scene"
+            "Show Evgeny Sokolov in a new scene. Use image 1 for his identity only. "
+            "Preserve his facial proportions, eyes, round wire glasses, hairline and beard"
+        )
+        instructions.append(
+            "Pose his head and body naturally for the action in the scene"
+        )
+    instructions.append(prompt.rstrip(". ") or prompt)
+    if sokolov and not pose_from_reference and (full_body or pose):
+        instructions.append(
+            "Use the man in image 1 for his identity only, preserving his glasses, hair and beard"
+        )
+    if uploaded and not pose_from_reference:
+        instructions.append(
+            "Use image 2 for the requested scene details while keeping Sokolov's face from image 1"
+            if sokolov
+            else "Use the attached reference as the visual basis for the subject and details requested in the scene"
         )
     look = custom_style if style == "custom" else STYLES[style]
+    # A candid snapshot with an exaggerated expression fights explicit poses.
+    # Lowres still uses the selected compression on the returned pixels.
+    if (pose or full_body or pose_from_reference) and style in ("photo", "lowres"):
+        look = "Natural color photograph"
     if look:
         instructions.append("Visual style: " + look.rstrip(". "))
+    if pose or full_body:
+        instructions.append(
+            "Keep all people fully clothed. No text, lettering, signage or watermark."
+        )
+        return ". ".join(instructions)
     instructions.append(
         "Show only the specified subjects and actions. No extra people or posed group portraits. "
         "Keep all people fully clothed. Leave clear space at the top and bottom. "
@@ -110,7 +160,7 @@ class Screen:
             raise ValueError(MODERATION_ERROR)
 
 
-def _label(draw, text, top, font_file):
+def _label(draw, text, top, font_file, *, max_height=SIDE * 0.285):
     # Find the largest word-wrapped size that fits the margin. Keep the centre
     # free for the subject, even when OCR returned many lines.
     low, high, best = 1, 82, None
@@ -131,7 +181,7 @@ def _label(draw, text, top, font_file):
                 lines.append(word)
         label = "\n".join(lines)
         l, t, r, b = draw.multiline_textbbox((0, 0), label, **options)
-        if r - l <= SIDE - 48 and b - t <= SIDE * 0.285:
+        if r - l <= SIDE - 48 and b - t <= max_height:
             best = (
                 ((SIDE - r - l) // 2, 24 - t if top else SIDE - 24 - b),
                 label,
@@ -179,7 +229,14 @@ def _encoded(image, strength):
 
 
 def compose(
-    data, caption, screen, font_file, *, lowres=False, strength=DEFAULT_STRENGTH
+    data,
+    caption,
+    screen,
+    font_file,
+    *,
+    lowres=False,
+    strength=DEFAULT_STRENGTH,
+    full_body=False,
 ):
     if not 0 < len(data) < 4 << 20:
         raise ValueError("Unexpected image length")
@@ -191,11 +248,24 @@ def compose(
     parts = [line.strip() for line in caption.splitlines() if line.strip()]
     strength = strength if lowres else 0
     background = _encoded(image, strength) if parts else None
+    label_options = {}
+    if full_body and parts:
+        # Preserve the full stance in the meme as well as the plain download.
+        # Fit the square proportionally and extend its edges under the labels.
+        bottom = 128
+        top = bottom if len(parts) > 1 else 0
+        pad = (top + bottom) // 2
+        side = SIDE - top - bottom
+        inset = image.resize((side, side), Image.Resampling.LANCZOS)
+        image = Image.fromarray(
+            np.pad(np.asarray(inset), ((top, bottom), (pad, pad), (0, 0)), mode="edge")
+        )
+        label_options["max_height"] = bottom - 36
     draw = ImageDraw.Draw(image)
     if len(parts) > 1:
-        _label(draw, parts.pop(0), True, font_file)
+        _label(draw, parts.pop(0), True, font_file, **label_options)
     if parts:
-        _label(draw, " ".join(parts), False, font_file)
+        _label(draw, " ".join(parts), False, font_file, **label_options)
     return Rendered(_encoded(image, strength), background)
 
 
@@ -289,17 +359,43 @@ class Flux:
         lowres_strength=DEFAULT_STRENGTH,
         reference=None,
         topic="",
+        pose="",
+        pose_from_reference=False,
     ):
         validate_prompt(prompt, caption)
         validate_prompt(custom_style, topic)
         sokolov = generation_references.mentions_sokolov(prompt, caption, topic)
-        images = [generation_references.portrait()] if sokolov else []
+        pose = generation_references.validate_pose(
+            pose, pose_from_reference, sokolov=sokolov, uploaded=bool(reference)
+        )
+        if pose:
+            validate_prompt(pose, "")
+        full_body = False
+        if sokolov and not pose_from_reference:
+            pose, full_body = generation_poses.directions(prompt, pose)
+            if pose:
+                validate_prompt(pose, "")
+        images = []
+        if sokolov:
+            images.append(generation_references.face_portrait(full_body=full_body))
         if reference:
             with Image.open(io.BytesIO(reference), formats=["JPEG"]) as image:
                 self.screen(image)
-            images.append(reference)
+                if pose_from_reference:
+                    guide = generation_references.standing_guide(image)
+                    full_body = guide is not None
+                    images.insert(0, guide or reference)
+                else:
+                    images.append(reference)
         scene = build_scene(
-            prompt, style, custom_style, sokolov=sokolov, uploaded=bool(reference)
+            prompt,
+            style,
+            custom_style,
+            sokolov=sokolov,
+            uploaded=bool(reference),
+            pose=pose,
+            pose_from_reference=pose_from_reference,
+            full_body=full_body,
         )
         try:
             response = self._render(scene, images)
@@ -313,6 +409,7 @@ class Flux:
             self.font,
             lowres=style == "lowres",
             strength=lowres_strength,
+            full_body=full_body,
         )
 
     def close(self):
