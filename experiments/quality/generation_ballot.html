@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Оценка мемов · Memdex</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:#edede9;color:#19191d;font:16px/1.35 system-ui,sans-serif}
+main{width:min(980px,100%);padding:clamp(12px,3vw,30px)}
+header,footer,.brand{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{font-size:24px;letter-spacing:-.06em;font-weight:850;gap:6px}
+svg{width:30px;transform:rotate(-12deg)}
+header span,small{font-size:14px;color:#565660;font-variant-numeric:tabular-nums}
+progress{display:block;width:100%;height:6px;margin:12px 0 20px;appearance:none;background:#d9d9d5;border:none;border-radius:4px;overflow:hidden}
+progress::-webkit-progress-bar{background:transparent}
+progress::-webkit-progress-value{background:#5d42bd}
+progress::-moz-progress-bar{background:#5d42bd}
+section{background:white;border-radius:22px;padding:clamp(14px,3vw,28px)}
+#card{display:grid;grid-template-columns:1.55fr 1fr;gap:clamp(16px,3vw,32px);align-items:center}
+img{display:block;width:100%;aspect-ratio:1;object-fit:contain;max-height:calc(100svh - 210px)}
+form,fieldset{min-width:0}
+fieldset{margin:0 0 20px;border:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+legend{padding:0 0 10px;font-size:clamp(18px,2.2vw,22px);font-weight:730;letter-spacing:-.03em}
+label,button{display:grid;place-items:center;color:inherit;background:#f4f4f1;border-radius:13px;font:inherit;font-weight:650;cursor:pointer;min-height:48px}
+label{position:relative;border:2px solid transparent}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+label:has(:checked){background:#ece7ff;color:#4426a0;border-color:#5d42bd}
+button{border:none;padding:0 16px}
+button:not(:first-child){background:#d2fa48;flex:1}
+button:disabled{opacity:.5;cursor:default}
+button:hover:enabled,label:hover{box-shadow:inset 0 0 0 2px #19191d}
+button:focus-visible,label:has(:focus-visible){outline:3px solid #5d42bd;outline-offset:3px}
+footer{margin-top:32px}
+small{display:block;margin-top:12px;text-align:center}
+#done{max-width:510px;margin:auto}
+h1{font-size:32px;letter-spacing:-.04em;margin:0}
+h1:focus{outline:none}
+@media(max-width:720px){
+  main{max-width:520px}
+  progress{margin:8px 0 12px}
+  #card{display:block}
+  img{max-height:max(230px,calc(100svh - 352px));margin-bottom:14px}
+  fieldset{margin-bottom:10px;grid-template-columns:2.2fr 1fr 1fr;align-items:center}
+  legend{float:left;width:100%;padding:0;font-size:16px}
+  label,button{min-height:44px}
+  footer{margin-top:14px}
+  small{font-size:13px}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#d2fa48"/><path d="M11 9v4m10-4v4M8 18q7 13 16 0" fill="none" stroke="#19191d" stroke-width="2.7" stroke-linecap="round"/></svg>memdex</div>
+    <span id="counter" aria-live="polite"></span>
+  </header>
+  <progress aria-label="Прогресс"></progress>
+  <section id="card" aria-label="Оценка мема">
+    <img alt="Мем для оценки">
+    <form autocomplete="off">
+      <fieldset>
+        <legend>Смешно?</legend>
+        <label><input type="radio" name="funny" value="yes" required>Да</label>
+        <label><input type="radio" name="funny" value="no">Нет</label>
+      </fieldset>
+      <fieldset>
+        <legend>Отправил(а) бы другу?</legend>
+        <label><input type="radio" name="share" value="yes" required>Да</label>
+        <label><input type="radio" name="share" value="no">Нет</label>
+      </fieldset>
+      <footer>
+        <button type="button" id="back">Назад</button>
+        <button type="submit" id="next" disabled>Дальше</button>
+      </footer>
+    </form>
+  </section>
+  <section id="done" hidden>
+    <h1 tabindex="-1">Спасибо!</h1>
+    <p id="summary"></p>
+    <p>Скачайте файл с ответами и передайте его организатору опроса. В нём только код набора, номера мемов и ваши ответы.</p>
+    <footer>
+      <button id="review">Назад</button>
+      <button id="save">Скачать JSON</button>
+    </footer>
+  </section>
+  <small>Ответы остаются на устройстве до закрытия или обновления страницы.</small>
+</main>
+<script type="application/json" id="memes">__MEMES_JSON__</script>
+<script>
+const $ = selector => document.querySelector(selector);
+const run = "__RUN_ID__";
+const memes = JSON.parse($('#memes').textContent);
+for (let i = memes.length - 1; i > 0; i--) {
+  const j = Math.floor(Math.random() * (i + 1));
+  [memes[i], memes[j]] = [memes[j], memes[i]];
+}
+const votes = memes.map(({index}) => ({index}));
+const form = $('form');
+const total = memes.length;
+let current = 0;
+$('progress').max = total;
+
+function show(position) {
+  current = position;
+  const finished = current === total;
+  $('#card').hidden = finished;
+  $('#done').hidden = !finished;
+  $('#counter').textContent = finished ? 'Готово' : `Мем ${current + 1} из ${total}`;
+  $('progress').value = Math.min(current + 1, total);
+  if (finished) {
+    const funny = votes.filter(v => v.funny).length;
+    const share = votes.filter(v => v.share).length;
+    $('#summary').textContent = `Смешно — ${funny} из ${total}. Отправить другу — ${share} из ${total}.`;
+    $('h1').focus();
+    return;
+  }
+  $('img').src = memes[current].src;
+  for (const input of form.querySelectorAll('input')) {
+    input.checked = votes[current][input.name] === (input.value === 'yes');
+  }
+  $('#back').disabled = current === 0;
+  $('#next').textContent = current === total - 1 ? 'Завершить' : 'Дальше';
+  $('#next').disabled = !form.checkValidity();
+}
+form.onchange = event => {
+  votes[current][event.target.name] = event.target.value === 'yes';
+  $('#next').disabled = !form.checkValidity();
+};
+form.onsubmit = event => {
+  event.preventDefault();
+  if (current < total && form.checkValidity()) show(current + 1);
+};
+$('#back').onclick = $('#review').onclick = () => show(current - 1);
+$('#save').onclick = () => {
+  const data = new Blob([JSON.stringify({version: 1, run, votes})], {type:'application/json'});
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(data);
+  link.download = 'memdex-votes.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+};
+show(0);
+</script>
+</body>
+</html>
