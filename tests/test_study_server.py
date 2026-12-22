@@ -3,8 +3,11 @@
 import base64
 import importlib.util
 import json
+import os
+import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -15,6 +18,41 @@ from experiments.quality import generation_study, study_models
 TOPICS = ("Сфера", "Куб", "Пирамида")
 HUMAN = {"idea": (0, 1, 2), "final": (1, 2, 0), "flux": (2, 2, 2)}
 MODEL = {"idea": (1, 2, 0), "final": (1, 1, 0), "flux": (2, 2, 2)}
+
+
+class StudyGeneration(unittest.TestCase):
+    def test_rounds_have_twenty_distinct_new_topics_each(self):
+        topics = set()
+        for batch in (
+            generation_study.FIRST,
+            generation_study.SECOND,
+            generation_study.THIRD,
+        ):
+            self.assertEqual(len(batch), 20)
+            topics.update(t.casefold().strip() for t in batch)
+        self.assertEqual(len(topics), 60)
+
+    def test_waits_for_pending_requests_and_an_idle_worker(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        path = root / "queue.sqlite3"
+        conn = self.enterContext(closing(sqlite3.connect(path, isolation_level=None)))
+        conn.execute("CREATE TABLE generations(state TEXT)")
+        conn.execute("INSERT INTO generations VALUES ('queued')")
+        renderer = Mock()
+        renderer._choose.side_effect = [None, object()]
+        states = iter(["running", "done", "done"])
+
+        def advance(_):
+            conn.execute("UPDATE generations SET state=?", (next(states),))
+
+        with (
+            patch.dict(os.environ, MEMDEX_ACCOUNTS_DB=str(path)),
+            patch.object(generation_study.time, "sleep", side_effect=advance) as wait,
+        ):
+            generation_study.yield_to_site(renderer)
+        self.assertEqual(wait.call_count, 3)
+        self.assertEqual(renderer._choose.call_count, 2)
+        renderer._choose.assert_called_with(idle_only=True)
 
 
 class StudyServer(unittest.TestCase):
@@ -29,6 +67,7 @@ class StudyServer(unittest.TestCase):
         with (
             patch.object(generation_study, "ROOT", self.root),
             patch.object(generation_study, "TOPICS", TOPICS),
+            patch.object(generation_study, "ROUND", "first"),
         ):
             spec.loader.exec_module(self.server)
         self.client = self.enterContext(TestClient(self.server.app))
@@ -336,3 +375,87 @@ class StudyServer(unittest.TestCase):
         self.assertNotIn("qwen", self.state()["comparison"])
         self.judge(records)
         self.assertIn("qwen", self.state()["comparison"])
+
+    def test_linear_agreement_penalizes_both_directions_and_extremes(self):
+        # All cells except (1, 1). The marginals on both axes are [3, 2, 3].
+        pairs = [(h, m) for h in range(3) for m in range(3) if (h, m) != (1, 1)]
+        result = self.server.metrics(pairs)
+        self.assertEqual(result["exact"], 2)
+        self.assertEqual(result["near"], 4)
+        self.assertEqual(result["opposite"], 2)
+        self.assertEqual(result["mae"], 1)
+        self.assertEqual(result["weighted"], 0.5)
+        self.assertAlmostEqual(result["kappa"], -1 / 7)
+        # Linear disagreement is 8/8 observed and 60/64 expected by chance.
+        self.assertAlmostEqual(result["weighted_kappa"], -1 / 15)
+
+        for data, agreement, kappa in (
+            ([(2, 2)] * 3, 1, None),
+            ([(0, 0), (2, 2)], 1, 1),
+            ([(1, 2)] * 3, 0.5, 0),
+            ([(0, 2), (2, 0)], 0, -1),
+        ):
+            with self.subTest(pairs=data):
+                stats = self.server.metrics(data)
+                self.assertEqual(stats["weighted"], agreement)
+                self.assertEqual(stats["weighted_kappa"], kappa)
+
+    def test_round_three_keeps_both_models_blind_then_pools_all_tasks(self):
+        from experiments.quality import study_ballot
+
+        records = self.generate()
+        self.client = self.enterContext(
+            TestClient(
+                self.server.create_app(self.root, assistant=True, round_number=3)
+            )
+        )
+        self.judge(records)
+        marks = {"idea": (2, 1, 2), "final": (2, 0, 0), "flux": (1, 2, 1)}
+        for i, row in enumerate(records):
+            for task, scores in marks.items():
+                stimulus = study_ballot.stimulus(self.root, row, task)
+                study_ballot.commit(
+                    self.root,
+                    row,
+                    task,
+                    study_ballot.digest(stimulus),
+                    {"score": scores[i], "evidence": "sealed-third"},
+                )
+
+        def assert_blind():
+            state = self.state()
+            self.assertEqual(state["round"], 3)
+            self.assertEqual(state["judged"], 9)
+            self.assertIsNone(state["comparison"])
+            for hidden in ("sealed-third", "private-", "overall", "weighted", "qwen"):
+                self.assertNotIn(hidden, json.dumps(state))
+            self.assertEqual(self.client.get("/api/export").status_code, 409)
+            return state
+
+        self.assertTrue(all(x["score"] is None for x in assert_blind()["items"]))
+        self.vote_all(records)
+        assert_blind()
+        self.assertEqual(self.client.post("/api/finish", json={}).status_code, 200)
+        state = self.state()
+        self.assertEqual(state["round"], 3)
+        result = state["comparison"]
+        self.assertEqual(self.client.get("/api/export").json(), result)
+        # Both sets of predictions have column totals [2, 3, 4], with [2, 2, 5]
+        # human scores. Expected linear disagreement is 69/81 in the pooled data.
+        for block, matrix, exact, opposite, mae, kappa in (
+            (result, [[1, 0, 1], [0, 1, 1], [1, 2, 2]], 4, 2, 7 / 9, 2 / 23),
+            (result["qwen"], [[1, 1, 0], [0, 1, 1], [1, 1, 3]], 5, 1, 5 / 9, 8 / 23),
+        ):
+            combined = block["overall"]
+            self.assertEqual(combined["total"], 9)
+            self.assertEqual(combined["matrix"], matrix)
+            self.assertEqual(combined["exact"], exact)
+            self.assertEqual(combined["near"], 3)
+            self.assertEqual(combined["opposite"], opposite)
+            self.assertAlmostEqual(combined["mae"], mae)
+            self.assertAlmostEqual(combined["weighted"], 1 - mae / 2)
+            self.assertAlmostEqual(combined["weighted_kappa"], kappa)
+            for field in ("total", "near", "opposite", "exact"):
+                self.assertEqual(combined[field], sum(block[t][field] for t in HUMAN))
+        self.assertAlmostEqual(result["qwen"]["final"]["weighted_kappa"], 4 / 7)
+        self.assertIsNone(result["qwen"]["flux"]["weighted_kappa"])

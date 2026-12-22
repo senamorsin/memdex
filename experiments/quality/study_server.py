@@ -35,11 +35,27 @@ def metrics(pairs):
         matrix[human][model] += 1
     n = len(pairs)
     exact = sum(matrix[i][i] for i in range(3))
-    expected = sum(sum(matrix[i]) * sum(row[i] for row in matrix) for i in range(3))
+    near = sum(abs(h - m) == 1 for h, m in pairs)
+    opposite = n - exact - near
+    distance = near + 2 * opposite
+    human_counts = list(map(sum, matrix))
+    model_counts = list(map(sum, zip(*matrix)))
+    expected = sum(h * m for h, m in zip(human_counts, model_counts))
+    expected_distance = sum(
+        abs(i - j) * h * m
+        for i, h in enumerate(human_counts)
+        for j, m in enumerate(model_counts)
+    )
     return {
         "total": n,
         "exact": exact,
-        "mae": sum(abs(h - m) for h, m in pairs) / n,
+        "near": near,
+        "opposite": opposite,
+        "weighted": (exact + 0.5 * near) / n,
+        "mae": distance / n,
+        "weighted_kappa": None
+        if not expected_distance
+        else 1 - n * distance / expected_distance,
         "kappa": None
         if expected == n * n
         else (n * exact - expected) / (n * n - expected),
@@ -73,8 +89,9 @@ class Vote(BaseModel):
 
 
 class Study:
-    def __init__(self, root, assistant=False):
+    def __init__(self, root, assistant=False, round_number=None):
         self.assistant = assistant
+        self.round_number = round_number or (2 if assistant else 1)
         self.root = root
         self.lock = RLock()
         self.path = root / "participant.json"
@@ -139,9 +156,12 @@ class Study:
                 }
             results.append(entry)
         summary = {"rows": results}
+        all_pairs = []
         for task in TASKS:
             pairs = [(r[task]["human"], r[task]["model"]) for r in results]
             summary[task] = {"model": names[task], **metrics(pairs)}
+            all_pairs.extend(pairs)
+        summary["overall"] = metrics(all_pairs)
         self.comparisons[assistant] = summary
         return summary
 
@@ -157,7 +177,7 @@ class Study:
                 for t in TASKS
             )
             data = {
-                "round": 2 if self.assistant else 1,
+                "round": self.round_number,
                 "total": count,
                 "ready": sum(ready(r, "flux") for r in records),
                 "judged": judged,
@@ -179,8 +199,8 @@ class Study:
             return data
 
 
-def create_app(root=ROOT, assistant=False):
-    study = Study(root, assistant=assistant)
+def create_app(root=ROOT, assistant=False, round_number=None):
+    study = Study(root, assistant=assistant, round_number=round_number)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(
         TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
@@ -276,4 +296,7 @@ def create_app(root=ROOT, assistant=False):
     return app
 
 
-app = create_app(assistant=ROUND == "second")
+app = create_app(
+    assistant=ROUND != "first",
+    round_number={"first": 1, "second": 2, "third": 3}[ROUND],
+)

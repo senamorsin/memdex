@@ -62,8 +62,8 @@ def main():
     parser.add_argument("ids", type=int, nargs="*")
     parser.add_argument("--commit", action="store_true")
     args = parser.parse_args()
-    if ROUND != "second":
-        parser.error("Use MEMDEX_STUDY=second")
+    if ROUND not in ("second", "third"):
+        parser.error("Use MEMDEX_STUDY=second or MEMDEX_STUDY=third")
     items = {r["index"]: r for r in rows(ROOT)}
     if args.commit:
         for mark in json.load(sys.stdin):

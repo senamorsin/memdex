@@ -1,7 +1,10 @@
 """Generate a fresh, fixed set for blind human and model comparison."""
 
 import os
+import sqlite3
+import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 from queue import Queue
 
@@ -54,17 +57,68 @@ SECOND = (
     "Разбудил весь подъезд",
     "Рыбак поймал ботинок",
 )
+THIRD = (
+    "Жираф в лифте",
+    "Собрал шкаф задом наперёд",
+    "Зонт вывернуло ветром",
+    "Осьминог дирижирует оркестром",
+    "Перепутал чемоданы",
+    "Кроссовки разных размеров",
+    "Белка прячет флешку",
+    "Ремонт затянулся",
+    "Тележка с кривым колесом",
+    "Ленивец на танцполе",
+    "Пытаюсь сложить палатку",
+    "Колючий свитер",
+    "Лягушка на батуте",
+    "Пересолил салат",
+    "Наушники завязались в узел",
+    "Краб лепит снеговика",
+    "Сфотографировал свой палец",
+    "Пылесос проглотил штору",
+    "Лиса сортирует почту",
+    "Не влезаю в групповой кадр",
+)
 ROUND = os.getenv("MEMDEX_STUDY", "first")
 ROOT, TOPICS = {
     "first": (Path("results/generation_study"), FIRST),
     "second": (Path("results/generation_study_2"), SECOND),
+    "third": (Path("results/generation_study_3"), THIRD),
 }[ROUND]
+
+
+def yield_to_site(renderer):
+    """Wait for an idle GPU and for interactive requests to leave the site's queue."""
+    db = Path(os.getenv("MEMDEX_ACCOUNTS_DB") or "data/private/accounts.sqlite3")
+    deadline = time.monotonic() + 1800
+    while time.monotonic() < deadline:
+        busy = False
+        if db.is_file():
+            try:
+                with closing(
+                    sqlite3.connect(
+                        db.resolve().as_uri() + "?mode=ro", uri=True, timeout=1
+                    )
+                ) as conn:
+                    busy = (
+                        conn.execute(
+                            "SELECT 1 FROM generations WHERE state IN ('queued','running') LIMIT 1"
+                        ).fetchone()
+                        is not None
+                    )
+            except sqlite3.Error:
+                busy = True
+        if not busy and renderer._choose(idle_only=True) is not None:
+            return
+        time.sleep(2)
+    raise TimeoutError("Study paused because no worker is idle")
 
 
 def render(queue, socket):
     renderer = flux_bridge.Flux(socket)
     try:
         for row in iter(queue.get, None):
+            yield_to_site(renderer)
             i = row["index"]
             row["flux_prompt"] = flux_bridge.build_scene(row["prompt"], STYLE)
             try:
@@ -90,7 +144,9 @@ def render(queue, socket):
 def generate():
     ROOT.mkdir(exist_ok=True, parents=True, mode=0o700)
     # Use one worker only, reserving the primary card for interactive jobs.
-    socket = os.getenv("MEMDEX_FLUX_FALLBACK_SOCKET") or os.environ["MEMDEX_FLUX_SOCKET"]
+    socket = (
+        os.getenv("MEMDEX_FLUX_FALLBACK_SOCKET") or os.environ["MEMDEX_FLUX_SOCKET"]
+    )
     queue = Queue()
     with ThreadPoolExecutor(max_workers=1) as executor:
         worker = executor.submit(render, queue, socket)

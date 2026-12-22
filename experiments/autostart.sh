@@ -46,6 +46,15 @@ start_web() {
     /bin/bash experiments/local.sh full gpu local
 }
 
+start_study() {
+    local unit=$1 dir=$2 round=$3 port=$4
+    [[ -f "$dir/20.json" && -f "$dir/20.png" ]] || return 0
+    start_missing "$unit" systemd-run --user --collect --unit="$unit" \
+        --working-directory="$PWD" --property=Restart=on-failure --property=RestartSec=10 \
+        --setenv=MEMDEX_STUDY="$round" "$PWD/.venv/bin/python" -m uvicorn experiments.quality.study_server:app \
+        --host 127.0.0.1 --port "$port" --no-access-log
+}
+
 # One unavailable model must not prevent the other services from starting.
 status=0
 start_missing memdex-ideas start_model memdex-ideas || status=1
@@ -54,16 +63,7 @@ start_missing memdex-web start_web || status=1
 start_missing memdex-uptime systemd-run --user --collect --unit=memdex-uptime \
     --working-directory="$PWD" --property=Restart=always --property=RestartSec=10 \
     "$PWD/.venv/bin/python" -m experiments.uptime --watch || status=1
-if [[ -f results/generation_study/20.json && -f results/generation_study/20.png ]]; then
-    start_missing memdex-blind-page systemd-run --user --collect --unit=memdex-blind-page \
-        --working-directory="$PWD" --property=Restart=on-failure --property=RestartSec=10 \
-        "$PWD/.venv/bin/python" -m uvicorn experiments.quality.study_server:app \
-        --host 127.0.0.1 --port 8742 --no-access-log || status=1
-fi
-if [[ -f results/generation_study_2/20.json && -f results/generation_study_2/20.png ]]; then
-    start_missing memdex-blind2-page systemd-run --user --collect --unit=memdex-blind2-page \
-        --working-directory="$PWD" --property=Restart=on-failure --property=RestartSec=10 \
-        --setenv=MEMDEX_STUDY=second "$PWD/.venv/bin/python" -m uvicorn experiments.quality.study_server:app \
-        --host 127.0.0.1 --port 8743 --no-access-log || status=1
-fi
+start_study memdex-blind-page results/generation_study first 8742 || status=1
+start_study memdex-blind2-page results/generation_study_2 second 8743 || status=1
+start_study memdex-blind3-page results/generation_study_3 third 8744 || status=1
 exit "$status"

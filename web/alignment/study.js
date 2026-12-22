@@ -8,6 +8,11 @@ const questions = {
   final: 'Узнаётся ли тема в готовом меме? Учитывайте картинку и подпись. Оценивать юмор не нужно.',
   flux: 'Сверьте объекты, действие и их связь. Если важная деталь искажена, выберите «Частично». Если основное событие отсутствует — «Мимо».',
 };
+const thirdRoundQuestions = {
+  idea: 'Сразу понятно, как сцена и подпись передают тему? Сможет ли небольшая модель FLUX показать это в одном кадре? Если для понимания нужны объяснения или несколько кадров, выберите «Частично».',
+  final: 'Узнаются ли главный герой и суть запроса без домысливания? Оценивайте картинку вместе с подписью. Юмор оценивать не нужно.',
+  flux: 'Сверьте героя, действие и обстановку с описанием сцены. Мелкие отличия допустимы. Учитывайте указанную профессию, но не требуйте конкретных аксессуаров, если их не упомянули.',
+};
 const buttons = [...document.querySelectorAll('[data-score]')];
 const section = (id, show) => { $(id).hidden = !show; };
 function node(tag, text, cls) {
@@ -18,7 +23,7 @@ function node(tag, text, cls) {
 }
 
 let state, current, timer, saving = false, loading = false, imageReady = false;
-const secondRound = () => state.round === 2;
+const withChatGPT = () => state.round === 2 || state.round === 3;
 const group = task => state.items.filter(x => x.task === task);
 const answered = x => x.score !== null && x.score !== undefined;
 const count = task => group(task).filter(answered).length;
@@ -94,7 +99,7 @@ function next() {
       return;
     }
     const total = state.total * stages.length;
-    if (secondRound()) {
+    if (withChatGPT()) {
       notice('Ваши ответы зафиксированы', 'ChatGPT завершает проверку. Готово ' + state.judged + ' из ' + total + ' оценок. Сравнение откроется автоматически.');
       $('waiting').max = total;
       $('waiting').value = state.judged;
@@ -106,7 +111,7 @@ function next() {
     const candidate = pending();
     if (candidate) return show(candidate);
     if (!openStage()) {
-      const description = secondRound()
+      const description = withChatGPT()
         ? 'Сейчас можно изменить ответы. После завершения они зафиксируются. Сравнение откроется, когда вы и ChatGPT закончите разметку.'
         : 'Пока можно изменить ответы. После завершения они зафиксируются, и вы увидите сравнение, когда модели закончат проверку.';
       notice('Все карточки оценены', description, {revise:true, finish:true});
@@ -127,13 +132,14 @@ async function refresh() {
     state = await api('state');
     error();
     loading = false;
-    section('round', secondRound());
+    section('round', withChatGPT());
+    $('roundNumber').textContent = 'Раунд ' + (state.round || 1);
     $('session').textContent = state.finished && state.comparison ? 'Результаты разметки' : 'Слепая разметка';
     $('roundInfo').textContent = state.finished && state.comparison
       ? 'Разметка завершена. Все оценки зафиксированы.'
       : 'Вы и ChatGPT оцениваете карточки независимо.';
-    $('finish').textContent = secondRound() ? 'Завершить и сравнить с ChatGPT' : 'Завершить и сравнить';
-    document.title = $('session').textContent + (secondRound() ? ' · Раунд 2' : '') + ' · Memdex';
+    $('finish').textContent = withChatGPT() ? 'Завершить и сравнить с ChatGPT' : 'Завершить и сравнить';
+    document.title = $('session').textContent + (withChatGPT() ? ' · Раунд ' + state.round : '') + ' · Memdex';
     next();
   } catch {
     section('steps', false);
@@ -169,7 +175,7 @@ function show(item) {
   }));
   $('subject').textContent = item.task === 'flux' ? 'Описание сцены' : 'Тема запроса';
   $('topic').textContent = item.task === 'flux' ? item.prompt : item.topic;
-  $('criterion').textContent = questions[item.task];
+  $('criterion').textContent = (state.round === 3 ? thirdRoundQuestions : questions)[item.task];
   $('prompt').textContent = item.task === 'idea' ? item.prompt : '';
   $('caption').textContent = item.task === 'idea' ? item.caption : '';
   $('save').textContent = answered(item) ? 'Оценка сохранена. Можно изменить.' : 'Ответ сохранится сразу после выбора.';
@@ -240,18 +246,25 @@ async function finish() {
   await refresh();
 }
 
-const format = value => value == null ? '—' : value.toLocaleString('ru-RU', {maximumFractionDigits:2});
+const format = value => Number.isFinite(value) ? value.toLocaleString('ru-RU', {maximumFractionDigits:2}) : '—';
+const percent = value => Number.isFinite(value) ? format(100 * value) + '%' : '—';
+
 function summary(task, stats) {
   const card = node('div');
   const bar = node('progress');
-  bar.max = stats.total || 1;
-  bar.value = stats.exact;
-  bar.setAttribute('aria-label', 'Совпадения · ' + names[task]);
-  card.append(node('strong', names[task]), node('p', stats.model),
-    node('b', stats.total ? format(100 * stats.exact / stats.total) + '%' : '—'), bar,
-    node('p', 'Совпало ' + stats.exact + ' из ' + stats.total),
-    node('p', 'Средняя ошибка в баллах — ' + format(stats.mae)),
-    node('p', 'Каппа Коэна — ' + format(stats.kappa)));
+  bar.max = 1;
+  bar.value = stats.weighted || 0;
+  const title = names[task] || 'Взвешенное совпадение';
+  bar.setAttribute('aria-label', task === 'overall' ? title : 'Взвешенное совпадение · ' + title);
+  card.append(node('strong', title), node('p', stats.model),
+    node('b', percent(stats.weighted)), bar,
+    node('p', 'Точно — ' + percent(stats.exact / stats.total) + ' (' + stats.exact + ' из ' + stats.total + ')'));
+  if (task !== 'overall') {
+    card.append(node('p', 'Разница в 1 балл — ' + stats.near), node('p', 'В 2 балла — ' + stats.opposite));
+  }
+  card.append(node('p', 'MAE — ' + format(stats.mae)),
+    node('p', 'Каппа Коэна — ' + format(stats.kappa)),
+    node('p', 'Взвешенная каппа — ' + format(stats.weighted_kappa)));
   if (stats.matrix) {
     const details = node('details');
     const table = node('table');
@@ -260,7 +273,7 @@ function summary(task, stats) {
     table.append(head);
     stats.matrix.forEach((row, i) => {
       const tr = node('tr');
-      tr.append(node('th', i), ...row.map((n,j) => node('td', n, i === j ? 'same' : '')));
+      tr.append(node('th', i), ...row.map((n,j) => node('td', n, i === j ? 'same' : Math.abs(i-j) === 1 ? 'near' : '')));
       table.append(tr);
     });
     details.append(node('summary', 'Матрица оценок'), table);
@@ -270,27 +283,34 @@ function summary(task, stats) {
 }
 
 function results(comparison) {
-  const paired = secondRound() && Boolean(comparison.qwen);
+  const paired = withChatGPT() && Boolean(comparison.qwen);
+  const primary = comparison;
+  const local = comparison.qwen;
   section('judges', paired);
-  function totals(data) {
-    const sum = key => stages.reduce((n, task) => n + data[task][key], 0);
-    return sum('exact') + ' из ' + sum('total');
-  }
+  section('refreshScores', withChatGPT() && !paired);
+  $('refreshScores').onclick = () => location.reload();
   if (paired) {
-    for (const [id, label, data] of [['chatgpt','ChatGPT',comparison], ['qwen','Локальные модели',comparison.qwen]]) {
-      $(id).replaceChildren(node('span', label), node('strong', totals(data)));
+    for (const [id, label, data] of [['chatgpt','ChatGPT',primary], ['qwen','Qwen',local]]) {
+      $(id).replaceChildren(node('span', label), node('strong', percent(data.overall.weighted)));
       $(id).onclick = () => select(id);
     }
   }
   let selected, judge;
   function select(id) {
-    selected = id === 'qwen' ? comparison.qwen : comparison;
-    judge = id === 'qwen' ? 'Локальные модели' : 'ChatGPT';
+    selected = id === 'qwen' ? local : primary;
+    judge = id === 'qwen' ? 'Qwen' : withChatGPT() ? 'ChatGPT' : 'локальные модели';
     $('chatgpt').setAttribute('aria-pressed', String(id === 'chatgpt'));
     $('qwen').setAttribute('aria-pressed', String(id === 'qwen'));
-    $('agreement').textContent = secondRound()
-      ? 'Совпадения ваших оценок с ' + (id === 'qwen' ? 'локальными моделями' : 'ChatGPT') + ' — ' + totals(selected) + '.'
-      : 'Показана доля карточек, на которых ваши баллы и баллы модели совпали.';
+    const overall = selected.overall;
+    const weights = node('div', undefined, 'weights');
+    weights.append(node('h2','Как считается совпадение'), node('p','Каждой паре оценок даём вес от 0 до 1. Средний вес переводим в проценты.'));
+    for (const [weight,label,n] of [['1','Одинаковые баллы',overall.exact],
+      ['0,5','Разница в 1 балл',overall.near],['0','Разница в 2 балла',overall.opposite]]) {
+      const line = node('div');
+      line.append(node('b',weight),node('span',label),node('strong',n + ' из ' + overall.total));
+      weights.append(line);
+    }
+    $('agreement').replaceChildren(summary('overall',{...overall, model:'Вы и ' + judge}), weights);
     $('stats').replaceChildren(...stages.map(t => summary(t, selected[t])));
     list();
   }
@@ -319,7 +339,7 @@ function results(comparison) {
       for (const task of stages) {
         const mark = row[task];
         const block = node('div', undefined, 'mark' + (diff.includes(task) ? ' mismatch' : ''));
-        const label = secondRound() ? selected[task].model : 'модель';
+        const label = withChatGPT() ? selected[task].model : 'модель';
         block.append(node('strong', names[task] + ' · вы ' + mark.human + ' · ' + label + ' ' + mark.model));
         if (mark.evidence) block.append(node('p', mark.evidence));
         details.append(block);
@@ -327,11 +347,11 @@ function results(comparison) {
       $('rows').append(details);
     }
     const shown = $('rows').children.length;
-    $('shown').textContent = (secondRound() ? judge + ' · ' : '') +
+    $('shown').textContent = (withChatGPT() ? judge + ' · ' : '') +
       (shown ? 'Показано тем — ' + shown + ' из ' + selected.rows.length : 'Все оценки совпали.');
   }
   $('different').onchange = list;
-  select(secondRound() ? 'chatgpt' : 'original');
+  select(withChatGPT() ? 'chatgpt' : 'original');
 }
 
 for (const button of buttons) button.onclick = () => vote(Number(button.dataset.score));
