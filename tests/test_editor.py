@@ -29,7 +29,7 @@ class EditorIntegrationTests(unittest.TestCase):
 
         with (
             patch.dict(os.environ, MEMDEX_EDITOR="vpysano"),
-            patch("src.api.Search") as search,
+            patch("src.api.Search", **{"return_value.meta": {"scope": "full"}}) as search,
             patch("src.api.SearchLog"),
             patch("src.api.Vpysano") as model,
             TestClient(app) as client,
@@ -90,7 +90,7 @@ class EditorIntegrationTests(unittest.TestCase):
         }
         with (
             patch.dict(os.environ, config),
-            patch("src.api.Search"),
+            patch("src.api.Search", **{"return_value.meta": {"scope": "full"}}),
             patch("src.api.SearchLog"),
             patch("src.lama.Lama.configured", True),
             patch("src.lama.Lama._create_session") as create,
@@ -107,7 +107,7 @@ class EditorIntegrationTests(unittest.TestCase):
         with (
             patch.dict(os.environ, {"MEMDEX_EDITOR": "lama", "MEMDEX_LAMA_DEVICE": "cpu",
                                     "MEMDEX_LAMA_WORKERS": "3", "MEMDEX_LAMA": "absent-test.onnx"}),
-            patch("src.api.Search") as search,
+            patch("src.api.Search", **{"return_value.meta": {"scope": "full"}}) as search,
             patch("src.api.SearchLog"),
             TestClient(app) as client,
         ):
@@ -120,7 +120,7 @@ class EditorIntegrationTests(unittest.TestCase):
     def test_application_lifespan_and_routes(self):
         from src.api import app
 
-        with patch("src.api.Search") as search, patch("src.api.SearchLog"), patch("src.api.Vpysano") as model:
+        with patch("src.api.Search", **{"return_value.meta": {"scope": "full"}}) as search, patch("src.api.SearchLog"), patch("src.api.Vpysano") as model:
             search.return_value.catalogue.items = {"visible": None}
             model.return_value.configured = False
             with TestClient(app) as client:
