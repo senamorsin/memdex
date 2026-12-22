@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -146,6 +147,27 @@ class FinalGeneration(unittest.TestCase):
     def test_p95_uses_nearest_rank(self):
         times = report.seconds(range(100, 0, -1))
         self.assertEqual((times["p50"], times["p95"]), (50.5, 95))
+
+    def test_text_diagnostic_is_optional_and_bound_to_the_actual_pair(self):
+        report.check_translations(self.root, [self.row])
+        self.assertNotIn("translation_label", self.row)
+        folder = self.root / "translation"
+        folder.mkdir()
+        pair = [1, self.row["prompt"], self.row["candidate"]]
+        run.store(
+            folder / "001.json",
+            {
+                "index": 1,
+                "input": hashlib.sha256(json.dumps(pair).encode()).hexdigest(),
+                "label": "equivalent",
+                "evidence": "Цвет и форма совпадают.",
+            },
+        )
+        report.check_translations(self.root, [self.row])
+        self.assertEqual(self.row["translation_label"], "equivalent")
+        for update in ({"candidate": "A red circle"}, {"translated": False}):
+            with self.assertRaises(ValueError):
+                report.check_translations(self.root, [dict(self.row, **update)])
 
     def test_worker_submission_reuses_translated_scene(self):
         row = run.plan()[0]

@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import io
+import json
 import math
 import statistics
 from collections import Counter
@@ -18,6 +19,33 @@ from src.flux_bridge import build_scene
 
 PUBLISHED = Path(__file__).with_name("final100")
 TIMINGS = ("idea_s", "translation_s", "queue_s", "render_s", "total_s")
+
+
+def check_translations(root, rows):
+    """Keep the optional text-only diagnostic separate from the three scores."""
+    folder = root / "translation"
+    if not folder.exists():
+        return
+    expected = set()
+    for row in rows:
+        if row["status"] != "done" or not row["translated"]:
+            continue
+        idx = row["index"]
+        path = folder / f"{idx:03}.json"
+        expected.add(path)
+        vote = load(path)
+        data = json.dumps([idx, row["prompt"], row["candidate"]]).encode()
+        if (
+            vote["index"] != idx
+            or vote["input"] != hashlib.sha256(data).hexdigest()
+            or vote["label"] not in {"equivalent", "minor", "material"}
+            or not 1 <= len(vote["evidence"].split()) <= 18
+        ):
+            raise ValueError(f"Invalid translation review for {idx}")
+        row["translation_label"] = vote["label"]
+        row["translation_evidence"] = vote["evidence"]
+    if expected != set(folder.glob("*.json")):
+        raise ValueError("Unexpected translation reviews")
 
 
 def verify_png(path):
@@ -83,6 +111,7 @@ def read(root):
         BLOCKS
     ):
         raise ValueError("Unexpected number of votes")
+    check_translations(root, rows)
     return meta, rows
 
 
@@ -178,6 +207,9 @@ def summarize(meta, rows):
         "flux_to_final_0_1_2": transition(done, "flux"),
         "perfect_idea_and_background": len(approvals),
         "translated": sum(r["translated"] for r in done),
+        "translation_audit": dict(
+            Counter(r["translation_label"] for r in done if "translation_label" in r)
+        ),
         "llm_requests_all_attempts": dict(
             Counter(
                 call["model"] + "_" + call["task"] for r in rows for call in r["llm"]
@@ -223,10 +255,12 @@ def export_csv(path, rows):
         "finished",
         "final_sha256",
         "flux_sha256",
+        "translation_label",
+        "translation_evidence",
     ]
     keys = [key for t in BLOCKS for key in (t + "_score", t + "_evidence")]
     out = io.StringIO(newline="")
-    writer = csv.writer(out)
+    writer = csv.writer(out, lineterminator="\n")
     writer.writerow([*plain, "idea_http_calls", "translation_http_calls", *keys])
     for row in rows:
         values = [row.get(k, "") for k in plain]
