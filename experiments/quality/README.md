@@ -374,3 +374,32 @@ CUDA_VISIBLE_DEVICES='' bash experiments/quality/python.sh -m unittest discover 
 ```
 
 Сводный PDF без текстов и изображений мемов формируется для этой версии после завершения проверок командой `bash experiments/quality/python.sh -m experiments.quality.report`. Он сохраняется в `results/quality_v1/Memdex-quality.pdf` и доступен [на локальном сервере](http://127.0.0.1:8735/report.pdf). Нужны шрифты DejaVu Sans из пакета `fonts-dejavu-core`. Текущая статистика слепого сравнения всегда доступна в веб-отчёте.
+
+### Слепая разметка генераций
+
+Для одного участника на локальной машине. Нужны помощники Qwen и Gemma из
+`experiments/meme_ideas.sh`, доступ к FLUX и модель Qwen3-VL-4B в локальном кеше.
+Из корня проекта выполните команды по порядку. Для рендера используйте только
+резервную карту. Основная останется доступна сайту.
+
+```bash
+export MEMDEX_FLUX_FALLBACK_SOCKET="$XDG_RUNTIME_DIR/memdex-flux-fallback-tunnel/flux.sock"
+.venv/bin/python -m experiments.quality.generation_study
+.venv/bin/python -m experiments.quality.study_models
+bash experiments/quality/study_vision.sh
+.venv/bin/python -m uvicorn experiments.quality.study_server:app --host 127.0.0.1 --port 8742 --no-access-log
+```
+
+Если набор и оценки уже готовы, для продолжения достаточно последней команды.
+Откройте http://127.0.0.1:8742/. В каждом из трёх блоков 20 карточек.
+Сначала сравните идею с темой, затем готовый мем с темой, затем фон с описанием
+сцены. При проверке сцены участник видит смысловое описание, VLM получает также
+служебные инструкции FLUX по стилю. Шкала от 0 до 2 отражает соответствие.
+Сам юмор здесь не оценивается.
+
+Ответы сохраняются в `results/generation_study/participant.json`. После фиксации
+всех оценок откроются три матрицы расхождений, доля совпадений, средняя
+абсолютная ошибка, каппа Коэна и выгрузка JSON. Данные и результаты моделей
+остаются локальными. Перед новым исследованием остановите сервер и перенесите
+весь каталог исследования в отдельный архив. Возобновление работы использует
+те же карточки и проверяет подписи входов моделей.

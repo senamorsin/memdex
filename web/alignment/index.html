@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Слепая разметка · Memdex</title>
+  <link rel="stylesheet" href="/study.css">
+  <script defer src="/study.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r="18" fill="#d2fa48"/>
+        <path d="M13 11v4m10-4v4M9 21q9 14 18 0" fill="none" stroke="#191a1c" stroke-width="3" stroke-linecap="round"/>
+      </svg>memdex
+    </div>
+    <span>Слепая разметка</span>
+    <strong id="counter" role="status"></strong>
+  </header>
+  <main>
+    <nav id="steps" aria-label="Этапы проверки" hidden></nav>
+    <div role="alert" id="error" hidden></div>
+    <section id="work" hidden>
+      <div class="toolbar">
+        <button id="back" class="light">← Назад</button>
+        <label><select id="jump" aria-label="Карточка для проверки"></select></label>
+        <button id="resume" class="light">Продолжить →</button>
+      </div>
+      <div class="card">
+        <div class="question">
+          <div class="label" id="subject"></div>
+          <h1 id="topic"></h1>
+          <p id="criterion"></p>
+        </div>
+        <div id="draft">
+          <div class="label">Сцена</div>
+          <p id="prompt"></p>
+          <div class="label">Подпись</div>
+          <p id="caption"></p>
+        </div>
+        <div id="picture" hidden>
+          <img id="image" alt="Изображение для оценки">
+          <p id="imageStatus" role="status"></p>
+        </div>
+      </div>
+      <div class="answers" role="group" aria-label="Оценка соответствия">
+        <button data-score="0"><kbd>0</kbd>Мимо</button>
+        <button data-score="1"><kbd>1</kbd>Частично</button>
+        <button data-score="2"><kbd>2</kbd>Совпадает</button>
+      </div>
+      <div class="hints"><span id="save" role="status"></span><span>Клавиши 0–2 · Назад ←</span></div>
+    </section>
+    <section id="notice" class="panel">
+      <h1 id="noticeTitle">Загружаем карточки…</h1>
+      <p id="note">Оценки моделей скрыты до завершения разметки.</p>
+      <div class="actions">
+        <button id="revise" class="light" hidden>Проверить ответы</button>
+        <button id="finish" class="primary" hidden>Завершить и сравнить</button>
+        <button id="retry" class="light" hidden>Попробовать ещё раз</button>
+      </div>
+    </section>
+    <section id="results" hidden>
+      <div class="heading">
+        <h1>Сравнение оценок</h1>
+        <a class="light" href="/api/export" download>Скачать JSON ↓</a>
+      </div>
+      <p>Показана доля карточек, на которых ваши баллы и баллы модели совпали.</p>
+      <div id="stats"></div>
+      <p class="legend">0 — мимо · 1 — частично · 2 — совпадает</p>
+      <div class="heading">
+        <h2>Разбор по темам</h2>
+        <label><input id="different" type="checkbox" checked> Только расхождения</label>
+      </div>
+      <div id="rows"></div>
+    </section>
+    <noscript>Для разметки включите JavaScript в браузере.</noscript>
+  </main>
+</body>
+</html>
