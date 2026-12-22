@@ -84,6 +84,8 @@ def generate(root=ROOT):
                     continue
                 i = row["index"]
                 try:
+                    # These fixed topics use the standard scene with no reference or pose.
+                    row["flux_prompt"] = flux_bridge.build_scene(row["prompt"], STYLE)
                     output, seconds = timed(
                         renderer,
                         row["prompt"],

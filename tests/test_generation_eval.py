@@ -49,6 +49,10 @@ class GenerationEval(unittest.TestCase):
             ge.generate(self.root)
             rows = ge.completed(self.root)
             self.assertEqual([r["index"] for r in rows], [1])
+            self.assertEqual(
+                rows[0]["flux_prompt"],
+                ge.flux_bridge.build_scene("private scene", "comic"),
+            )
             self.assertEqual(draft.call_count, 2)
             renderer.assert_called_once()
             ge.ballot(self.root, rows)
