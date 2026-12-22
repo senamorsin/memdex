@@ -1,7 +1,8 @@
 'use strict'
 const $ = selector => document.querySelector(selector)
 const grid = $('main section'), dlg = $('#viewer'), input = $('#query')
-const account = window.memdexAccount
+const account = window.memdexAccount, removeMeme = $('#remove-meme')
+let canModerate = false, viewerId = '', moderating = false
 let libraryOwner = null, typedResults = [], pendingSave = Promise.resolve()
 const importSaved = document.createElement('button')
 importSaved.id = 'import-saved'
@@ -209,9 +210,11 @@ function guestFavorites() {
  const existing = new Set(saved)
  return readIds(storageKey).filter(id => !existing.has(id)).slice(0, 5000)
 }
-function setLibrary({user, favorites}) {
+function setLibrary({user, favorites, can_moderate}) {
  const changed = libraryOwner !== (user?.id ?? null)
  libraryOwner = user?.id ?? null
+ canModerate = !!libraryOwner && can_moderate === true
+ syncModeration()
  saved = user ? favorites : readIds(storageKey)
  recentKey = 'memdex:recent:' + info.scope + (user ? ':' + user.id : '')
  recent = readIds(recentKey)
@@ -226,6 +229,7 @@ window.addEventListener('memdex:account', event => {
  if (!storageKey) return
  const previous = saved
  const changed = setLibrary(event.detail)
+ if (changed && libraryOwner && !Object.hasOwn(event.detail, 'can_moderate')) refreshAccount()
  if (changed && (showingSaved || showingRecent || ordering !== 'normal' ||
      (info.personalization && route === 'meaning' && window.memdexExperiment?.variant?.()))) {
   if (dlg.open) {
@@ -390,7 +394,51 @@ async function loadLibrary(limit, signal, reset = false, detailTicket = null) {
 
 let detailSeq = 0, dialogOrigin = '', targetIndex = null
 function detailEvent(record) {
+ viewerId = record?.id || ''
+ syncModeration()
  dlg.dispatchEvent(new CustomEvent('memdex:detail', {detail: record}))
+}
+function syncModeration() {
+ removeMeme.hidden = !canModerate || !validId(viewerId)
+ removeMeme.disabled = moderating
+}
+removeMeme.onclick = () => {
+ if (!dlg.open || removeMeme.hidden || moderating) return
+ const id = viewerId, owner = libraryOwner
+ if (window.confirm('Удалить этот мем из каталога? Он исчезнет из поиска и рекомендаций для всех пользователей.')) {
+  changeCatalogue(id, owner, false)
+ }
+}
+async function changeCatalogue(id, owner, restoreMeme) {
+ if (moderating || !canModerate || libraryOwner !== owner || !validId(id)) return
+ moderating = true
+ syncModeration()
+ try {
+  const result = await account.write('/api/catalogue/' + encodeURIComponent(id), restoreMeme ? 'PUT' : 'DELETE')
+  if (!result.ok) throw Error()
+  // Query, feed, tag pages and libraries must all refetch after a moderation change.
+  searchKey = ''
+  searchStats = null
+  searchResults = []
+  typedResults = []
+  if (!restoreMeme && dlg.open && viewerId === id) {
+   libraryDirty = true
+   closeDetail()
+  } else restore('navigation',window.scrollY)
+  refreshAccount()
+  if (restoreMeme) window.memdexToast('Мем возвращён в каталог')
+  else window.memdexToast('Мем удалён из каталога для всех', 'Вернуть', () => changeCatalogue(result.id, owner, true), 20000)
+ } catch (error) {
+  if (error.status === 403) refreshAccount()
+  const failure = restoreMeme ? 'Не удалось вернуть мем в каталог' : 'Не удалось удалить мем'
+  const message = error.status ? error.message : failure
+  if (restoreMeme && canModerate && owner === libraryOwner) {
+   window.memdexToast(message, 'Повторить', () => changeCatalogue(id, owner, true), 20000)
+  } else window.memdexToast(message)
+ } finally {
+  moderating = false
+  syncModeration()
+ }
 }
 function resetActions() {
  $('#download').removeAttribute('href')

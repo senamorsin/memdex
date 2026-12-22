@@ -131,6 +131,9 @@ dialog::backdrop{background:#101112b8;backdrop-filter:blur(4px)}
 .edit-links:has(a:not([hidden])) .action{background:var(--soft);color:var(--ink);font-size:14px;flex:1 0 auto;padding:0 12px}
 .edit-links:has(a:not([hidden])) .action:hover{background:var(--edge)}
 .edit-links:not(:has(a:not([hidden]))){display:none}
+#remove-meme{margin-block:-8px 20px;background:transparent;color:var(--love);font-size:14px;border:1px solid currentColor}
+#remove-meme:hover{background:color-mix(in srgb,var(--love) 8%,transparent)}
+#remove-meme svg{width:18px;height:18px}
 @media(max-width:360px){header .links :is(a,button){min-width:38px;width:38px}}
 h3{font-weight:660;font-size:20px;letter-spacing:-.04em}
 .side p{line-height:1.55;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere;margin:9px 0 22px}

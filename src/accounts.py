@@ -65,6 +65,17 @@ class Accounts:
                     saved_at INTEGER,
                     UNIQUE(user_id, scope, meme)
                 );
+                CREATE TABLE IF NOT EXISTS catalogue_moderators (
+                    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                    granted_at INTEGER NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS catalogue_hidden (
+                    scope TEXT NOT NULL,
+                    meme TEXT NOT NULL,
+                    hidden_at INTEGER NOT NULL,
+                    actor INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                    PRIMARY KEY(scope, meme)
+                );
             """)
             # Serialize migrations when two local processes share this file.
             # Unknown save times stay NULL, including imports from older browsers.
@@ -271,17 +282,30 @@ def _favorites(request, user_id, **changes):
     return list(favorite_history(request, user_id, **changes))
 
 
+def can_moderate(db, user_id):
+    return (
+        db.execute(
+            "SELECT 1 FROM catalogue_moderators WHERE user_id = ?", (user_id,)
+        ).fetchone()
+        is not None
+    )
+
+
 def _profile(request, user):
     if not user:
         return {"user": None, "favorites": [], "achievements": []}
     achievements = getattr(request.app.state, "achievements", None)
-    return {
+    profile = {
         "user": user,
         "favorites": _favorites(request, user["id"]),
         "achievements": achievements.list(user["id"])
         if achievements is not None
         else [],
     }
+    with request.app.state.accounts.connection() as db:
+        if can_moderate(db, user["id"]):
+            profile["can_moderate"] = True
+    return profile
 
 
 async def _private(response: Response):

@@ -5,7 +5,7 @@
  const viewer = byId('viewer')
  const toast = byId('toast')
  const undo = toast.querySelector('button')
- let timer
+ let timer, duration
  function dismiss() {
   clearTimeout(timer)
   toast.hidden = true
@@ -13,17 +13,18 @@
  }
  function countdown() {
   clearTimeout(timer)
-  timer = setTimeout(dismiss, undo.hidden ? 3200 : 8000)
+  timer = setTimeout(dismiss, duration)
  }
  toast.addEventListener('pointerenter', () => clearTimeout(timer))
  toast.addEventListener('pointerleave', countdown)
  toast.addEventListener('focusin', () => clearTimeout(timer))
  toast.addEventListener('focusout', countdown)
- window.memdexToast = (message, label, action) => {
+ window.memdexToast = (message, label, action, undoDuration = 8000) => {
   // Native modal dialogs make all of their siblings inert.
   const host = viewer.open ? viewer : document.body
   if (toast.parentElement !== host) host.append(toast)
   undo.hidden = !label || typeof action !== 'function'
+  duration = undo.hidden ? 3200 : undoDuration
   undo.textContent = label || ''
   undo.onclick = undo.hidden ? null : () => {
    dismiss()

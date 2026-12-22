@@ -23,6 +23,7 @@ from PIL import Image
 from src import (
     accounts,
     achievements,
+    catalogue_admin,
     clearance,
     duplicates,
     final_catalogue,
@@ -34,6 +35,7 @@ from src import (
     watermark_filter,
 )
 from src.adaptive import AdaptiveSearch
+from src.catalogue_visibility import Visibility
 from src.editor import EditQueue, Vpysano
 from src.editor import router as editor_router
 from src.facets import PATH as FACETS_PATH
@@ -581,6 +583,10 @@ async def startup(app):
     )
     try:
         app.state.search.prepare_search()
+        # Keep the original approved index intact for reversible moderation.
+        engine = app.state.search
+        engine.visibility = Visibility(engine, app.state.achievements)
+        engine.visibility.publish(catalogue_admin.hidden(app.state.accounts, engine.meta["scope"]))
         yield
     finally:
         app.state.generation.close()
@@ -598,6 +604,7 @@ async def startup(app):
 
 app = FastAPI(title="Memdex", lifespan=startup)
 app.include_router(accounts.router)
+app.include_router(catalogue_admin.router)
 app.include_router(personal_study.router)
 app.include_router(achievements.router)
 app.include_router(generation.router)

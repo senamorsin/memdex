@@ -340,3 +340,41 @@ class PersonalizationAPI(unittest.TestCase):
             ).status_code,
             409,
         )
+
+    def test_reversible_moderation_covers_aliases_feed_tags_favorites_and_previews(
+        self,
+    ):
+        from src import catalogue_admin
+        from src.catalogue_visibility import Visibility
+
+        self.signin()
+        engine = self.engine
+        engine.visibility = Visibility(engine, self.progress)
+        self.assertEqual(self.client.delete("/api/catalogue/i0").status_code, 403)
+        catalogue_admin.set_role(self.store, True, uid=1)
+        self.assertTrue(self.client.get("/api/account").json()["can_moderate"])
+        key = "/api/catalogue/retired"
+        self.assertEqual(self.client.delete(key).json(), {"ok": True, "id": "i0"})
+        self.assertNotIn("i0", engine.catalogue.items)
+        self.assertNotIn("i0", self.progress.catalogue.items)
+        self.assertNotIn("i0", engine.catalogue.page("emotion", "Весело", 1, 12)[0])
+        self.assertFalse(engine.catalogue.unique(["i0", "retired"]))
+        self.assertFalse(self.client.get("/api/account").json()["favorites"])
+        self.assertEqual(self.client.put("/api/account/favorites/i0").status_code, 404)
+        self.assertFalse(engine.personalizer.profile(["retired", "i0"]).used)
+        self.assertNotIn(
+            "i0", engine.personalizer.feed(engine.personalizer.profile(["i1"]))
+        )
+        self.assertNotIn("i0", engine.personalizer.position)
+        for card in ("retired", "i0"):
+            for path in ("/image/", "/thumbnail/"):
+                self.assertEqual(self.client.get(path + card).status_code, 404)
+            self.assertRaises(api.HTTPException, api.Search.details, engine, card)
+        self.assertEqual(catalogue_admin.hidden(self.store, "full"), {"i0"})
+        self.assertEqual(self.client.put(key).status_code, 200)
+        self.assertEqual(engine.catalogue.unique(["i0", "retired"]), ["i0"])
+        self.assertEqual(self.client.get("/api/account").json()["favorites"], ["i0"])
+        self.assertIn("i0", engine.personalizer.position)
+        self.assertEqual(
+            engine.catalogue.page("emotion", "Весело", 1, 12)[0], ["i0", "i11", "i15"]
+        )
