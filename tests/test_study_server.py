@@ -258,3 +258,81 @@ class StudyServer(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             study_models.label(client, self.root, row, "flux")
         client.post.assert_called_once()
+
+    def test_second_round_is_sealed_without_leaking_either_side(self):
+        from experiments.quality import study_ballot
+
+        records = self.generate()
+
+        def start():
+            self.client = self.enterContext(
+                TestClient(self.server.create_app(self.root, assistant=True))
+            )
+
+        start()
+        self.assertEqual(self.state()["round"], 2)
+        self.vote_all(records)
+        self.judge(records)
+        self.assertEqual(self.state()["judged"], 0)
+        self.assertIsNone(self.state()["comparison"])
+        for row in records:
+            for task in study_models.TASKS:
+                card = study_ballot.stimulus(self.root, row, task)
+                self.assertNotIn("score", card)
+                self.assertNotIn("human", card)
+                self.assertEqual("image" in card, task != "idea")
+                self.assertEqual("prompt" in card, task != "final")
+                self.assertEqual("topic" in card, task != "flux")
+                self.assertEqual("caption" in card, task == "idea")
+                mark = {"score": HUMAN[task][row["index"] - 1], "evidence": "sealed"}
+                fingerprint = study_ballot.digest(card)
+                study_ballot.commit(self.root, row, task, fingerprint, mark)
+                with self.assertRaises(FileExistsError):
+                    study_ballot.commit(self.root, row, task, fingerprint, mark)
+        before = self.state()
+        self.assertEqual(before["judged"], 9)
+        self.assertIsNone(before["comparison"])
+        self.assertNotIn("sealed", json.dumps(before))
+        self.assertEqual(self.client.get("/api/export").status_code, 409)
+        self.assertEqual(self.client.post("/api/finish", json={}).status_code, 200)
+        result = self.state()["comparison"]
+        self.assertEqual(result["idea"]["model"], "ChatGPT")
+        self.assertEqual(result["idea"]["exact"], 3)
+        self.assertEqual(result["qwen"]["idea"]["exact"], 0)
+        self.assertEqual(result["rows"][0]["flux"]["evidence"], "sealed")
+        self.assertEqual(self.client.get("/api/export").json(), result)
+        (self.root / "01.png").write_bytes(b"changed")
+        start()
+        self.assertEqual(self.client.get("/api/export").status_code, 409)
+
+    def test_independent_comparison_can_open_before_local_model_finishes(self):
+        from experiments.quality import study_ballot
+
+        records = self.generate()
+        self.client = self.enterContext(
+            TestClient(self.server.create_app(self.root, assistant=True))
+        )
+        self.vote_all(records)
+        self.assertEqual(self.client.post("/api/finish", json={}).status_code, 200)
+        for row in records:
+            for task in study_models.TASKS:
+                data = study_ballot.stimulus(self.root, row, task)
+                self.assertIsNone(self.state()["comparison"])
+                with self.assertRaises(ValueError):
+                    study_ballot.commit(
+                        self.root,
+                        row,
+                        task,
+                        "changed",
+                        {"score": 2, "evidence": "test"},
+                    )
+                study_ballot.commit(
+                    self.root,
+                    row,
+                    task,
+                    study_ballot.digest(data),
+                    {"score": 2, "evidence": "test"},
+                )
+        self.assertNotIn("qwen", self.state()["comparison"])
+        self.judge(records)
+        self.assertIn("qwen", self.state()["comparison"])

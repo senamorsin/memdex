@@ -15,6 +15,8 @@ header{height:88px;font-size:14px;color:var(--sub)}
 .brand svg{height:36px;transform:rotate(-12deg)}
 header>span{border-left:1px solid var(--edge);padding:3px 14px}
 #counter{margin-left:auto;color:var(--ink);font-weight:670;font-variant-numeric:tabular-nums}
+#round{display:flex;align-items:center;margin-bottom:12px;gap:12px;font-size:14px;color:var(--sub)}
+#round strong{font-size:13px;border-radius:20px;white-space:nowrap;padding:6px 12px;color:#5133b1;background:#e8e4fb}
 nav,.answers,#stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 nav button{display:grid;grid-template-columns:1fr auto;align-content:space-between;text-align:left;background:transparent;font-size:15px;gap:10px;padding:14px}
 nav button[aria-current=step]{background:white}
@@ -39,10 +41,11 @@ h1{font-size:clamp(29px,3.8vw,48px);font-weight:760;letter-spacing:-.055em;line-
 #draft p{font-size:clamp(17px,2vw,22px);line-height:1.34;letter-spacing:-.03em;white-space:pre-line}
 #prompt{margin-bottom:26px}
 #caption{font-weight:670}
-#picture{display:grid;place-items:center;width:100%;aspect-ratio:1;max-height:max(270px,calc(100svh - 444px))}
+#round:not([hidden]) ~ #work{--extra:46px}
+#picture{display:grid;place-items:center;width:100%;aspect-ratio:1}
 #picture>*{grid-area:1/1}
 img{display:block;width:100%;aspect-ratio:1;object-fit:contain}
-#image{max-height:max(270px,calc(100svh - 444px))}
+#image,#picture{max-height:max(270px,calc(100svh - 444px - var(--extra,0px)))}
 #imageStatus{font-size:14px;color:var(--sub)}
 .answers{margin:14px 0}
 .answers button{display:flex;align-items:center;justify-content:center;gap:12px;min-height:72px;font-size:18px;border:1px solid var(--edge);border-radius:18px}
@@ -52,16 +55,36 @@ kbd{font:600 15px Memdex,Arial,sans-serif;background:var(--soft);border:1px soli
 .panel{padding:clamp(28px,6vw,66px);margin-top:24px}
 .panel p{margin:14px 0;max-width:65ch}
 .panel h1{font-size:clamp(28px,4vw,42px)}
+#waiting{max-width:60ch;margin:18px 0 4px;height:9px}
 .primary{background:var(--lime);padding:13px 20px}
 .actions,.heading{flex-wrap:wrap}
 #error{background:#ffdfd3;color:#7a2c15;font-weight:570;margin:10px 0;padding:14px;border-radius:12px}
 .heading{margin:20px 0 8px}
+#judges{display:flex;align-items:stretch;width:fit-content;max-width:100%;gap:5px;padding:5px;background:var(--soft);border-radius:16px;margin:20px 0 12px}
+#judges button{display:flex;align-items:center;justify-content:center;gap:12px;background:transparent;color:var(--sub);padding:10px 14px}
+#judges strong{font-size:13px;font-variant-numeric:tabular-nums;color:var(--sub);white-space:nowrap}
+#judges [aria-pressed=true]{color:white;background:var(--ink)}
+#judges [aria-pressed=true] strong{color:var(--lime)}
+#judges button:hover:not([aria-pressed=true]){box-shadow:inset 0 0 0 1px var(--edge);background:white}
 #stats{margin:24px 0 12px}
-#stats>div{padding:22px;border:1px solid var(--edge)}
+#stats>div{padding:clamp(16px,2.1vw,22px);border:1px solid var(--edge);overflow-wrap:anywhere}
 #stats strong{font-size:17px}
 #stats b{font-size:40px;line-height:1.3;letter-spacing:-.05em;display:block;margin:10px 0}
+#stats progress{margin:8px 0 12px;grid-column:auto}
+@supports(grid-template-rows:subgrid){
+ @media(min-width:721px){
+  #stats{row-gap:0}
+  #stats>div{display:grid;grid-template-rows:subgrid;grid-row:span 8;align-items:start}
+ }
+}
 #stats p,#rows p,.legend,.heading label{font-size:14px}
 #stats summary{font-size:14px;margin-top:12px}
+.guide{margin:4px 0 10px;font-size:14px}
+.guide summary{font-weight:640;padding:9px 0}
+.guide p{max-width:78ch;margin-bottom:8px;color:var(--sub)}
+#shown{font-size:14px}
+.heading label{min-height:44px;display:inline-flex;align-items:center;gap:7px}
+.heading input{width:18px;height:18px;margin:0}
 summary,.heading label,input{cursor:pointer}
 input{accent-color:var(--violet)}
 table{font:inherit;font-size:14px;width:100%;margin-top:8px;text-align:center;border-spacing:3px}
@@ -74,23 +97,28 @@ td.same{background:#e2f6a0}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 figure{margin:16px 0 4px}
 figcaption{font-size:13px;color:var(--sub);margin-top:4px}
-.mark{border-top:1px solid var(--edge);margin-top:12px;padding-top:12px}
+.mark{border-top:1px solid var(--edge);margin-top:12px;padding-top:12px;overflow-wrap:anywhere}
 .mark.mismatch strong{color:var(--violet)}
 @media(max-width:720px){
  body{font-size:15px}
  header{height:62px;font-size:13px}.brand{font-size:24px}.brand svg{height:30px}header>span{display:none}
- nav,.answers{gap:5px}nav button{font-size:13px;gap:5px;grid-template-columns:1fr;padding:9px 7px}nav small{font-size:12px}progress{grid-column:1}
+ #round{font-size:13px;gap:8px;margin-bottom:9px;line-height:1.3}
+ #round strong{font-size:12px;padding:6px 10px}
+ nav,.answers{gap:5px}nav button{font-size:13px;gap:5px;grid-template-columns:1fr;grid-template-rows:1fr auto auto;padding:9px 7px}nav small{font-size:12px}progress{grid-column:1}
  .toolbar{gap:6px;margin:9px 0}.toolbar button,.toolbar select{font-size:13px;padding:7px;min-height:42px}
  .card{grid-template-columns:1fr;gap:14px;padding:16px;border-radius:18px}
  .label{font-size:11px;margin-bottom:5px}
  #criterion{margin-top:8px;font-size:14px;max-width:none}
  #work[data-task=flux] h1{font-size:19px}h1{font-size:26px}
  #draft{padding:16px;border-radius:14px}#draft p{font-size:17px}#prompt{margin-bottom:16px}
- #image,#picture{max-height:max(220px,calc(100svh - 480px))}
+ #image,#picture{max-height:max(220px,calc(100svh - 480px - var(--extra,0px)))}
  .answers{margin:10px 0}.answers button{font-size:14px;flex-direction:column;gap:4px;min-height:60px;padding:8px 0;border-radius:14px}
  kbd{font-size:13px;padding:2px;min-width:24px;border-bottom-width:2px}
  .hints span:last-child{display:none}
  .panel{padding:22px}
+ #judges{width:100%;margin-top:14px}
+ #judges button{font-size:14px;flex:1;flex-direction:column;gap:2px;line-height:1.3;padding:10px 6px}
+ #judges strong{font-size:12px}
  #stats{grid-template-columns:1fr;gap:8px}#stats>div{padding:16px}#stats b{font-size:30px;margin:4px 0}
  #rows details{padding:16px}.pair{gap:6px}
 }

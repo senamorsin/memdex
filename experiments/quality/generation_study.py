@@ -10,8 +10,7 @@ import httpx
 from experiments.quality.generation_eval import STYLE, make_draft, timed, write
 from src import flux_bridge
 
-ROOT = Path("results/generation_study")
-TOPICS = (
+FIRST = (
     "Опоздал на автобус",
     "Кот на созвоне",
     "Зарядка один процент",
@@ -33,6 +32,33 @@ TOPICS = (
     "Ежик в парикмахерской",
     "Последний кусок торта",
 )
+SECOND = (
+    "Хомяк в спортзале",
+    "Проспал экзамен",
+    "Сломался принтер",
+    "Шахматы с гусём",
+    "Дождь после мойки",
+    "Зайцем в трамвае",
+    "Пингвин на пляже",
+    "Слишком острый суп",
+    "Курьер заблудился",
+    "Бобёр на стройке",
+    "Пустая копилка",
+    "Обед за клавиатурой",
+    "Пчела в цветочном магазине",
+    "Сосед учится играть на скрипке",
+    "Мороженое растаяло",
+    "Аквариум в самолёте",
+    "Блины прилипли",
+    "Пёс у ветеринара",
+    "Разбудил весь подъезд",
+    "Рыбак поймал ботинок",
+)
+ROUND = os.getenv("MEMDEX_STUDY", "first")
+ROOT, TOPICS = {
+    "first": (Path("results/generation_study"), FIRST),
+    "second": (Path("results/generation_study_2"), SECOND),
+}[ROUND]
 
 
 def render(queue, socket):
@@ -52,14 +78,17 @@ def render(queue, socket):
                 row["error"] = "render:" + type(exc).__name__
                 if isinstance(exc, httpx.HTTPStatusError):
                     row["http_status"] = exc.response.status_code
-            write(ROOT / f"{i:02}.json", row)
+            path = ROOT / f"{i:02}.json"
+            temp = path.with_suffix(".tmp")
+            write(temp, row)
+            temp.replace(path)
             print(i, "render", row.get("render_s", row.get("error")), flush=True)
     finally:
         renderer.close()
 
 
 def generate():
-    ROOT.mkdir(exist_ok=True, parents=True)
+    ROOT.mkdir(exist_ok=True, parents=True, mode=0o700)
     # Use one worker only, reserving the primary card for interactive jobs.
     socket = os.getenv("MEMDEX_FLUX_FALLBACK_SOCKET") or os.environ["MEMDEX_FLUX_SOCKET"]
     queue = Queue()

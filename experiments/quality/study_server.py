@@ -11,9 +11,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from experiments.quality import study_ballot
 from experiments.quality.generation_alignment import validate
 from experiments.quality.generation_eval import write
-from experiments.quality.generation_study import ROOT, TOPICS
+from experiments.quality.generation_study import ROOT, ROUND, TOPICS
 from experiments.quality.study_models import (
     MODELS,
     TASKS,
@@ -72,11 +73,12 @@ class Vote(BaseModel):
 
 
 class Study:
-    def __init__(self, root):
+    def __init__(self, root, assistant=False):
+        self.assistant = assistant
         self.root = root
         self.lock = RLock()
         self.path = root / "participant.json"
-        self.comparison = None
+        self.comparisons = {}
         self.record = (
             json.loads(self.path.read_text())
             if self.path.is_file()
@@ -105,9 +107,11 @@ class Study:
                 break
         return items
 
-    def compare(self, records):
-        if self.comparison is not None:
-            return self.comparison
+    def compare(self, records, assistant=False):
+        if assistant in self.comparisons:
+            return self.comparisons[assistant]
+        paths = study_ballot.path_for if assistant else path_for
+        names = {t: study_ballot.MODEL for t in TASKS} if assistant else MODELS
         results = []
         for row in records:
             i = row["index"]
@@ -117,10 +121,13 @@ class Study:
                 background="/image/" + key(row, "flux"),
             )
             for task in TASKS:
-                stored = json.loads(path_for(self.root, i, task).read_text())
-                if stored["model"] != MODELS[task] or stored["input"] != signature(
-                    body_for(self.root, row, task)
-                ):
+                stored = json.loads(paths(self.root, i, task).read_text())
+                expected = (
+                    study_ballot.digest(study_ballot.stimulus(self.root, row, task))
+                    if assistant
+                    else signature(body_for(self.root, row, task))
+                )
+                if stored["model"] != names[task] or stored["input"] != expected:
                     raise HTTPException(
                         409, "Набор для автоматической оценки изменился."
                     )
@@ -134,8 +141,8 @@ class Study:
         summary = {"rows": results}
         for task in TASKS:
             pairs = [(r[task]["human"], r[task]["model"]) for r in results]
-            summary[task] = {"model": MODELS[task], **metrics(pairs)}
-        self.comparison = summary
+            summary[task] = {"model": names[task], **metrics(pairs)}
+        self.comparisons[assistant] = summary
         return summary
 
     def state(self):
@@ -143,12 +150,14 @@ class Study:
             records = rows(self.root)
             count = len(TOPICS)
             finished = self.record["finished"]
+            paths = study_ballot.path_for if self.assistant else path_for
             judged = sum(
-                path_for(self.root, r["index"], t).is_file()
+                paths(self.root, r["index"], t).is_file()
                 for r in records
                 for t in TASKS
             )
             data = {
+                "round": 2 if self.assistant else 1,
                 "total": count,
                 "ready": sum(ready(r, "flux") for r in records),
                 "judged": judged,
@@ -157,12 +166,21 @@ class Study:
                 "comparison": None,
             }
             if finished and judged == len(TASKS) * count and data["ready"] == count:
-                data["comparison"] = self.compare(records)
+                data["comparison"] = self.compare(records, self.assistant)
+                if self.assistant and all(
+                    path_for(self.root, r["index"], t).is_file()
+                    for r in records
+                    for t in TASKS
+                ):
+                    data["comparison"] = {
+                        **data["comparison"],
+                        "qwen": self.compare(records),
+                    }
             return data
 
 
-def create_app(root=ROOT):
-    study = Study(root)
+def create_app(root=ROOT, assistant=False):
+    study = Study(root, assistant=assistant)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(
         TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
@@ -258,4 +276,4 @@ def create_app(root=ROOT):
     return app
 
 
-app = create_app()
+app = create_app(assistant=ROUND == "second")

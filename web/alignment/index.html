@@ -15,10 +15,14 @@
         <path d="M13 11v4m10-4v4M9 21q9 14 18 0" fill="none" stroke="#191a1c" stroke-width="3" stroke-linecap="round"/>
       </svg>memdex
     </div>
-    <span>Слепая разметка</span>
+    <span id="session">Слепая разметка</span>
     <strong id="counter" role="status"></strong>
   </header>
   <main>
+    <div id="round" hidden>
+      <strong>Раунд 2</strong>
+      <span id="roundInfo">Вы и ChatGPT оцениваете карточки независимо.</span>
+    </div>
     <nav id="steps" aria-label="Этапы проверки" hidden></nav>
     <div role="alert" id="error" hidden></div>
     <section id="work" hidden>
@@ -53,7 +57,8 @@
     </section>
     <section id="notice" class="panel">
       <h1 id="noticeTitle">Загружаем карточки…</h1>
-      <p id="note">Оценки моделей скрыты до завершения разметки.</p>
+      <p id="note">Сравнение откроется после завершения разметки.</p>
+      <progress id="waiting" hidden aria-label="Готовые оценки ChatGPT"></progress>
       <div class="actions">
         <button id="revise" class="light" hidden>Проверить ответы</button>
         <button id="finish" class="primary" hidden>Завершить и сравнить</button>
@@ -65,13 +70,25 @@
         <h1>Сравнение оценок</h1>
         <a class="light" href="/api/export" download>Скачать JSON ↓</a>
       </div>
-      <p>Показана доля карточек, на которых ваши баллы и баллы модели совпали.</p>
+      <div id="judges" role="group" aria-label="С чьими оценками сравнить ваши" hidden>
+        <button id="chatgpt" aria-controls="stats rows">ChatGPT</button>
+        <button id="qwen" aria-controls="stats rows">Локальные модели</button>
+      </div>
+      <p id="agreement" role="status"></p>
       <div id="stats"></div>
+      <details class="guide">
+        <summary>Как читать показатели</summary>
+        <p>Процент показывает, как часто вы и модель ставили одинаковый балл. Даже если оба поставили 0, оценки совпали. Юмор здесь не оценивается.</p>
+        <p>Средняя ошибка показывает, на сколько баллов в среднем различаются оценки. Чем ближе к нулю, тем меньше расхождений.</p>
+        <p>Каппа Коэна учитывает случайные совпадения. 1 означает полное согласие, 0 — согласие на уровне случайного. Прочерк означает, что показатель не удалось рассчитать.</p>
+        <p>В матрице строки соответствуют вашим баллам, столбцы — баллам модели. На зелёной диагонали оценки совпали.</p>
+      </details>
       <p class="legend">0 — мимо · 1 — частично · 2 — совпадает</p>
       <div class="heading">
         <h2>Разбор по темам</h2>
         <label><input id="different" type="checkbox" checked> Только расхождения</label>
       </div>
+      <p id="shown" role="status"></p>
       <div id="rows"></div>
     </section>
     <noscript>Для разметки включите JavaScript в браузере.</noscript>
