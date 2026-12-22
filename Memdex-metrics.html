@@ -109,12 +109,12 @@ code{overflow-wrap:anywhere;font-size:.95em}
 <body>
 <nav aria-label="Разделы">
  <a href="#brief" class="brand"><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#d2fa48"/><path d="M11 9v4m10-4v4M8 18q7 13 16 0" fill="none" stroke="#19191d" stroke-width="2.7" stroke-linecap="round"/></svg>memdex</a>
- <a href="#catalog">Каталог</a><a href="#hybrid">Гибрид</a><a href="#quality">Точность</a><a href="#speed">Скорость</a><a href="#humor">Юмор</a><a href="#studio">Создание</a>
+ <a href="#catalog">Каталог</a><a href="#hybrid">Гибрид</a><a href="#quality">Точность</a><a href="#speed">Скорость</a><a href="#humor">Юмор</a><a href="#studio">Создание</a><a href="#generation">Оценка</a>
  <button type="button" onclick="window.print()">Печать / PDF</button>
 </nav>
 <main>
 <article id="brief">
- <header><b>Для презентации · 01 / 07</b><time datetime="2026-12-22">22 декабря 2026</time></header>
+ <header><b>Для презентации · 01 / 08</b><time datetime="2026-12-22">22 декабря 2026</time></header>
  <h1>Memdex <mark>в цифрах</mark></h1>
  <p class="lead">Мем можно вспомнить по ситуации, сцене или паре слов на картинке. Memdex ищет по всем трём признакам и позволяет переделать найденное.</p>
  <div class="hero">
@@ -136,7 +136,7 @@ code{overflow-wrap:anywhere;font-size:.95em}
 </article>
 
 <article id="catalog">
- <header><b>Каталог · 02 / 07</b><span>Данные сайта · 22.12.2026</span></header>
+ <header><b>Каталог · 02 / 08</b><span>Данные сайта · 22.12.2026</span></header>
  <h2>От 52 974 исходных записей<br>до <mark>34 136 мемов</mark> в поиске</h2>
  <p>В исходных четырёх архивах было 28 281 запись. Ещё 24 693 файла пришли из трёх новых источников. В исходное число входят копии и нечитаемые файлы.</p>
  <figure>
@@ -170,7 +170,7 @@ code{overflow-wrap:anywhere;font-size:.95em}
 </article>
 
 <article id="hybrid">
- <header><b>Гибридный поиск · 03 / 07</b><span>Тест A · 160 запросов</span></header>
+ <header><b>Гибридный поиск · 03 / 08</b><span>Тест A · 160 запросов</span></header>
  <h2>Зачем поиску <mark>видеть картинку</mark></h2>
  <p class="lead">В 3 709 из 34 136 мемов (10,9%) система не обнаружила текста. Даже если текст есть, человек может помнить только выражение лица или ситуацию.</p>
  <h3>Как обрабатывали первые 26 795 изображений</h3>
@@ -199,7 +199,7 @@ code{overflow-wrap:anywhere;font-size:.95em}
 </article>
 
 <article id="quality">
- <header><b>Поиск конкретного мема · 04 / 07</b><span>Тест Б · 2 000 запросов</span></header>
+ <header><b>Поиск конкретного мема · 04 / 08</b><span>Тест Б · 2 000 запросов</span></header>
  <h2>Нужный мем на первом месте<br> в <mark>1 798 случаях из 2 000</mark></h2>
  <p class="lead">Так сработала экспериментальная конфигурация с BGE. Для каждого запроса заранее выбрали одну целевую картинку.</p>
  <div class="grid">
@@ -230,7 +230,7 @@ code{overflow-wrap:anywhere;font-size:.95em}
 </article>
 
 <article id="speed">
- <header><b>Скорость · 05 / 07</b><span>Замеры 20–21 декабря 2026</span></header>
+ <header><b>Скорость · 05 / 08</b><span>Замеры 20–21 декабря 2026</span></header>
  <h2>Сколько приходится ждать</h2>
  <p class="lead">В трёх основных режимах медиана времени ответа сервера уложилась в полсекунды на каталоге из 34 136 мемов.</p>
  <h3>Один запрос за раз · полный каталог</h3>
@@ -266,7 +266,7 @@ code{overflow-wrap:anywhere;font-size:.95em}
 </article>
 
 <article id="humor">
- <header><b>Исследование юмора · 06 / 07</b><span>Пять участников</span></header>
+ <header><b>Исследование юмора · 06 / 08</b><span>Пять участников</span></header>
  <h2>Кому здесь <mark>смешно?</mark></h2>
  <p class="lead">Пятеро участников оценивали одни и те же мемы. Из 86 картинок с полным набором ответов только 7 рассмешили всех пятерых. Ещё 4 не рассмешили никого.</p>
  <div class="grid">
@@ -302,7 +302,7 @@ code{overflow-wrap:anywhere;font-size:.95em}
 </article>
 
 <article id="studio">
- <header><b>Создание и редактор · 07 / 07</b><span>Демо и вопросы</span></header>
+ <header><b>Создание и редактор · 07 / 08</b><span>Демо и вопросы</span></header>
  <h2>От пары слов <mark>до своего мема</mark></h2>
  <div class="grid">
   <div><strong>3 режима</strong>описать сцену, дать пару слов для идеи или взять готовый фон</div>
@@ -323,14 +323,47 @@ code{overflow-wrap:anywhere;font-size:.95em}
   </tbody>
  </table></div>
  <p class="note"><b>120 правок за 6,90 с.</b> В отдельном прогоне на трёх GPU поддерживали до 12 запросов одновременно. Пропускная способность составила 17,39 правки/с. Медиана ожидания готового файла — 0,627 с, p95 — 0,822 с, максимум — 1,129 с. Все 120 PNG удалось прочитать. Визуальное качество так не оценивали.</p>
- <p class="small"><b>На локальном сайте 22 декабря LaMa работала на CPU в одну сессию.</b> Этот ноутбук отличается от стенда. Проверить текущий режим можно через <a href="http://127.0.0.1:8731/api/editor">GET /api/editor</a>. Скорость LaMa относится к замене надписи. Для FLUX нужен отдельный замер.</p>
+ <p class="small"><b>На локальном сайте 22 декабря LaMa работала на CPU в одну сессию.</b> Этот ноутбук отличается от стенда. Проверить текущий режим можно через <a href="http://127.0.0.1:8731/api/editor">GET /api/editor</a>. Скорость LaMa относится к замене надписи. Время генерации FLUX указано <a href="#generation">на следующей странице</a>.</p>
  <h3>Что проверить перед выступлением</h3>
  <ul>
-  <li><b>Обновить цифры.</b> Сверить число карточек и подборку «Коты» + «Усталость» через API. 22 декабря все 344 теста Python прошли успешно. Для повторения из корня проекта запустить <code>bash experiments/quality/python.sh -m unittest discover -s tests</code>.</li>
+  <li><b>Обновить цифры.</b> Сверить число карточек и подборку «Коты» + «Усталость» через API. 22 декабря все 468 тестов Python прошли успешно. Для повторения из корня проекта запустить <code>bash experiments/quality/python.sh -m unittest discover -s tests</code>.</li>
   <li><b>Проверить реальную аудиторию.</b> Для доли удачных поисков на полном каталоге нужна отдельная оценка реальных запросов. Число клиентов нагрузочного теста нельзя использовать как посещаемость.</li>
-  <li><b>Замерить генерацию.</b> Для идей и FLUX отдельно собрать время до готового результата с учётом очереди и долю успешных попыток. Для презентации пригодятся медиана и p95 с числом замеров.</li>
  </ul>
  <footer><b>Источники</b><a href="README.md">README.md</a><a href="SETUP.md">SETUP.md · LaMa и генерация</a><a href="src/flux_bridge.py">flux_bridge.py</a><a href="src/achievements.py">achievements.py</a><a href="results/latency/lama-work/measurements/steady-live.log">steady-live.log</a><a href="tests/">tests/</a></footer>
+</article>
+<article id="generation">
+ <header><b>Генерация · 08 / 08</b><span>100 мемов · 22.12.2026</span></header>
+ <h2>Как часто мем <mark>попадает в тему?</mark></h2>
+ <p class="lead">В режиме «По паре слов» для каждой темы взяли первый результат. На 100 готовых мемах ChatGPT проверил, узнаётся ли заданная ситуация по картинке с надписью.</p>
+ <div class="grid">
+  <div><strong>45 из 100</strong>тема передана полностью</div>
+  <div><strong>31 из 100</strong>тема передана частично</div>
+  <div><strong>24 из 100</strong>ключевой смысл потерян</div>
+ </div>
+ <h3>Три отдельные проверки</h3>
+ <div class="wrap"><table aria-label="Распределение оценок на ста примерах">
+  <thead><tr><th>Что проверяли</th><th>2 балла</th><th>1 балл</th><th>0 баллов</th><th>Из 200</th><th>Доля баллов</th></tr></thead>
+  <tbody>
+   <tr><th>Идея по теме</th><td>55</td><td>38</td><td>7</td><td>148</td><td>74%</td></tr>
+   <tr><th>Фон по описанию</th><td>19</td><td>59</td><td>22</td><td>97</td><td>48,5%</td></tr>
+   <tr class="em"><th>Мем по теме</th><td>45</td><td>31</td><td>24</td><td>121</td><td>60,5%</td></tr>
+  </tbody>
+ </table></div>
+ <p class="small">Полное соответствие даёт 2 балла, частичное — 1, потеря смысла — 0. Фон сравнивали с исходной русской сценой без подсказки темы. Каждый блок оценивал ChatGPT в отдельном контексте. Смешность не измеряли.</p>
+ <h3>Время от запроса до готового файла</h3>
+ <div class="wrap"><table aria-label="Время ста завершённых генераций">
+  <thead><tr><th>Этап</th><th>Медиана</th><th>p95</th></tr></thead>
+  <tbody>
+   <tr><th>Идея и подпись</th><td>15,5 с</td><td>35,2 с</td></tr>
+   <tr><th>Подготовка перевода</th><td>6,8 с</td><td>8,9 с</td></tr>
+   <tr><th>Ожидание в очереди</th><td>0,8 с</td><td>54,8 с</td></tr>
+   <tr><th>Отрисовка и обработка</th><td>32,1 с</td><td>43,9 с</td></tr>
+   <tr class="em"><th>Весь запрос</th><td>62,7 с</td><td>102,8 с</td></tr>
+  </tbody>
+ </table></div>
+ <p class="note"><b>100 готовых мемов за 104 попытки.</b> Один запрос прервался из-за сбоя связи, три результата отклонил фильтр. На замену взяли темы из тех же групп. Для каждого из пяти типов запросов оценили по 20 мемов в стиле «Комикс», 768 × 768.</p>
+ <p class="small">Два обработчика FLUX работали параллельно. Время дано для отдельной темы с учётом очереди и перевода, без чтения черновика и загрузки в браузер. p95 — время, за которое завершились 95 из 100 успешных запросов.</p>
+ <footer><b>Источники</b><a href="experiments/quality/final100/README.md">Отчёт</a><a href="experiments/quality/final100/items.csv">Все попытки · CSV</a><a href="experiments/quality/final100/metrics.json">Сводка · JSON</a><a href="experiments/quality/generation_rubric.md">Критерии</a></footer>
 </article>
 </main>
 <script>

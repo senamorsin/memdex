@@ -160,7 +160,8 @@ article p{font-size:15px;white-space:pre-wrap}
    <p id="caption"></p>
    <div id="evidence"></div>
    <h3>Описание сцены</h3><p id="prompt"></p>
-   <h3 id="language"></h3><p id="flux_prompt"></p>
+   <h3 id="language"></h3><p id="flux_prompt" lang="en"></p>
+   <p class="sub" id="translation" hidden></p>
    <h3>Время генерации</h3><p id="timing"></p>
   </article>
  </div>
@@ -179,6 +180,7 @@ const groups = {
   everyday:"Повседневность", outcome:"Результат события"
 };
 const stages = {total_s:"Всего", idea_s:"Идея", translation_s:"Перевод", queue_s:"Очередь", render_s:"Рендер"};
+const fidelity = {equivalent:"Смысл сохранён", minor:"Изменилась деталь", material:"Изменился смысл"};
 const viewer = $("viewer");
 const filters = new Map();
 let visible = [], position = 0;
@@ -249,7 +251,7 @@ function refresh() {
   visible = rows.filter(row => {
     if (group && row.group !== group) return false;
     for (const [key, score] of filters) if (row.scores[key].score !== score) return false;
-    const texts = [number(row), row.topic, row.prompt, row.caption, row.flux_prompt,
+    const texts = [number(row), row.topic, row.prompt, row.caption, row.flux_prompt, row.translation_evidence || "",
                    ...blocks.map(([key]) => row.scores[key].evidence)];
     return texts.some(text => normalize(text).includes(query));
   });
@@ -283,6 +285,10 @@ function show(index) {
   $("category").textContent = groups[row.group];
   for (const field of ["topic", "prompt", "caption", "flux_prompt"]) $(field).textContent = row[field];
   $("language").textContent = "Запрос к FLUX · " + (row.translated ? "с переводом" : "без перевода");
+  $("flux_prompt").lang = row.translated ? "en" : "ru";
+  $("translation").hidden = !row.translation_label;
+  $("translation").textContent = row.translation_label
+    ? fidelity[row.translation_label] + ". " + row.translation_evidence : "";
   $("evidence").replaceChildren();
   for (const [key, title] of blocks) {
     const {score, evidence} = row.scores[key];
