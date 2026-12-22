@@ -38,7 +38,7 @@ h1 svg{display:block;position:absolute;z-index:-1;inset:.08em -7% auto;width:116
 .art{position:absolute;top:15%;width:clamp(146px,min(18.5vw,25vh),242px);aspect-ratio:1;user-select:none;container-type:inline-size}
 .art img{display:block;width:100%;height:100%;object-fit:cover;border:clamp(3px,3cqw,7px) solid #fff;border-radius:12%;
  box-shadow:0 0 0 1px #20183018,0 5px 0 #20183010,0 12px 20px #2114361f}
-.art-left span{position:absolute;left:2%;bottom:-6%;font-size:23cqw;line-height:1;font-weight:900;letter-spacing:-.08em;
+.art-left span{position:absolute;left:0;bottom:-6%;font-size:17cqw;line-height:1;font-weight:900;letter-spacing:-.06em;
  padding:.04em .23em .08em .15em;transform:rotate(-6deg);color:#19191d;background:var(--accent);border:clamp(1px,1.1cqw,3px) solid #19191d;border-radius:.28em;box-shadow:0 .065em #19191d}
 .art-left{left:1%;transform:rotate(-8deg)}
 .art-right{right:1%;aspect-ratio:auto;transform:translateY(20%) rotate(8deg) scale(1.15)}

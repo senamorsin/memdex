@@ -21,8 +21,8 @@ def check(page):
         {
             "id": str(i),
             "image": f"/image/{i}",
-            "width": 520,
-            "height": 528,
+            "width": 768,
+            "height": 768,
             "facets": {"topics": ["cats" if i % 2 else "dogs"]},
         }
         for i in range(1, 41)
@@ -36,7 +36,7 @@ def check(page):
         if path.startswith("/ui/"):
             return route.fulfill(path=WEB / path[1:])
         if path.startswith("/image/"):
-            return route.fulfill(path=WEB / "ui/six-seven.webp")
+            return route.fulfill(path=WEB / "ui/mandarin-cat.png")
         if path == "/api/account":
             return route.fulfill(
                 json={"user": None, "favorites": [], "achievements": []}

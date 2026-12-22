@@ -114,7 +114,7 @@ def verify(conn, *, search_only=False):
     examples = js(read_examples)
     assert len(set(examples)) == len(examples) == 4 and all(examples)
     read_pair = "return [...document.querySelectorAll('.hero img')].map(img=>img.alt)"
-    assert js(read_pair) == ["Мем «67»", "Мем «Воздуханы»"]
+    assert js(read_pair) == ["Спящий кот с тремя мандаринами на голове", "Мем «Воздуханы»"]
     wait("[...document.querySelectorAll('.hero img')].every(img=>img.naturalWidth)")
     click("#shuffle")
     assert set(examples).isdisjoint(js(read_examples))
