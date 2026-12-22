@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, PropertyMock, patch
 from uuid import uuid4
 
 from fastapi import FastAPI
@@ -296,6 +296,125 @@ class GenerationTests(unittest.TestCase):
                 release.set()
             for job in jobs:
                 self.assertEqual(job.result()["caption"], CAPTION)
+
+    def test_idea_does_not_wait_for_gpu_or_load_history_and_checks_pending_credit(self):
+        self.earn(3)
+        queue = self.state.generation
+        draft = {"prompt": PROMPT, "caption": CAPTION}
+        with (
+            patch.object(
+                type(queue),
+                "available",
+                new_callable=PropertyMock,
+                side_effect=AssertionError,
+            ),
+            patch.object(queue, "_status", side_effect=AssertionError),
+            patch.object(generation.meme_ideas, "draft", return_value=draft),
+        ):
+            self.assertEqual(queue.idea(1, "Полёт"), draft)
+        self.hold_worker()
+        self.assertEqual(self.submit().status_code, 202)
+        self.wait("running")
+        response = self.client.post(
+            API + "/idea", headers=self.headers[1], json={"topic": "Полёт"}
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_translation_overlaps_review_without_submitting_or_crossing_accounts(self):
+        self.earn(5)
+        self.earn(3, 2)
+        queue = self.state.generation
+        self.renderer.translate = True
+        draft = {"prompt": PROMPT, "caption": CAPTION}
+        started = threading.Event()
+        release = threading.Event()
+        self.addCleanup(release.set)
+
+        def translate(prompt):
+            started.set()
+            release.wait(5)
+            return "A fox cub in a balloon"
+
+        with (
+            patch.object(generation.meme_ideas, "draft", return_value=draft),
+            patch(
+                "src.generation_translation.translate", side_effect=translate
+            ) as gemma,
+        ):
+            try:
+                self.assertEqual(queue.idea(1, "Полёт"), draft)
+                self.assertTrue(started.wait(1))
+                self.assertIsNone(self.status()["job"])
+                self.assertEqual(self.status()["remaining"], 3)
+                self.renderer.assert_not_called()
+                self.assertEqual(self.submit(2, prepared="external").status_code, 202)
+                self.wait("done", 2)
+                self.assertNotIn("prepared", self.renderer.call_args.kwargs)
+                self.assertEqual(
+                    self.submit(caption="Новый текст", style="photo").status_code, 202
+                )
+                self.wait("done")
+                job = self.renderer.call_args.kwargs["prepared"]
+                self.assertFalse(job.ready.is_set())
+            finally:
+                release.set()
+            self.assertEqual(job.result(), "A fox cub in a balloon")
+            gemma.assert_called_once_with(PROMPT)
+            self.assertEqual(self.submit().status_code, 202)
+            self.wait("done")
+            self.assertNotIn("prepared", self.renderer.call_args.kwargs)
+
+    def test_edited_scene_drops_preparation_and_sokolov_never_speculates(self):
+        self.earn(5)
+        self.renderer.translate = True
+        draft = {"prompt": PROMPT, "caption": CAPTION}
+        with (
+            patch.object(generation.meme_ideas, "draft", return_value=draft),
+            patch(
+                "src.generation_translation.translate", return_value="A fox cub"
+            ) as gemma,
+        ):
+            queue = self.state.generation
+            queue.idea(1, "Соколов")
+            self.assertFalse(queue.translations.drafts)
+            queue.idea(1, "Полёт")
+            self.assertTrue(queue.translations.drafts[1].ready.wait(1))
+            self.assertEqual(self.submit(prompt=PROMPT + " над рекой").status_code, 202)
+            self.wait("done")
+            self.assertNotIn("prepared", self.renderer.call_args.kwargs)
+            self.assertFalse(queue.translations.drafts)
+            gemma.assert_called_once_with(PROMPT)
+
+    def test_waiting_job_can_translate_during_another_render_without_reordering(self):
+        self.earn(3)
+        self.earn(3, 2)
+        self.renderer.translate = True
+        queue = self.state.generation
+        release = self.hold_worker()
+        translated = threading.Event()
+        second = "Зелёный чайник играет в хоккей"
+
+        def finish(text):
+            translated.set()
+            return "A green kettle plays hockey"
+
+        with patch("src.generation_translation.translate", side_effect=finish) as gemma:
+            self.assertEqual(self.submit().status_code, 202)
+            self.wait("running")
+            gemma.assert_not_called()
+            self.assertEqual(self.submit(2, prompt=second).status_code, 202)
+            self.assertTrue(translated.wait(2))
+            self.assertEqual(queue.status(2)["job"]["state"], "queued")
+            self.renderer.assert_called_once_with(PROMPT, "", "comic")
+            self.renderer.side_effect = None
+            release.set()
+            self.wait("done", 2)
+            self.assertEqual(
+                self.renderer.call_args.kwargs["prepared"].result(),
+                "A green kettle plays hockey",
+            )
+            self.assertEqual(self.renderer.call_count, 2)
+            gemma.assert_called_once_with(second)
 
     def test_previous_idea_fits_when_json_escapes_russian_text(self):
         self.earn(3)

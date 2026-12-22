@@ -58,6 +58,8 @@ function setMode(mode) {
  $('#idea-fields').hidden = !assisted
  $('#local-fields').hidden = $('#local-actions').hidden = !local
  $('#format').hidden = local && !$('[value="auto"]').checked
+ $('#format').textContent = local ? 'Одна строка внизу. Enter разделяет верх и низ.'
+  : 'Место для надписи подберём по картинке. Enter разделяет верх и низ.'
  captionChanged()
  updateControls()
  preview()
@@ -474,7 +476,10 @@ function applyState(data) {
  }
  if (selected && !data.results.some(result => result.id === selected.id) && selected.id !== job?.id) selected = null
  if (JSON.stringify(old?.results) !== JSON.stringify(data.results)) gallery(data.results)
- if (pending()) pollTimer = setTimeout(() => refresh(false), 2000)
+ if (pending()) {
+  const delay = document.hidden ? 5000 : job.state === 'running' && !job.waiting ? 1000 : 2000
+  pollTimer = setTimeout(() => refresh(false), delay)
+ }
  else if (user && !data.available && !document.hidden) {
   pollTimer = setTimeout(() => { if (!document.hidden) refresh(false) }, 10000)
  }
@@ -487,7 +492,8 @@ async function refresh(account = true) {
  refreshing = true
  updateControls()
  try {
-  const [profile, data] = await Promise.all([account ? request('/api/account') : {user}, request('/api/generation')])
+  const tab = !account && user ? {headers:{'X-Memdex-User':String(user.id)}} : {}
+  const [profile, data] = await Promise.all([account ? request('/api/account') : {user}, request('/api/generation', tab)])
   if (ticket !== version) return
   if (user && user.id !== profile.user?.id) {
    location.reload()
@@ -502,6 +508,10 @@ async function refresh(account = true) {
   retryDelay = 3000
  } catch (error) {
   if (ticket !== version) return
+  if (error.status === 409 && !account) {
+   location.reload()
+   return
+  }
   $('#issue').textContent = error.message
   // Retry only status reads. A connection can drop even on the first visit.
   if ((!error.status || error.status >= 500) && !document.hidden) {

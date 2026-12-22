@@ -165,7 +165,7 @@ class Screen:
             raise ValueError(MODERATION_ERROR)
 
 
-def _label(draw, text, top, font_file, *, max_height=SIDE * 0.285):
+def _fit_label(draw, text, font_file, width, max_height, *, inset=24):
     # Find the largest word-wrapped size that fits the margin. Keep the centre
     # free for the subject, even when OCR returned many lines.
     low, high, best = 1, 82, None
@@ -180,25 +180,73 @@ def _label(draw, text, top, font_file, *, max_height=SIDE * 0.285):
         }
         lines = []
         for word in text.split():
-            if lines and font.getlength(lines[-1] + " " + word) <= SIDE - 72:
+            if lines and font.getlength(lines[-1] + " " + word) <= width - inset:
                 lines[-1] += " " + word
             else:
                 lines.append(word)
         label = "\n".join(lines)
         l, t, r, b = draw.multiline_textbbox((0, 0), label, **options)
-        if r - l <= SIDE - 48 and b - t <= max_height:
-            best = (
-                ((SIDE - r - l) // 2, 24 - t if top else SIDE - 24 - b),
-                label,
-                options,
-            )
+        if r - l <= width and b - t <= max_height:
+            best = ((l, t, r, b), label, options)
             low = size + 1
         else:
             high = size - 1
-    if not best:
+    return best
+
+
+def _caption_space(image, width, height, max_height):
+    # Inspect the top and bottom margins on an 8:1 thumbnail. Edges pick up
+    # fine detail, tone variation also catches large flat shapes in cartoons.
+    grey = image.convert("L").resize((SIDE // 8, SIDE // 8), Image.Resampling.BOX)
+    tone = np.asarray(grey, dtype=np.float32)
+    dy, dx = np.gradient(tone)
+    edges = np.minimum(np.hypot(dx, dy) / 32, 1)
+    best = None
+    for scale in (1, 0.875, 0.75, 0.625, 0.5):
+        w = round(width * scale)
+        # A narrower column can accommodate another wrapped line.
+        limit = min(max_height, height / scale)
+        for h in (round(limit), round(limit * 0.82), round(limit * 0.66)):
+            for y in (SIDE - 24 - h, 24):
+                for x in ((SIDE - w) // 2, 24, SIDE - 24 - w):
+                    region = np.s_[
+                        y // 8 - 1 : (y + h) // 8 + 1,
+                        x // 8 - 1 : (x + w) // 8 + 1,
+                    ]
+                    pixels = tone[region]
+                    score = edges[region].mean() + pixels.std() / 255
+                    if best is None and score < 0.02:
+                        return x, y, w, h, pixels.mean() > 176
+                    # Preserve large bottom-centred type unless moving or
+                    # shrinking it buys noticeably more uninterrupted space.
+                    score += 0.12 * (1 - w * h / (width * height))
+                    score += 0.08 * (1 - scale)
+                    score += 0.02 * (y == 24) + 0.03 * (x != (SIDE - w) // 2)
+                    if best is None or score < best[0]:
+                        best = (score, x, y, w, h, pixels.mean() > 176)
+    return best[1:]
+
+
+def _label(draw, text, top, font_file, *, max_height=SIDE * 0.285, background=None):
+    layout = _fit_label(draw, text, font_file, SIDE - 48, max_height)
+    if not layout:
         raise ValueError("Caption does not fit")
-    position, label, options = best
-    draw.multiline_text(position, label, fill="white", stroke_fill="#121316", **options)
+    center, dark = SIDE // 2, False
+    if background is not None:
+        l, t, r, b = layout[0]
+        width, height = max(1, round(r - l)), max(1, round(b - t))
+        x, y, w, h, bright = _caption_space(background, width, height, max_height)
+        candidate = layout
+        if w < width or h < height:
+            candidate = _fit_label(draw, text, font_file, w, h, inset=8)
+        # A long unbreakable word may only fit a corner in tiny type.
+        if candidate and candidate[2]["font"].size >= min(32, layout[2]["font"].size):
+            layout = candidate
+            center, top, dark = x + w / 2, y == 24, bright
+    (l, t, r, b), label, options = layout
+    position = ((2 * center - r - l) // 2, 24 - t if top else SIDE - 24 - b)
+    fill, outline = ("#121316", "white") if dark else ("white", "#121316")
+    draw.multiline_text(position, label, fill=fill, stroke_fill=outline, **options)
 
 
 @dataclass(frozen=True)
@@ -268,6 +316,8 @@ def compose(
             np.pad(np.asarray(inset), ((top, bottom), (pad, pad), (0, 0)), mode="edge")
         )
         label_options["max_height"] = bottom - 36
+    elif len(parts) == 1:
+        label_options["background"] = image
     draw = ImageDraw.Draw(image)
     if len(parts) > 1:
         _label(draw, parts.pop(0), True, font_file, **label_options)
@@ -449,6 +499,7 @@ class Flux:
         topic="",
         pose="",
         pose_from_reference=False,
+        prepared=None,
     ):
         validate_prompt(prompt, caption)
         validate_prompt(custom_style, topic)
@@ -476,7 +527,11 @@ class Flux:
                 else:
                     images.append(reference)
         if self.translate and not images:
-            candidate = generation_translation.translate(prompt)
+            candidate = (
+                prepared.result()
+                if prepared is not None and prepared.prompt == prompt
+                else generation_translation.translate(prompt)
+            )
             if candidate != prompt:
                 try:
                     validate_prompt(candidate, "")

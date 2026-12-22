@@ -10,10 +10,39 @@ from PIL import Image
 
 from src import local_llm
 from src.flux_bridge import MODERATION_ERROR, Flux, build_scene, configured
-from src.generation_translation import translate
+from src.generation_translation import DraftTranslations, PreparedScene, translate
 
 
 class TranslationTests(unittest.TestCase):
+    def test_expired_or_stalled_preview_never_delays_generation_again(self):
+        drafts = DraftTranslations()
+        with patch("src.generation_translation.translate", return_value="A cat"):
+            drafts.prepare(1, "Кот")
+            job = drafts.drafts[1]
+            self.assertTrue(job.ready.wait(1))
+            job.started -= 121
+            self.assertIsNone(drafts.take(1, "Кот"))
+        job = PreparedScene("Кот")
+        job.started -= 13
+        self.assertEqual(job.result(), "Кот")
+
+    def test_at_most_one_speculative_translation_and_bounded_lifetime(self):
+        drafts = DraftTranslations()
+        with patch("src.generation_translation.threading.Thread.start"):
+            drafts.prepare(1, "Кот")
+            drafts.prepare(2, "Пёс")
+            self.assertIsNone(drafts.take(2, "Пёс"))
+            self.assertEqual(drafts.take(1, "Кот").prompt, "Кот")
+            for uid in range(20):
+                drafts.active.set()
+                drafts.prepare(uid, "Кот")
+            self.assertEqual(len(drafts.drafts), 16)
+            drafts.drafts[19].started -= 121
+            drafts.expire()
+            self.assertNotIn(19, drafts.drafts)
+            drafts.expire(all_drafts=True)
+            self.assertFalse(drafts.drafts)
+
     def test_site_defaults_to_translation_and_can_disable_it(self):
         with (
             patch.dict(os.environ, MEMDEX_FLUX_SOCKET="local.sock"),
@@ -87,6 +116,17 @@ class TranslationBridgeTests(unittest.TestCase):
             self.flux = Flux("unused.sock", translate=True)
         self.addCleanup(self.flux.close)
         self.flux._render = Mock(return_value=Mock(content=image_bytes("PNG")))
+
+    def test_prepared_scene_is_rechecked_without_calling_the_model_twice(
+        self, complete
+    ):
+        for translated, expected in (("A cat", "A cat"), ("A deepfake", "Кот")):
+            job = PreparedScene("Кот")
+            job.scene = translated
+            job.ready.set()
+            result = self.flux("Кот", "", "comic", prepared=job)
+            self.assertEqual(result.flux_prompt, build_scene(expected, "comic"))
+        complete.assert_not_called()
 
     def test_only_scene_is_translated_and_worker_prompt_is_recorded(self, complete):
         complete.return_value = {"scene": "A cat carries a basket"}

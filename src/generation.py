@@ -25,6 +25,7 @@ from src.flux_bridge import (
     Rendered,
     validate_prompt,
 )
+from src.generation_translation import DraftTranslations
 
 GRANTS = {3: 1, 5: 3, 7: 5, 8: 8, 10: 9, 11: 10}
 TTL = 24 * 3600
@@ -54,6 +55,7 @@ class Generation:
         self.lock = threading.Lock()
         self.drafting = set()
         self.draft_lock = threading.Lock()
+        self.translations = DraftTranslations()
         self.closed = threading.Event()
         self.tasks = SimpleQueue()
         self.threads = []
@@ -134,6 +136,7 @@ class Generation:
             if self.closed.is_set():
                 return
             self.closed.set()
+            self.translations.expire(all_drafts=True)
             for _ in self.threads:
                 self.tasks.put(None)
             if not self.guard.closed:
@@ -152,6 +155,7 @@ class Generation:
         )
 
     def _expire(self):
+        self.translations.expire()
         # Keep the small receipt for each completed generation permanently.
         with self.accounts.connection() as db:
             db.execute(
@@ -160,7 +164,7 @@ class Generation:
                 (int(time.time()) - TTL,),
             )
 
-    def _balance(self, uid):
+    def _balance(self, uid, *, check_renderer=True):
         earned = (
             sum(card["earned"] for card in self.achievements.list(uid)) if uid else 0
         )
@@ -171,12 +175,12 @@ class Generation:
             "total": total,
             "remaining": total,
             "next": next((n for n in GRANTS if n > earned), None),
-            "available": self.available,
+            "available": self.available if check_renderer else False,
             "job": None,
             "results": [],
         }
 
-    def _status(self, db, uid, balance):
+    def _credits(self, db, uid, balance):
         unlimited = db.execute(
             "SELECT 1 FROM generation_unlimited WHERE user_id=?", (uid,)
         ).fetchone()
@@ -191,6 +195,9 @@ class Generation:
                 (uid,),
             ).fetchone()[0]
             balance["remaining"] = max(0, balance["total"] - used)
+
+    def _status(self, db, uid, balance):
+        self._credits(db, uid, balance)
         latest = db.execute(
             """SELECT seq, id, source_id, style, state, error FROM generations
                WHERE user_id=? ORDER BY seq DESC LIMIT 1""",
@@ -236,8 +243,17 @@ class Generation:
             db.execute("BEGIN")
             return self._status(db, uid, balance)
 
+    def _can_translate(self, topic, prompt, caption):
+        enabled = getattr(self.renderer, "translate", False) is True
+        return enabled and not generation_references.mentions_sokolov(
+            topic, prompt, caption
+        )
+
     def idea(self, uid, topic, previous=None):
-        balance = self.status(uid)
+        # Drafts need an unused credit, but no GPU health probe or image history.
+        balance = self._balance(uid, check_renderer=False)
+        with self.accounts.connection() as db:
+            self._credits(db, uid, balance)
         if not balance["unlimited"] and not balance["remaining"]:
             raise accounts._error(403, "Нет доступных генераций.")
         with self.draft_lock:
@@ -250,6 +266,10 @@ class Generation:
             validate_prompt(topic, "")
             draft = meme_ideas.draft(topic, previous=previous)
             validate_prompt(draft["prompt"], draft["caption"])
+            if self._can_translate(topic, draft["prompt"], draft["caption"]):
+                with self.draft_lock:
+                    if len(self.drafting) == 1 and not self.closed.is_set():
+                        self.translations.prepare(uid, draft["prompt"])
             return draft
         except ValueError:
             raise accounts._error(422, MODERATION_ERROR) from None
@@ -314,8 +334,19 @@ class Generation:
                     (key, uid, request_id, source_id, style, not status["unlimited"]),
                 )
                 status = self._status(db, uid, balance)
+                supported = not options.get("reference") and self._can_translate(
+                    options.get("topic", ""), prompt, caption
+                )
+                with self.draft_lock:
+                    prepared = self.translations.take(
+                        uid,
+                        prompt,
+                        queued=bool(ahead and supported and not self.drafting),
+                    )
+                if prepared is not None and supported:
+                    options["prepared"] = prepared
                 # The worker must claim the row with a write, so it cannot
-                # begin inference until this transaction commits.
+                # begin rendering until this transaction commits.
                 self.tasks.put((key, prompt, caption, style, options))
             return status
 

@@ -160,6 +160,49 @@ class MemeIdeaTests(unittest.TestCase):
             self.assertEqual(meme_ideas.draft(topic)["prompt"], scene)
             post.assert_called_once()
 
+    def test_comparison_requires_two_objects_even_when_the_noun_survives(self, post):
+        examples = (
+            (
+                "Кроссовки разных размеров",
+                "Крошечный человек сидит рядом с огромным кроссовком.",
+                "Человек в крошечном кроссовке на левой ноге и огромном на правой.",
+            ),
+            (
+                "Варежки разного цвета",
+                "Красная варежка ползёт вверх по заснеженной горке.",
+                "Одна варежка ярко-красная, другая изумрудно-зелёная.",
+            ),
+        )
+        for topic, single, pair in examples:
+            with self.subTest(topic=topic):
+                post.reset_mock()
+                post.side_effect = [answer(single), answer(pair)]
+                self.assertEqual(meme_ideas.draft(topic)["prompt"], pair)
+                self.assertEqual(post.call_count, 2)
+                system, data = messages(post.call_args)
+                self.assertIn("оба сравниваемых предмета", system)
+                first, second = data["предметы для сравнения"]
+                self.assertEqual(first, second)
+                self.assertIn(first, {"кроссовок", "варежка"})
+                self.assertEqual(data["важные слова запроса"], [topic.split(" ", 1)[1]])
+
+    def test_comparison_recognizes_repeated_noun_or_reversed_word_order(self, post):
+        first = "Гигантские кроссовки стоят рядом с маленькими тапочками."
+        second = "Огромный кроссовок подпирает крошечный красный кроссовок."
+        post.side_effect = [answer(first), answer(second)]
+        result = meme_ideas.draft("Разного размера кроссовки")
+        self.assertEqual(result["prompt"], second)
+        _, request = messages(post.call_args)
+        self.assertEqual(request["предметы для сравнения"], ["кроссовок"] * 2)
+
+    def test_action_is_identified_without_prescribing_a_story(self, post):
+        scene = "Хомяк несёт тяжёлый чемодан на вокзал."
+        post.return_value = answer(scene)
+        self.assertEqual(meme_ideas.draft("Хомяк несёт чемодан")["prompt"], scene)
+        _, request = messages(post.call_args)
+        self.assertEqual(request["действие из темы"], "несёт")
+        self.assertNotIn("вокзал", str(request))
+
     def test_missing_object_is_restored_with_existing_context(self, post):
         first = "Продавец пытается догнать убегающую тележку."
         second = "Продавец пытается догнать тележку с кривым колесом."
