@@ -35,6 +35,14 @@ def png(size=768):
     return buf.getvalue()
 
 
+def health(**fields):
+    return httpx.Response(200, json={"size": 768, "available": True, **fields})
+
+
+def methods(handler):
+    return [request.args[0].method for request in handler.call_args_list]
+
+
 class FluxTests(unittest.TestCase):
     def workers(self, primary, fallback):
         transports = {
@@ -100,12 +108,106 @@ class FluxTests(unittest.TestCase):
             self.assertEqual(handler.call_count, 1)
             self.assertEqual(handler.call_args.args[0].url.path, "/health")
 
+    def test_brief_disconnect_confirmed_by_short_get_only(self):
+        primary = Mock(side_effect=[health(), httpx.ConnectError("lost"), health()])
+        reserve = Mock(return_value=health(available=False))
+        flux = self.workers(primary, reserve)
+        with (
+            patch.object(flux.stopping, "wait", return_value=False) as wait,
+            patch("src.flux_bridge.time.monotonic", return_value=0) as clock,
+            self.assertNoLogs("src.flux_bridge", "WARNING"),
+        ):
+            self.assertTrue(flux.available)
+            clock.return_value = 4
+            self.assertTrue(flux.available)
+            self.assertTrue(flux.available)
+        wait.assert_called_once_with(0.25)
+        self.assertEqual(primary.call_count, 3)
+        self.assertEqual(primary.call_args.args[0].extensions["timeout"]["read"], 0.25)
+        reserve.assert_called_once()
+        self.assertEqual(methods(primary) + methods(reserve), ["GET"] * 4)
+
+    def test_negative_cache_short_once_then_backoff_and_log_transitions_only(self):
+        failures = [httpx.ConnectError("secret") for _ in range(3)]
+        primary = Mock(side_effect=[health(), *failures, health()])
+        reserve = Mock(side_effect=httpx.ConnectError("secret"))
+        flux = self.workers(primary, reserve)
+        with (
+            patch.object(flux.stopping, "wait", return_value=False) as wait,
+            patch("src.flux_bridge.time.monotonic") as clock,
+            self.assertLogs("src.flux_bridge", "INFO") as logs,
+        ):
+            for now, expected, checks in (
+                (0, True, 1),
+                (4, False, 3),
+                (4.9, False, 3),
+                (5, False, 4),
+                (8.9, False, 4),
+                (9, True, 5),
+            ):
+                clock.return_value = now
+                self.assertEqual(flux.available, expected)
+                self.assertEqual(primary.call_count, checks)
+        wait.assert_called_once()
+        self.assertEqual(
+            [r.getMessage() for r in logs.records],
+            ["FLUX available", "FLUX unavailable", "FLUX available"],
+        )
+
+    def test_slow_failure_skips_extra_sweep_and_queued_job_rechecks_once(self):
+        primary = Mock(
+            side_effect=[
+                health(),
+                httpx.ReadTimeout("slow"),
+                health(),
+                httpx.Response(200),
+            ]
+        )
+        reserve = Mock()
+        flux = self.workers(primary, reserve)
+        with (
+            patch.object(flux.stopping, "wait", return_value=False) as wait,
+            patch("src.flux_bridge.time.monotonic", return_value=0) as clock,
+            self.assertLogs("src.flux_bridge", "WARNING"),
+        ):
+            self.assertTrue(flux.available)
+            clock.return_value = 4
+
+            def unavailable(request):
+                clock.return_value = 6
+                return health(available=False)
+
+            reserve.side_effect = unavailable
+            self.assertFalse(flux.available)
+            wait.assert_not_called()
+            flux._render("test", [])
+        wait.assert_called_once_with(1)
+        self.assertEqual(methods(primary), ["GET", "GET", "GET", "POST"])
+        reserve.assert_called_once()
+        self.assertFalse(flux.waiting)
+
+    def test_recovery_never_sends_references_to_an_incompatible_worker(self):
+        primary = Mock(return_value=health(max_images=1))
+        reserve = Mock(side_effect=[httpx.ConnectError("lost"), health()])
+        flux = self.workers(primary, reserve)
+        self.assertTrue(flux.available)
+        with (
+            patch.object(flux.stopping, "wait", return_value=False) as wait,
+            self.assertRaises(httpx.ConnectError),
+        ):
+            flux._render("test", [b"face", b"pose"])
+        wait.assert_called_once_with(1)
+        self.assertFalse(flux.waiting)
+        self.assertEqual(methods(primary) + methods(reserve), ["GET"] * 5)
+
     def test_fallback_retries_only_before_inference(self):
         for error, retry in (
             (httpx.ConnectError("disconnected"), True),
             (httpx.ConnectTimeout("unreachable"), True),
             (httpx.Response(429), True),
             (httpx.ReadTimeout("response lost"), False),
+            (httpx.WriteTimeout("partially sent"), False),
+            (httpx.RemoteProtocolError("disconnected"), False),
             (httpx.Response(503), False),
         ):
             with self.subTest(error=error):
@@ -189,6 +291,63 @@ class FluxTests(unittest.TestCase):
         with self.assertRaises(CapacityTimeout):
             flux("Кот", "", "comic")
         reserve.assert_not_called()
+        self.assertFalse(flux.waiting)
+
+    def test_repeated_rejections_do_not_starve_recovered_reserve(self):
+        for error in (httpx.Response(429), httpx.ConnectError("rejected")):
+            with self.subTest(error=error):
+                primary = Mock(
+                    side_effect=[health(), error, health(), httpx.Response(429)]
+                )
+                reserve = Mock(
+                    side_effect=[
+                        health(busy=True),
+                        health(busy=True),
+                        health(),
+                        httpx.Response(200),
+                    ]
+                )
+                flux = self.workers(primary, reserve)
+                with patch.object(flux.stopping, "wait", return_value=False) as wait:
+                    flux._render("test", [])
+                self.assertEqual(wait.call_count, 2)
+                self.assertEqual(methods(primary), ["GET", "POST", "GET", "POST"])
+                self.assertEqual(methods(reserve), ["GET", "GET", "GET", "POST"])
+                self.assertEqual(
+                    primary.call_args.args[0].content, reserve.call_args.args[0].content
+                )
+
+    def test_no_retry_after_ambiguous_result_from_second_worker(self):
+        for error in (httpx.ReadTimeout("lost"), httpx.Response(503)):
+            with self.subTest(error=error):
+                primary = Mock(side_effect=[health(), httpx.Response(429)])
+                reserve = Mock(side_effect=[health(), error])
+                flux = self.workers(primary, reserve)
+                with (
+                    patch.object(flux.stopping, "wait") as wait,
+                    self.assertRaises(httpx.HTTPError),
+                ):
+                    flux._render("test", [])
+                wait.assert_not_called()
+                self.assertEqual(methods(primary), ["GET", "POST"])
+                self.assertEqual(methods(reserve), ["GET", "POST"])
+                self.assertFalse(flux.waiting)
+
+    def test_failover_health_check_cannot_authorize_post_after_deadline(self):
+        with patch("src.flux_bridge.time.monotonic", return_value=0) as clock:
+
+            def delayed(request):
+                self.assertEqual(request.method, "GET")
+                clock.return_value = 1
+                return health()
+
+            primary = Mock(side_effect=[health(), httpx.Response(429)])
+            reserve = Mock(side_effect=delayed)
+            flux = self.workers(primary, reserve)
+            flux.wait_seconds = 1
+            with self.assertRaises(CapacityTimeout):
+                flux._render("test", [])
+        reserve.assert_called_once()
         self.assertFalse(flux.waiting)
 
     def test_validate_prompt_and_caption(self):

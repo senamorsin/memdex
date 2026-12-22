@@ -17,6 +17,7 @@ let lastIdea, browsingDraftHistory = false
 let reference = '', preparingImage = false
 let source, background, selected, statusData, user
 let sending = false, refreshing = false, pollTimer, retry, version = 0
+let retryDelay = 3000
 
 async function request(path, options = {}) {
  let response
@@ -420,7 +421,7 @@ function updateControls() {
   refreshing || preparingImage || needsIdea || (assisted && drafting))
  $('#hint').textContent = !data ? (refreshing ? 'Проверяем доступ…' : '')
   : active ? 'Можно обновить страницу. Статус сохранится.'
-  : !data.available ? 'Генератор временно недоступен. Можно выбрать готовый фон.'
+  : !data.available ? 'Нет связи с генератором. Проверим снова автоматически. Ваш текст останется в форме.'
   : !unlocked ? 'Первые 3 достижения откроют одну генерацию.'
   : !canGenerate ? (data.next ? 'Следующая награда за ' + data.next + ' из 11 достижений.' : 'Вы использовали все генерации.')
   : needsIdea ? ''
@@ -498,11 +499,15 @@ async function refresh(account = true) {
   $('#profile').setAttribute('aria-label', $('#profile').title)
   $('#issue').textContent = ''
   applyState(data)
+  retryDelay = 3000
  } catch (error) {
   if (ticket !== version) return
   $('#issue').textContent = error.message
-  if (pending() && (!error.status || error.status >= 500)) {
-   pollTimer = setTimeout(() => refresh(false), 5000)
+  // Retry only status reads. A connection can drop even on the first visit.
+  if ((!error.status || error.status >= 500) && !document.hidden) {
+   $('#issue').textContent += ' Проверим связь автоматически.'
+   pollTimer = setTimeout(() => { if (!document.hidden && !sending) refresh() }, retryDelay)
+   retryDelay = Math.min(30000, retryDelay * 2)
   }
  } finally {
   if (ticket === version) {
@@ -572,6 +577,9 @@ window.addEventListener('storage', event => {
 })
 window.addEventListener('pageshow', event => {
  if (event.persisted) location.reload()
+})
+window.addEventListener('online', () => {
+ if (!document.hidden && !sending && !refreshing) refresh()
 })
 document.addEventListener('visibilitychange', () => {
  if (!document.hidden && !sending && !refreshing) refresh()

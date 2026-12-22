@@ -276,6 +276,7 @@ class CapacityTimeout(RuntimeError):
 class Flux:
     wait_seconds = 120
     poll_seconds = 2
+    recovery_seconds = 1
 
     def __init__(self, socket, fallback=None):
         self.font = font_path()
@@ -296,15 +297,20 @@ class Flux:
         self.waiting = False
         self.check_lock = threading.Lock()
         self.active = None
+        self.ever_ready = False
         self.until = 0
 
-    def _choose(self, skip=None, *, images=0, idle_only=False):
+    def _choose(
+        self, skip=None, *, images=0, idle_only=False, last_failed=None, timeout=2
+    ):
         busy = None
-        for client in self.clients:
+        # A worker may keep reporting idle while rejecting POSTs. Give its
+        # peer first refusal on the next poll, even after the initial failover.
+        for client in sorted(self.clients, key=lambda c: c is last_failed):
             if client is skip:
                 continue
             try:
-                reply = client.get("/health", timeout=2).raise_for_status().json()
+                reply = client.get("/health", timeout=timeout).raise_for_status().json()
                 supported = reply.get("max_images", 0)
                 if (
                     reply.get("size") == SIDE
@@ -320,39 +326,66 @@ class Flux:
                 continue
         return None if idle_only else busy
 
-    def _preferred(self):
-        # Share the preferred healthy socket across all polling tabs.
-        if self.until <= time.monotonic() and self.check_lock.acquire(
-            blocking=self.active is None
-        ):
-            try:
-                if self.until <= time.monotonic():
-                    self.active = self._choose()
-                    self.until = time.monotonic() + 4
-            finally:
-                self.check_lock.release()
-        return self.active
+    def _preferred(self, *, retry_missing=False):
+        # All polling tabs share one check, including the first failed sweep.
+        with self.check_lock:
+            started = time.monotonic()
+            if started < self.until and not (retry_missing and self.active is None):
+                return self.active
+            was_ready = self.active is not None
+            candidate = self._choose()
+            # Confirm a brief disconnect without repeating slow health checks
+            # or serving the last good status while the workers are unreachable.
+            if (
+                was_ready
+                and candidate is None
+                and time.monotonic() - started < 0.25
+                and not self.stopping.wait(0.25)
+            ):
+                candidate = self._choose(timeout=0.25)
+            lost = was_ready and candidate is None
+            if lost:
+                logging.getLogger(__name__).warning("FLUX unavailable")
+            elif candidate is not None and not was_ready:
+                self.ever_ready = True
+                logging.getLogger(__name__).info("FLUX available")
+            self.active = candidate
+            self.until = time.monotonic() + (self.recovery_seconds if lost else 4)
+            return self.active
 
     @property
     def available(self):
         return self._preferred() is not None
 
+    def _route(self, image_count, *, retry_missing=False):
+        if image_count:
+            # An older worker can ignore extra fields. Require explicit support.
+            return self._choose(images=image_count)
+        if len(self.clients) == 1:
+            return self.clients[0]
+        return self._preferred(retry_missing=retry_missing)
+
     def _render(self, scene, images):
         body = {"prompt": scene}
         if images:
-            # An older worker can ignore extra fields. Require explicit support.
-            client = self._choose(images=len(images))
             body["images"] = [base64.b64encode(raw).decode("ascii") for raw in images]
-        else:
-            client = self.clients[0] if len(self.clients) == 1 else self._preferred()
-        if client is None:
-            raise httpx.ConnectError("No FLUX worker available")
-        # A 429 is emitted before the worker takes its render lock. A lost
-        # response, read timeout or 503 may mean inference already ran.
-        deadline = time.monotonic() + self.wait_seconds
-        first_attempt = True
+        client = self._route(len(images))
         try:
+            # A queued job may outlive the health check at admission. Only
+            # the worker thread waits here, before submitting anything.
+            if client is None and self.ever_ready:
+                self.waiting = True
+                if not self.stopping.wait(self.recovery_seconds):
+                    client = self._route(len(images), retry_missing=True)
+            if client is None:
+                raise httpx.ConnectError("No FLUX worker available")
+            # A 429 is emitted before the worker takes its render lock. A lost
+            # response, read timeout or 503 may mean inference already ran.
+            deadline = time.monotonic() + self.wait_seconds
+            first_attempt = True
             while not self.stopping.is_set():
+                if not first_attempt and time.monotonic() >= deadline:
+                    break
                 self.waiting = False
                 try:
                     return client.post("/render", json=body).raise_for_status()
@@ -378,13 +411,18 @@ class Flux:
                     if peer is not None:
                         client = peer
                         continue
+                last_failed = client
                 while True:
                     remaining = deadline - time.monotonic()
-                    if remaining <= 0 or self.stopping.wait(
-                        min(remaining, self.poll_seconds)
+                    if (
+                        remaining <= 0
+                        or self.stopping.wait(min(remaining, self.poll_seconds))
+                        or time.monotonic() >= deadline
                     ):
                         raise CapacityTimeout
-                    client = self._choose(images=len(images), idle_only=True)
+                    client = self._choose(
+                        images=len(images), idle_only=True, last_failed=last_failed
+                    )
                     if client is not None:
                         break
             raise CapacityTimeout

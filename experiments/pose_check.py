@@ -13,9 +13,11 @@ from playwright.sync_api import expect, sync_playwright
 
 def check(page):
     sent, errors = [], []
+    offline = True
     page.on("pageerror", lambda error: errors.append(str(error)))
 
     def respond(route):
+        nonlocal offline
         path = urlsplit(route.request.url).path
         if path == "/generate":
             route.fulfill(path="web/generate.html")
@@ -26,6 +28,10 @@ def check(page):
         elif path == "/api/generation/idea":
             route.fulfill(json={"prompt": "Лекция в аудитории", "caption": "Утро"})
         elif path == "/api/generation":
+            if offline:
+                offline = False
+                route.abort()
+                return
             if route.request.method == "POST":
                 sent.append(route.request.post_data_json)
             route.fulfill(json={"available": True, "unlimited": True, "results": []})
@@ -41,7 +47,11 @@ def check(page):
 
     page.route("**/*", respond)
     page.goto("http://memdex.test/generate")
+    expect(page.locator("#issue")).to_contain_text("автоматически")
+    page.fill("#prompt", "Мой черновик")
     page.wait_for_selector("#balance.unlimited")
+    expect(page.locator("#prompt")).to_have_value("Мой черновик")
+    assert not sent
     page.fill("#prompt", "В аудитории")
     caption = page.locator("#caption")
     caption.evaluate("el => el.scrollIntoView({block:'center'})")
