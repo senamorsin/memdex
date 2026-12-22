@@ -9,7 +9,16 @@ GEMMA = "http://127.0.0.1:11472/v1/chat/completions"
 
 
 def complete(
-    system, user, *, name, schema, temperature, max_tokens, timeout, creative=False
+    system,
+    user,
+    *,
+    name,
+    schema,
+    temperature,
+    max_tokens,
+    timeout,
+    creative=False,
+    allow_fallback=True,
 ):
     request = {
         "model": "memdex-ideas",
@@ -38,7 +47,7 @@ def complete(
                 )
                 break
             except httpx.ConnectError:
-                if url == QWEN:
+                if url == QWEN or not allow_fallback:
                     raise
         response.raise_for_status()
         message = response.json()["choices"][0]["message"]

@@ -4,7 +4,7 @@ import base64
 import io
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -20,6 +20,53 @@ def reference(color="red", size=(1024, 512), fmt="JPEG"):
 
 
 class WorkerTests(unittest.TestCase):
+    def test_seed_boundaries_replay_and_random_default(self):
+        pipe = Mock(return_value=[Image.new("RGB", (768, 768), "green")])
+        with (
+            TestClient(worker.app) as client,
+            patch.object(worker.app, "state", SimpleNamespace(pipe=pipe)),
+            patch.object(worker, "space", return_value=True),
+            patch.object(worker, "secrets") as random,
+            patch("torch.cuda.reset_peak_memory_stats"),
+            patch("torch.cuda.max_memory_reserved", return_value=0),
+            patch("torch.cuda.max_memory_allocated", return_value=0),
+        ):
+            self.assertIs(client.get("/health").json()["supports_seed"], True)
+            random.randbits.side_effect = [51, 82]
+            for seed in (0, 2**63 - 1, 0, None, None):
+                body = {"prompt": "Two circles"}
+                if seed is not None:
+                    body["seed"] = seed
+                response = client.post("/render", json=body)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.headers["content-type"], "image/png")
+                self.assertEqual(response.headers["cache-control"], "no-store")
+                if seed is None:
+                    self.assertNotIn("X-Memdex-Seed", response.headers)
+                else:
+                    self.assertEqual(response.headers["X-Memdex-Seed"], str(seed))
+            random.randbits.assert_has_calls([call(63), call(63)])
+        generators = [c.kwargs["generator"] for c in pipe.call_args_list]
+        self.assertEqual(
+            [g.initial_seed() for g in generators], [0, 2**63 - 1, 0, 51, 82]
+        )
+        self.assertIsNot(generators[0], generators[2])
+
+    def test_invalid_seed_rejected_before_render_without_echoing_input(self):
+        with (
+            TestClient(worker.app) as client,
+            patch.object(worker, "space", return_value=False) as space,
+        ):
+            for seed in (-1, 2**63, 1.0, 0.5, "17", True, False, None):
+                with self.subTest(seed=seed):
+                    response = client.post(
+                        "/render", json={"prompt": "private text", "seed": seed}
+                    )
+                    self.assertEqual(response.status_code, 422)
+                    self.assertEqual(response.content, b"")
+                    self.assertNotIn("X-Memdex-Seed", response.headers)
+            space.assert_not_called()
+
     def test_reference_input_is_bounded_and_not_echoed(self):
         image = reference()
         with (

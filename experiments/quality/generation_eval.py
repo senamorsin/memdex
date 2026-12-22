@@ -84,14 +84,15 @@ def generate(root=ROOT):
                     continue
                 i = row["index"]
                 try:
-                    # These fixed topics use the standard scene with no reference or pose.
-                    row["flux_prompt"] = flux_bridge.build_scene(row["prompt"], STYLE)
                     output, seconds = timed(
                         renderer,
                         row["prompt"],
                         row["caption"],
                         STYLE,
                         topic=row["topic"],
+                    )
+                    row["flux_prompt"] = output.flux_prompt or flux_bridge.build_scene(
+                        row["prompt"], STYLE
                     )
                     (root / f"{i:02}.png").write_bytes(output.png)
                     if output.background:

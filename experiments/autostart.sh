@@ -66,4 +66,9 @@ start_missing memdex-uptime systemd-run --user --collect --unit=memdex-uptime \
 start_study memdex-blind-page results/generation_study first 8742 || status=1
 start_study memdex-blind2-page results/generation_study_2 second 8743 || status=1
 start_study memdex-blind3-page results/generation_study_3 third 8744 || status=1
+if [[ -f results/scene_translation/01-ru.png && -f results/scene_translation/01-en.png ]]; then
+    start_missing memdex-translation-view systemd-run --user --collect --unit=memdex-translation-view \
+        --working-directory="$PWD" --property=Restart=on-failure --property=RestartSec=10 \
+        "$PWD/.venv/bin/python" -m experiments.quality.translation_view || status=1
+fi
 exit "$status"

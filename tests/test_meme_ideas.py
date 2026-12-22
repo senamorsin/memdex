@@ -82,6 +82,30 @@ class MemeIdeaTests(unittest.TestCase):
                     data["предыдущий вариант"], {"сцена": SCENE, "подпись": LINE}
                 )
 
+    def test_variant_and_retry_keep_the_requested_action_in_the_scene(self, post):
+        topic = "Чайник играет в хоккей"
+        previous = {
+            "prompt": "Чайник на коньках бьёт клюшкой по шайбе из сахара.",
+            "caption": "Мне две шайбы, пожалуйста",
+        }
+        scene = (
+            "Чайник с длинным носиком забивает шайбу, оставляя на льду след из пара."
+        )
+        line = "К третьему периоду закипел"
+        post.side_effect = [answer(scene=None), answer(scene, line)]
+        self.assertEqual(
+            meme_ideas.draft(topic, previous=previous),
+            {"prompt": scene, "caption": line},
+        )
+        self.assertEqual(post.call_count, 2)
+        for system, data in map(messages, post.call_args_list):
+            self.assertEqual(data["тема"], topic)
+            self.assertNotIn(topic, system)
+            self.assertIn("Если задано действие, покажи именно его", system)
+            self.assertIn("узнаваемые черты", system)
+            self.assertIn("неожиданный смысл конкретной детали кадра", system)
+            self.assertIn("Действие меняй, только если тема его не задаёт", system)
+
     def test_reference_must_be_part_of_the_models_own_scene(self, post):
         scene = "Евгений Соколов в аудитории ставит будильник за парту."
         post.side_effect = [answer(), answer(scene, "Опять проспал")]
@@ -91,6 +115,60 @@ class MemeIdeaTests(unittest.TestCase):
         post.side_effect = [answer(scene), answer(line="У Соколова")]
         with self.assertRaises(RuntimeError):
             meme_ideas.draft("кот")
+
+    def test_second_draft_restores_the_missing_action_and_keeps_the_subject(self, post):
+        first = answer("Осьминог играет на восьми инструментах перед оркестром.")
+        prompt = "Осьминог дирижировал оркестром, размахивая всеми восемью палочками."
+        second = answer(prompt, "Кому тут мало одного дирижёра?")
+        topic = "Осьминог дирижирует оркестром"
+        post.side_effect = [first, second]
+        self.assertEqual(meme_ideas.draft(topic)["prompt"], prompt)
+        self.assertEqual(post.call_count, 2)
+        _, request = messages(post.call_args)
+        self.assertEqual(request["важные слова запроса"], ["дирижирует"])
+        self.assertEqual(request["тема"], topic)
+        post.reset_mock()
+        post.side_effect = [second]
+        self.assertEqual(meme_ideas.draft(topic)["prompt"], prompt)
+        post.assert_called_once()
+
+    def test_optional_revision_cannot_discard_a_valid_draft(self, post):
+        topic = "Кот чинит самокат"
+        prompt = "Кот разбирает маленький красный самокат."
+        for revision in (
+            answer(scene=None),
+            answer("Мастер чинит огромный красный самокат."),
+            answer("Кот разбирает зелёный самокат рядом с домом."),
+            answer("Кот чинит самокат, только для взрослых."),
+            httpx.ReadTimeout("offline"),
+        ):
+            post.reset_mock()
+            post.side_effect = [answer(prompt), revision]
+            self.assertEqual(meme_ideas.draft(topic)["prompt"], prompt)
+            self.assertEqual(post.call_count, 2)
+
+    def test_indirect_location_or_size_does_not_force_another_call(self, post):
+        for topic, scene in (
+            (
+                "Кроссовки разных размеров",
+                "На одной ноге огромный кроссовок, на другой крошечный.",
+            ),
+            ("Пингвин на пляже", "Пингвин в очках сидит на песке у моря."),
+        ):
+            post.reset_mock()
+            post.return_value = answer(scene)
+            self.assertEqual(meme_ideas.draft(topic)["prompt"], scene)
+            post.assert_called_once()
+
+    def test_missing_object_is_restored_with_existing_context(self, post):
+        first = "Продавец пытается догнать убегающую тележку."
+        second = "Продавец пытается догнать тележку с кривым колесом."
+        post.side_effect = [answer(first), answer(second)]
+        result = meme_ideas.draft("Тележка с кривым колесом")
+        self.assertEqual(result["prompt"], second)
+        _, request = messages(post.call_args)
+        self.assertEqual(request["черновик для правки"]["сцена"], first)
+        self.assertEqual(request["важные слова запроса"], ["колесом"])
 
     def test_retries_a_bad_response_without_supplying_a_plot(self, post):
         post.side_effect = [answer(scene=None), answer()]

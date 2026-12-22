@@ -30,6 +30,9 @@ MAX_BASE64 = 4 * ((MAX_BYTES + 2) // 3)
 
 class Render(BaseModel):
     prompt: str = Field(min_length=3, max_length=1536)
+    seed: int = Field(
+        default_factory=lambda: secrets.randbits(63), strict=True, ge=0, lt=2**63
+    )
     images: list[Annotated[str, Field(min_length=4, max_length=MAX_BASE64)]] = Field(
         default_factory=list, max_length=MAX_IMAGES
     )
@@ -167,6 +170,7 @@ def health():
         "busy": busy,
         "available": busy or space(),
         "max_images": MAX_IMAGES,
+        "supports_seed": True,
     }
 
 
@@ -209,7 +213,7 @@ def render(data: Render):
                 height=SIDE,
                 width=SIDE,
                 output="images",
-                generator=torch.Generator().manual_seed(secrets.randbits(63)),
+                generator=torch.Generator().manual_seed(data.seed),
                 **kwargs,
             )[0]
         if image.size != (SIDE, SIDE) or image.getbbox() is None:
@@ -223,11 +227,10 @@ def render(data: Render):
             torch.cuda.max_memory_allocated() / 2**20,
             torch.cuda.max_memory_reserved() / 2**20,
         )
-        return Response(
-            buf.getvalue(),
-            media_type="image/png",
-            headers={"Cache-Control": "no-store"},
-        )
+        headers = {"Cache-Control": "no-store"}
+        if "seed" in data.model_fields_set:
+            headers["X-Memdex-Seed"] = str(data.seed)
+        return Response(buf.getvalue(), media_type="image/png", headers=headers)
     except HTTPException:
         raise
     except Exception as exc:  # noqa: BLE001 - prevent pipeline errors leaking prompts

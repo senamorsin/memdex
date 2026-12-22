@@ -54,6 +54,7 @@ class FluxTests(unittest.TestCase):
                 os.environ,
                 MEMDEX_FLUX_SOCKET="main.sock",
                 MEMDEX_FLUX_FALLBACK_SOCKET="spare.sock",
+                MEMDEX_FLUX_TRANSLATE="0",  # No LLM I/O in transport timing tests.
             ),
             patch("src.flux_bridge.font_path", return_value="unused.ttf"),
             patch("src.flux_bridge.Screen"),

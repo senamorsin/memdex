@@ -65,6 +65,24 @@ class GenerationEval(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ge.completed(self.root)
 
+    def test_records_the_translated_scene_sent_to_flux(self):
+        rendered = ge.flux_bridge.Rendered(b"result", b"bg", "A cat. Style.")
+        with (
+            patch.object(ge, "TOPICS", ("Кот",)),
+            patch.object(
+                ge.flux_bridge,
+                "configured",
+                return_value=Mock(available=True, return_value=rendered),
+            ),
+            patch.object(
+                ge.meme_ideas, "draft", return_value={"prompt": "Кот", "caption": "Мяу"}
+            ),
+        ):
+            ge.generate(self.root)
+            (row,) = ge.completed(self.root)
+            self.assertEqual(row["prompt"], "Кот")
+            self.assertEqual(row["flux_prompt"], rendered.flux_prompt)
+
     def test_v2_difference_respects_original_side(self):
         key = [{"index": 1, "original": "a"}, {"index": 2, "original": "b"}]
         with (

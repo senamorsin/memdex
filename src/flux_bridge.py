@@ -9,13 +9,18 @@ import re
 import threading
 import time
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
 
-from src import generation_poses, generation_references, moderation
+from src import (
+    generation_poses,
+    generation_references,
+    generation_translation,
+    moderation,
+)
 from src.lama import font_path
 
 SIDE = 768
@@ -200,6 +205,7 @@ def _label(draw, text, top, font_file, *, max_height=SIDE * 0.285):
 class Rendered:
     png: bytes
     background: bytes | None
+    flux_prompt: str | None = field(default=None, repr=False, compare=False)
 
 
 def _low_resolution(image, strength):
@@ -237,6 +243,7 @@ def compose(
     lowres=False,
     strength=DEFAULT_STRENGTH,
     full_body=False,
+    flux_prompt=None,
 ):
     if not 0 < len(data) < 4 << 20:
         raise ValueError("Unexpected image length")
@@ -266,7 +273,7 @@ def compose(
         _label(draw, parts.pop(0), True, font_file, **label_options)
     if parts:
         _label(draw, " ".join(parts), False, font_file, **label_options)
-    return Rendered(_encoded(image, strength), background)
+    return Rendered(_encoded(image, strength), background, flux_prompt)
 
 
 class CapacityTimeout(RuntimeError):
@@ -278,7 +285,8 @@ class Flux:
     poll_seconds = 2
     recovery_seconds = 1
 
-    def __init__(self, socket, fallback=None):
+    def __init__(self, socket, fallback=None, *, translate=False):
+        self.translate = translate
         self.font = font_path()
         if not self.font:
             raise ValueError("Missing caption font")
@@ -467,6 +475,15 @@ class Flux:
                     images.insert(0, guide or reference)
                 else:
                     images.append(reference)
+        if self.translate and not images:
+            candidate = generation_translation.translate(prompt)
+            if candidate != prompt:
+                try:
+                    validate_prompt(candidate, "")
+                except ValueError:
+                    pass  # The original was already screened.
+                else:
+                    prompt = candidate
         scene = build_scene(
             prompt,
             style,
@@ -490,6 +507,7 @@ class Flux:
             lowres=style == "lowres",
             strength=lowres_strength,
             full_body=full_body,
+            flux_prompt=scene,
         )
 
     def close(self):
@@ -502,7 +520,11 @@ def configured():
     socket = os.environ.get("MEMDEX_FLUX_SOCKET")
     if socket:
         try:
-            return Flux(socket, os.environ.get("MEMDEX_FLUX_FALLBACK_SOCKET"))
+            return Flux(
+                socket,
+                os.environ.get("MEMDEX_FLUX_FALLBACK_SOCKET"),
+                translate=os.environ.get("MEMDEX_FLUX_TRANSLATE", "1") == "1",
+            )
         except (OSError, ValueError, ImportError) as exc:
             logging.getLogger(__name__).error("FLUX disabled (%s)", type(exc).__name__)
     return None
