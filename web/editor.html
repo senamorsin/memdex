@@ -3,28 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Memdex · Редактор мемов</title>
 <link rel="icon" href="/ui/logo.svg">
+<script src="/ui/theme.js?v=2"></script>
 <link rel="stylesheet" href="/ui/common.css">
-<link rel="stylesheet" href="/ui/search.css?v=5">
-<link rel="stylesheet" href="/ui/editor.css?v=3">
-<script defer src="/ui/editor.js?v=8"></script>
+<link rel="stylesheet" href="/ui/theme.css?v=1">
+<link rel="stylesheet" href="/ui/search.css?v=14">
+<link rel="stylesheet" href="/ui/studio.css?v=1">
+<link rel="stylesheet" href="/ui/editor.css?v=6">
+<link rel="stylesheet" href="/ui/cursor.css?v=1">
+<script defer src="/ui/cursor.js?v=1"></script>
+<script defer src="/ui/editor.js?v=10"></script>
 </head>
 <body>
+<svg class="symbols" aria-hidden="true">
+ <symbol id="moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></symbol>
+ <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+ <symbol id="spark" viewBox="0 0 24 24"><path d="M10 4c0 5-2 8-8 9 6 1 8 4 8 9 1-5 3-8 9-9-6-1-8-4-9-9ZM19 2v6m-3-3h6"/></symbol>
+ <symbol id="stack" viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="14" rx="3"/><path d="M7 3h11a3 3 0 0 1 3 3v11M4 18l4-4 3 3 2-2 4 4"/><circle cx="8" cy="11.5" r=".7"/></symbol>
+ <symbol id="letters" viewBox="0 0 24 24"><path d="M4 8V5h16v3M12 5v14m-4 0h8"/></symbol>
+ <symbol id="picture" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3.5 17 4-4 3.5 3.5 5.5-6 4.5 5"/></symbol>
+ <symbol id="save-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+</svg>
 <header>
  <a href="/" class="brand"><img src="/ui/logo.svg" alt="">memdex</a>
- <div class="links"><a href="/">К поиску</a><a href="#collection" id="mine">Мои мемы</a></div>
+ <div class="links" role="navigation" aria-label="Основные разделы">
+  <a href="/" id="return" aria-label="К поиску" title="К поиску"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H4m7-7-7 7 7 7"/></svg><span>К поиску</span></a>
+  <a href="#collection" id="mine" aria-label="Мои мемы" title="Мои мемы"><svg aria-hidden="true"><use href="#stack"/></svg><span>Мои мемы</span></a>
+  <button class="icon" id="theme" aria-label="Тёмная тема" aria-pressed="false"><svg aria-hidden="true"><use href="#moon"/></svg></button>
+  <a href="/generate" id="create-link" class="action" aria-label="Создать мем" title="Создать мем" hidden><svg aria-hidden="true"><use href="#spark"/></svg><span>Создать мем</span></a>
+ </div>
 </header>
 <main>
- <div class="heading"><h1>Редактор <span>мемов</span></h1><span class="badge"><img src="/ui/smile.svg" alt=""><span id="engine"></span></span></div>
- <p id="editor-profile" hidden><a href="/#achievements"></a><span role="status"></span></p>
+ <div class="heading">
+  <h1>Редактор <span>мемов<svg viewBox="0 0 240 86" preserveAspectRatio="none" aria-hidden="true"><path d="M6 9Q105 -2 229 5L236 13L232 20L239 36L233 45L238 59L230 73Q102 70 9 82L3 72L7 65L1 54L6 46L1 22Z"/></svg></span></h1>
+  <p id="editor-profile" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v6a6 6 0 0 1-12 0ZM6 5H2v2a5 5 0 0 0 5 5M18 5h4v2a5 5 0 0 1-5 5M12 15v5m-4 1h8"/></svg><a href="/#achievements"></a><span role="status"></span></p>
+ </div>
  <div id="picker">
+  <div class="finder">
+   <form role="search">
+    <svg class="glass" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="7.5"/><path d="m16 16 5.5 5.5"/></svg>
+    <input id="query" aria-label="Поиск по каталогу" aria-describedby="search-note" placeholder="Например, кот в шоке" maxlength="512" enterkeyhint="search" required>
+    <button class="action">Найти<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+   </form>
+   <p id="search-note">Команда сохраняет поисковые запросы. Не вводите личные данные.</p>
+  </div>
   <h2>Выберите мем</h2>
-  <form role="search">
-   <input id="query" aria-label="Поиск по каталогу" placeholder="Например, кот в шоке" maxlength="512" required>
-   <button class="action">Найти</button>
-  </form>
-  <p>Команда сохраняет поисковые запросы. Не вводите личные данные.</p>
   <div id="choices" class="tiles"></div>
  </div>
  <div id="workspace" hidden>
@@ -35,16 +60,16 @@
   <div class="controls">
    <div id="settings">
     <div id="edit-tabs" role="group" aria-label="Что заменить">
-     <button id="text-tab" aria-pressed="true">Текст</button>
-     <button id="picture-tab" aria-pressed="false">Картинка</button>
+     <button id="text-tab" aria-pressed="true"><svg aria-hidden="true"><use href="#letters"/></svg>Текст</button>
+     <button id="picture-tab" aria-pressed="false"><svg aria-hidden="true"><use href="#picture"/></svg>Картинка</button>
     </div>
     <h2 id="edit-heading">Где заменить текст?</h2>
-    <p id="edit-guide">Обведите одну надпись на меме мышью или пальцем. Чтобы изменить рамку, нарисуйте её заново.</p>
+    <p id="edit-guide">Обведите надпись мышью или пальцем. Чтобы изменить рамку, нарисуйте её заново.</p>
     <div class="presets" aria-label="Быстрое выделение">
      <button data-top="0">Сверху</button><button data-top="0.375">По центру</button><button data-top="0.75">Снизу</button>
     </div>
     <div id="text-panel">
-     <label for="phrase">Новая надпись</label>
+     <div class="phrase-heading"><label for="phrase">Новая надпись</label><span class="badge"><img src="/ui/smile.svg" alt=""><span id="engine"></span></span></div>
      <input id="phrase" placeholder="Ещё пять минуточек" maxlength="64" autocomplete="off">
      <p>Лучше всего подходит короткая строка на русском.</p>
      <p id="remote-note" hidden>Для восстановления фона фрагмент мема отправляется на сервер. Не вводите личные данные.</p>
@@ -63,7 +88,7 @@
     <h2>Картинка заменена</h2>
     <p>Всё за пределами рамки осталось на месте. Сохраните результат до закрытия страницы.</p>
     <button class="action" id="picture-save">Сохранить в «Мои мемы»</button>
-    <a class="action secondary" id="picture-download" download="memdex.png">Скачать PNG</a>
+    <a class="action secondary" id="picture-download" download="memdex.png"><svg aria-hidden="true"><use href="#save-icon"/></svg>Скачать PNG</a>
     <button class="plain" id="picture-again">Изменить рамку или файл</button>
    </div>
    <div id="waiting" hidden>
@@ -76,7 +101,7 @@
     <h2>Мем готов</h2>
     <p>Сохраните его в «Мои мемы» в этом браузере или скачайте файл на устройство.</p>
     <button class="action" id="save">Сохранить</button>
-    <a class="action secondary" id="download" download="memdex.png">Скачать PNG</a>
+    <a class="action secondary" id="download" download="memdex.png"><svg aria-hidden="true"><use href="#save-icon"/></svg>Скачать PNG</a>
     <button id="again" class="action secondary">Продолжить редактирование</button>
    </div>
    <button id="undo" class="plain" hidden>Отменить последнее изменение</button>
@@ -87,7 +112,7 @@
  </div>
  <p role="status" id="message"></p>
  <div id="collection">
-  <h2>Мои мемы</h2>
+  <h2><svg aria-hidden="true"><use href="#stack"/></svg>Мои мемы</h2>
   <p id="local">Здесь появятся мемы, сохранённые в этом браузере.</p>
   <div id="gallery" class="tiles"></div>
  </div>

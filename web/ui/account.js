@@ -2,7 +2,7 @@
 
 ;(() => {
  const byId = id => document.getElementById(id)
- const account = byId('account'), trophy = byId('achievements'), generate = byId('generate')
+ const account = byId('account'), trophy = byId('achievements'), generate = byId('create-meme')
  const profile = byId('account-dialog'), awards = byId('achievements-dialog')
  const form = byId('account-form'), password = byId('account-password')
  const cards = byId('achievement-cards'), example = byId('achievement-example')
@@ -45,7 +45,7 @@
   const changed = state.user?.id !== data.user?.id
   if (changed) {
    rewardVersion++
-   generate.hidden = true
+   showGenerator({})
    profile.close()
    awards.close()
    cards.replaceChildren()
@@ -209,15 +209,21 @@
  }
 
  function showGenerator({unlimited, remaining, job, available}) {
-  const pending = job?.state === 'queued' || job?.state === 'running'
   const hasCredit = unlimited || remaining > 0
-  generate.hidden = !hasCredit && !pending
-  if (generate.hidden) return
-  const label = hasCredit ? 'Создать мем' : job.state === 'queued' ? 'Мем в очереди' : 'Создаём мем'
+  let label = 'Создать мем', shortLabel = 'Создать'
+  if (!hasCredit && job?.state === 'queued') {
+   label = 'Мем в очереди'
+   shortLabel = 'В очереди'
+  } else if (!hasCredit && job?.state === 'running') {
+   label = 'Создаём мем'
+   shortLabel = 'Создаём'
+  }
   const badge = generate.querySelector('b')
   badge.hidden = !hasCredit
-  badge.textContent = unlimited ? '∞' : remaining
+  badge.classList.toggle('unlimited', !!unlimited)
+  badge.querySelector('span').textContent = unlimited ? '∞' : remaining || ''
   generate.querySelector('span').textContent = label
+  generate.querySelector('.short').textContent = shortLabel
   generate.title = label
   if (hasCredit) generate.title += unlimited ? ' · Безлимитные генерации' : ' · Осталось генераций — ' + remaining
   if (available === false) generate.title += ' · Генератор временно недоступен'
@@ -244,7 +250,7 @@
    if (available === false) nextReward.textContent += ' Генератор временно недоступен.'
   } catch (error) {
    if (ticket !== rewardVersion || state.user?.id !== owner) return
-   generate.hidden = true
+   showGenerator({})
    if (error.status === 401 || error.status === 409) refresh().catch(() => {})
    balance.textContent = 'Не удалось проверить остаток генераций'
    nextReward.textContent = 'Откройте генератор, чтобы попробовать ещё раз.'

@@ -23,7 +23,7 @@ async function loadAccount() {
  try {
   const response = await request('/api/account', {cache:'no-store'})
   profile = await response.json()
-  $('#editor-profile').hidden = false
+  $('#editor-profile').hidden = $('#create-link').hidden = false
   $('#whole-picture').hidden = false
   $('#whole-picture').href = '/generate?id=' + encodeURIComponent(id)
   if (profile.user) showProgress(profile.achievements)
@@ -77,7 +77,7 @@ async function choose(query = '') {
  $('#choices').replaceChildren()
  message('Ищем мемы…')
  try {
-  const url = query ? '/api/search?k=24&origin=typed&q=' + encodeURIComponent(query) : '/api/info'
+  const url = query ? '/api/search?k=24&origin=typed&grid=1&q=' + encodeURIComponent(query) : '/api/info'
   const data = await (await request(url)).json()
   if (version !== searchVersion) return
   if (data.offline_search) $('#picker p').textContent = 'Поиск по надписям и описаниям · ' + data.count + ' мемов'
@@ -93,7 +93,11 @@ async function choose(query = '') {
    const image = new Image()
    image.alt = item.caption || item.ocr_raw || 'Выбрать мем'
    image.loading = 'lazy'
-   image.src = item.image
+   const original = item.image || '/image/' + encodeURIComponent(item.id)
+   // Compact grid responses omit both URLs. Standalone editors may only have originals.
+   const thumbnail = item.thumbnail || (!item.image && '/thumbnail/' + encodeURIComponent(item.id))
+   if (thumbnail) image.addEventListener('error', () => { image.src = original }, {once:true})
+   image.src = thumbnail || original
    link.append(image)
    $('#choices').append(link)
   }
@@ -107,10 +111,11 @@ $('form').onsubmit = event => {
 }
 
 let replacing = false, replacement = null, composite = null, imageVersion = 0
-const textGuide = $('#edit-guide').textContent
+let composing = false
+const textGuide = $('#edit-guide').textContent, pictureGuide = $('#picture-note').textContent
 function validate() {
  generate.disabled = !selection || !phrase.value.trim() || !$('#photo').naturalWidth
- $('#apply-picture').disabled = !selection || !replacement || !$('#photo').naturalWidth
+ $('#apply-picture').disabled = composing || !selection || !replacement || !$('#photo').naturalWidth
 }
 phrase.oninput = validate
 function select(left, top, right, bottom) {
@@ -336,6 +341,14 @@ $('#fit-inside').onchange = previewPicture
 $('#picture-pick').onclick = () => $('#picture-file').click()
 async function loadPicture(blob, name, version) {
  if (version !== imageVersion) return
+ if (replacement) {
+  URL.revokeObjectURL(replacement.src)
+  replacement = null
+  $('#picture-fit').hidden = true
+  $('#picture-pick').textContent = 'Выбрать файл'
+  $('#picture-note').textContent = pictureGuide
+  previewPicture()
+ }
  if (!['image/jpeg','image/webp','image/png'].includes(blob.type) || blob.size > 10 * 1024 * 1024) {
   message('Выберите PNG, JPEG или WebP до 10 МБ.')
   return
@@ -346,7 +359,6 @@ async function loadPicture(blob, name, version) {
   await next.decode()
   if (next.naturalWidth * next.naturalHeight > 24000000) throw Error('Too large')
   if (version !== imageVersion) return
-  if (replacement) URL.revokeObjectURL(replacement.src)
   replacement = next
   $('#picture-note').textContent = name
   $('#picture-fit').hidden = false
@@ -365,7 +377,8 @@ $('#picture-file').onchange = event => {
  if (file) loadPicture(file, file.name, ++imageVersion)
 }
 $('#apply-picture').onclick = async () => {
- if (!selection || !replacement) return
+ if (composing || !selection || !replacement) return
+ const region = selection, version = imageVersion
  const original = $('#photo'), w = original.naturalWidth, h = original.naturalHeight
  const canvas = document.createElement('canvas')
  canvas.width = w
@@ -387,10 +400,12 @@ $('#apply-picture').onclick = async () => {
    ctx.fillRect(x, y, width, height)
   }
   ctx.drawImage(replacement, x+(width-rw)/2, y+(height-rh)/2, rw, rh)
-  $('#apply-picture').disabled = true
+  composing = true
+  validate()
   const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
   if (!blob) throw Error('Canvas failed')
-  if (!replacing || !selection || !$('#waiting').hidden) return
+  if (!replacing || $('#settings').hidden || region !== selection ||
+      version !== imageVersion || fit !== $('#fit-inside').checked) return
   composite = {blob, key:'picture-' + crypto.getRandomValues(new Uint32Array(4)).join('-'), time:Date.now()}
   $('#picture-download').href = $('#output').src = URL.createObjectURL(blob)
   $('#picture-save').textContent = 'Сохранить в «Мои мемы»'
@@ -400,6 +415,7 @@ $('#apply-picture').onclick = async () => {
   message('Не удалось собрать картинку. Выберите другой файл.')
  } finally {
   canvas.width = canvas.height = 0
+  composing = false
   validate()
  }
 }

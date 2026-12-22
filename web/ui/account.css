@@ -1,48 +1,4 @@
-/* Account controls share the header with search and the editor. */
-#generate{padding:0 12px 0 16px;font-weight:650;white-space:nowrap}
-#generate:hover{background:#c3ef2f;transform:translateY(-2px)}
-#generate:active{transform:scale(.97)}
-#generate svg{fill:currentColor}
-#generate b{min-width:24px;padding:0 5px;border-radius:20px;color:var(--accent);background:#191a1c;font:700 15px/22px Arial,sans-serif;text-align:center}
-header:has(#generate:not([hidden])){
- & + main #create-meme{display:none}
- @media(min-width:1081px){gap:12px;.links{gap:8px}}
- @media(max-width:1480px){#status{display:none}}
- @media(max-width:1310px){#editor span{display:none}#editor{padding:0 8px}}
- @media(max-width:1170px){#recent span{display:none}#recent{padding:0 8px}}
- @media(max-width:1060px){#favorites span{display:none}#favorites{padding:8px 10px}}
- @media(max-width:950px){#account span{display:none}#account{padding:0;min-width:44px}}
- @media(max-width:800px){#generate span{display:none}#generate{padding:0 10px}}
- @media(max-width:560px){a.brand{font-size:0;gap:0}}
- @media(max-width:445px){#generate b{display:none}#generate{padding:0}}
- @media(max-width:410px){.links{gap:0}}
- @media(max-width:380px){.links :is(a,button,#account){min-width:38px;width:38px}}
- @media(max-width:335px){width:96%}
-}
-#account{padding:0 16px}
-#account span{max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#achievements{width:auto;min-width:44px;padding:0 10px;gap:6px}
-#achievements b{font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}
-@media(max-width:1280px){#status{display:none}}
-@media(max-width:1150px){#editor span{display:none}#editor{padding:0 8px}}
-@media(max-width:950px){#recent span{display:none}#recent{padding:0 8px}}
-@media(max-width:850px){#favorites span{display:none}#favorites{padding:8px 10px}}
-@media(max-width:750px){
- #account{padding:0 12px;font-size:14px}#account span{max-width:8ch}
- #achievements{padding:0 6px}
-}
-@media(max-width:620px){
- #account span{display:none}
- #account,#achievements,header .links #favorites{position:relative;width:44px;padding:0}
- #achievements b,#favorites b{display:block;position:absolute;top:-3px;right:-2px;min-width:17px;font-size:11px;font-weight:650;border-radius:20px;padding:1px 4px;background:var(--accent);color:#191a1c}
-}
-@media(max-width:460px){
- header:has(#account:not([hidden])) a.brand{font-size:0;gap:0}
-}
-@media(max-width:360px){
- header .links :is(#achievements,#account,#favorites){width:38px;min-width:38px}
-}
-
+/* Account dialogs */
 .account-modal{width:min(440px,93%);padding:clamp(18px,4vw,28px);box-shadow:0 16px 70px #10111236}
 .account-head{display:flex;align-items:center;justify-content:space-between;margin:-6px -6px 12px 0;gap:8px}
 .account-close{background:var(--soft)}

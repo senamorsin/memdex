@@ -1,0 +1,9 @@
+@media (hover:hover) and (pointer:fine) and (forced-colors:none){
+ :root{cursor:var(--cat-press,var(--cat-idle,auto))}
+ :root[data-pop]{--cat-press:var(--cat-pop)}
+ a[href],button:enabled,summary,.modes label,.modes input:enabled,.choices label,.choices input:enabled,
+ #picture-fit,#fit-inside:enabled,#pose-toggle,#pose-from-photo:enabled{
+  cursor:var(--cat-press,var(--cat-cool,pointer))
+ }
+ #favorites,#like:enabled,.mark:enabled{cursor:var(--cat-press,var(--cat-love,pointer))}
+}

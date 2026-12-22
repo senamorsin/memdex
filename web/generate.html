@@ -10,9 +10,14 @@
 <script src="/ui/theme.js?v=2"></script>
 <link rel="stylesheet" href="/ui/common.css">
 <link rel="stylesheet" href="/ui/theme.css?v=1">
-<link rel="stylesheet" href="/ui/search.css?v=11">
-<link rel="stylesheet" href="/ui/generate.css?v=4">
-<script defer src="/ui/generate.js?v=6"></script>
+<link rel="stylesheet" href="/ui/search.css?v=14">
+<link rel="stylesheet" href="/ui/studio.css?v=1">
+<link rel="stylesheet" href="/ui/generate.css?v=9">
+<link rel="stylesheet" href="/ui/runner.css?v=2">
+<link rel="stylesheet" href="/ui/cursor.css?v=1">
+<script defer src="/ui/cursor.js?v=1"></script>
+<script defer src="/ui/runner.js?v=2"></script>
+<script defer src="/ui/generate.js?v=15"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" class="symbols">
@@ -32,15 +37,16 @@
 </svg>
 <header>
  <a href="/" class="brand"><img src="/ui/logo.svg" alt="">memdex</a>
- <div class="links">
-  <a id="return" href="/" aria-label="К поиску"><svg aria-hidden="true"><use href="#back-arrow"/></svg><span>К поиску</span></a>
+ <div class="links" role="navigation" aria-label="Основные разделы">
+  <a id="return" href="/" aria-label="К поиску" title="К поиску"><svg aria-hidden="true"><use href="#back-arrow"/></svg><span>К поиску</span></a>
+  <a id="editor-link" href="/editor" aria-label="Редактор" title="Редактор"><svg aria-hidden="true"><use href="#pen"/></svg><span>Редактор</span></a>
   <button class="icon" id="theme" aria-label="Тёмная тема" aria-pressed="false"><svg aria-hidden="true"><use href="#moon"/></svg></button>
   <a id="profile" class="action" href="/#achievements" aria-label="Войти" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#person"/></svg><span>Войти</span></a>
  </div>
 </header>
 <main>
  <div class="heading">
-  <h1><b>Создать</b> <span><b>мем</b><svg viewBox="0 0 310 25" preserveAspectRatio="none" aria-hidden="true"><path d="M3 19C69 6 194 -1 305 9C307 10 307 14 305 15Q197 9 67 22L74 17L6 25Z" stroke="none" fill="var(--accent)"/></svg></span></h1>
+  <h1><b>Создать</b> <span><b>мем</b><svg viewBox="0 0 240 86" preserveAspectRatio="none" aria-hidden="true"><path d="M6 9Q105 -2 229 5L236 13L232 20L239 36L233 45L238 59L230 73Q102 70 9 82L3 72L7 65L1 54L6 46L1 22Z"/></svg></span></h1>
   <button id="balance" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#cup"/></svg><span>Как открыть генерации?</span></button>
  </div>
  <div id="studio">
@@ -60,8 +66,36 @@
      <div id="suggestions">
       <button>Дедлайн</button><button>Первая пара</button><button>Кот-босс</button>
      </div>
-     <p id="idea-note" role="status"></p>
-     <p id="idea-error" role="alert"></p>
+     <div class="draft-feedback">
+      <p id="idea-note" role="status" tabindex="-1"></p>
+      <svg class="sketch" viewBox="0 0 320 200" stroke="#1b1925" stroke-width="3.5" aria-hidden="true">
+       <ellipse cx="153" cy="181" rx="100" ry="7" stroke="none" fill="#9283df" opacity=".18"/>
+       <g transform="rotate(-7 149 108)">
+        <rect x="87" y="35" width="142" height="141" rx="13" fill="#a88df9"/>
+        <rect x="81" y="28" width="142" height="141" rx="13" fill="#fffdf4"/>
+        <path stroke="#e5dff9" stroke-width="2" d="M92 66h120M92 88h120M92 110h120M92 132h120M92 154h120"/>
+        <path stroke-width="7" d="M103 22v17m24-17v17m24-17v17m24-17v17m24-17v17"/>
+        <path stroke="#fefaff" stroke-width="2" d="M102 22v11m24-11v11m24-11v11m24-11v11m24-11v11"/>
+        <circle cx="150" cy="105" r="44" fill="#cefa49" stroke-width="4"/>
+        <path stroke-width="8" d="M137 88v7m26-7v7"/>
+        <path class="ink" d="M126 110Q150 148 174 110" pathLength="1" stroke-width="6"/>
+        <g transform="translate(126 110)">
+         <g class="pencil">
+          <path fill="#ffe1ae" d="M0 0l8-29 20 18z"/>
+          <path fill="#1b1925" d="M0 0l3-10 6 6z"/>
+          <path fill="#ac90ff" d="M8-29l61-69 20 18-61 69-2-9-9-1-1-7z"/>
+          <path stroke="#e6daff" d="M22-36l44-50"/>
+          <path fill="#ff91b6" d="M69-98l7-8q6-7 13-1l8 7q6 6 0 13l-8 7z"/>
+          <path fill="#fff" d="M64-93l6-7 21 19-6 7z"/>
+         </g>
+        </g>
+       </g>
+       <path class="glint" fill="#ff98bd" d="M46 51q2 15 15 17-13 2-15 17-2-15-15-17 13-2 15-17Z"/>
+       <path class="glint" fill="#cefa49" d="M264 120q2 18 18 20-16 2-18 20-2-18-18-20 16-2 18-20Z"/>
+       <path d="M56 133l-11 5m16 7-6 9m222-71 10-5m-13-7 4-9"/>
+      </svg>
+     </div>
+     <p id="idea-error" role="alert" tabindex="-1"></p>
     </div>
     <div id="scene">
      <div class="line">
@@ -77,7 +111,6 @@
      </div>
      <p id="reference-message" role="status"></p>
     </div>
-    <p id="portrait" role="status" hidden></p>
    </div>
    <div id="local-fields" hidden>
     <h2>Новая картинка</h2>
@@ -108,6 +141,17 @@
     <button class="action" id="export" disabled><svg aria-hidden="true"><use href="#save"/></svg>Скачать PNG</button>
    </div>
    <div id="ai-actions">
+    <div id="portrait" hidden>
+     <p id="portrait-note" role="status">Для лица Евгения Соколова используем портрет из ВШЭ.</p>
+     <fieldset id="pose-options">
+      <legend>Поза Соколова</legend>
+      <div id="pose-text">
+       <textarea id="pose" rows="2" maxlength="160" placeholder="Опишите позу и ракурс" aria-label="Поза и ракурс" aria-describedby="portrait-note pose-hint" autocomplete="off"></textarea>
+       <p id="pose-hint">Оставьте поле пустым, чтобы модель выбрала позу по описанию сцены.</p>
+      </div>
+      <label id="pose-toggle" hidden><input type="checkbox" id="pose-from-photo">Использовать фото как образец позы</label>
+     </fieldset>
+    </div>
     <fieldset id="styles">
      <legend>Стиль</legend>
      <div class="choices">
@@ -120,7 +164,7 @@
      <div id="lowres-options" hidden>
       <div class="line"><label for="lowres-strength">Степень сжатия</label><output for="lowres-strength" id="strength"></output></div>
       <input id="lowres-strength" type="range" min="1" max="100" step="1" value="65" aria-describedby="lowres-note">
-      <p id="lowres-note">Чем правее, тем сильнее сжимаются и картинка, и надпись.</p>
+      <p id="lowres-note">Чем правее, тем сильнее сжимаются картинка и надпись. При сильном сжатии труднее различить взгляд и мелкие жесты.</p>
      </div>
      <div id="style-options" hidden>
       <label for="custom-style">Свой стиль</label>
@@ -133,32 +177,49 @@
     <button class="action" id="generate" disabled aria-describedby="hint privacy"><svg aria-hidden="true"><use href="#idea"/></svg><span>Сгенерировать</span></button>
     <a class="action" href="/#achievements" id="unlock" target="_blank" rel="noopener" hidden>Открыть достижения</a>
     <p id="hint"></p>
-    <p id="issue" role="alert"></p>
+    <p id="issue" role="alert" tabindex="-1"></p>
     <button id="refresh" class="text-button" hidden>Проверить ещё раз</button>
    </div>
   </div>
   <div id="preview">
    <div id="art">
-    <div class="stickers" aria-hidden="true"><img src="/ui/cat.svg" alt=""><img src="/ui/smile.svg" alt=""></div>
+    <div class="stickers" aria-hidden="true"><i></i><i></i></div>
     <h2>Здесь появится мем</h2>
     <p></p>
    </div>
    <div id="source" hidden><img alt="Исходный мем"><p>Исходный мем</p></div>
    <canvas id="canvas" aria-label="Предпросмотр мема" hidden></canvas>
-   <div id="waiting" role="status" hidden>
-    <img src="/ui/smile.svg" alt="">
-    <h2></h2>
-    <progress aria-label="Идёт генерация"></progress>
-    <p>Можно обновить страницу. Задание сохранится в аккаунте.</p>
+   <div id="waiting" hidden>
+    <div class="wait-title">
+     <svg aria-hidden="true"><use href="#idea"/></svg>
+     <h2 role="status"></h2>
+    </div>
+    <div id="runner" role="group" aria-labelledby="runner-title" data-state="ready" hidden>
+     <div class="runner-hud">
+      <h3 id="runner-title">Мемный забег</h3>
+      <span>Счёт <b id="runner-score">0</b></span>
+      <span>Рекорд <b id="runner-best">0</b></span>
+      <button id="runner-pause" type="button" aria-label="Пауза" title="Пауза" disabled>
+       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+      </button>
+     </div>
+     <button id="runner-play" type="button" aria-label="Играть" aria-describedby="runner-help">
+      <canvas width="1024" height="512" aria-hidden="true"></canvas>
+      <span id="runner-overlay"><strong id="runner-message"></strong><span id="runner-cta">Играть</span></span>
+     </button>
+     <p id="runner-help">Нажми на игру или пробел для прыжка. Можно дважды!</p>
+    </div>
+    <p>Перепрыгивай красные блоки. Каждый смайл даёт 10 очков.</p>
    </div>
    <div id="result" hidden>
     <img alt="Сгенерированный мем">
-    <p role="status"></p>
+    <p role="status" tabindex="-1"></p>
     <div class="result-links">
      <a class="action" id="save-result" download="memdex.png"><svg aria-hidden="true"><use href="#save"/></svg>Скачать PNG</a>
      <a id="save-background" class="action secondary" download="memdex-background.png">Скачать фон</a>
      <a id="insert" class="action secondary" hidden>Вставить фон в исходный мем</a>
     </div>
+    <button id="back-to-job" class="action" type="button" hidden>К текущей генерации</button>
    </div>
    <p id="model">FLUX 3 Klein · 768 × 768 · около 30–50 с без очереди</p>
   </div>

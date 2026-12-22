@@ -102,13 +102,24 @@ def verify(conn, *, search_only=False):
 
     call("NewSession", capabilities={})
     call("SetWindowRect", width=1440, height=1000)
+    example = ".intro nav button[data-example]"
     visit("/")
-    wait("$('#welcome').open")
-    click("#enter-search")
-    loaded(8)
+    loaded(0)
+    assert js("return !document.querySelector('dialog[open]') && $('#empty').hidden")
+    assert js(r"""return !performance.getEntriesByType('resource').some(({name}) =>
+        /^\/(thumbnail|image|api\/search)\b/.test(new URL(name).pathname))""")
+    read_examples = (
+        f"""return [...document.querySelectorAll('{example}')].map(b=>b.textContent)"""
+    )
+    examples = js(read_examples)
+    assert len(set(examples)) == len(examples) == 4 and all(examples)
+    read_pair = "return [...document.querySelectorAll('.hero img')].map(img=>img.alt)"
+    assert js(read_pair) == ["Мем «67»", "Мем «Воздуханы»"]
+    wait("[...document.querySelectorAll('.hero img')].every(img=>img.naturalWidth)")
+    click("#shuffle")
+    assert set(examples).isdisjoint(js(read_examples))
+    assert js("return !location.search && !$('.card') && !$('#query').value")
     print(js("return $('#status').textContent"))
-    first, second = current_ids()[:2]
-    assert js("return $('.card img').getAttribute('src')") == "/thumbnail/" + first
     snap("home")
 
     background = "return getComputedStyle(document.body).backgroundColor"
@@ -117,10 +128,14 @@ def verify(conn, *, search_only=False):
     changed = js(background)
     assert changed != initial
     call("Refresh")
-    loaded(8)
+    loaded(0)
     assert js(background) == changed
     snap("theme")
     click("#theme")
+    click(example)
+    loaded(12)
+    first, second = current_ids()[:2]
+    assert js("return $('.card img').getAttribute('src')") == "/thumbnail/" + first
     click(".card")
     opened(first)
     snap("detail")
@@ -161,6 +176,7 @@ def verify(conn, *, search_only=False):
     call("Refresh")
     loaded(1)
     assert current_ids() == [first]
+    assert js("return $('#favorites').innerText.trim() === 'Избранное'")
     snap("saved")
     click(".mark")
     wait("!$('#empty').hidden && $('.saved') && !$('.card') && !$('#toast').hidden")
@@ -168,15 +184,17 @@ def verify(conn, *, search_only=False):
     loaded(1)
     assert current_ids() == [first]
     click("#back")
-    loaded(8)
+    loaded(12)
     click("#recent")
     loaded(2)
     assert current_ids() == [first, second]
     click("#clear-recent")
     loaded(0)
-    assert js("return !$('#empty').hidden")
-    click("#back")
-    loaded(8)
+    assert js("return !$('#empty').hidden && !$('.toolbar small').textContent")
+    click("#empty button")
+    loaded(12)
+    click("#clear")
+    loaded(0)
     print("Theme, viewer, file actions, favourites, undo and recent views OK")
 
     # Cross the boundary of a *server-paged* tag gallery too.
@@ -201,7 +219,7 @@ def verify(conn, *, search_only=False):
         js(
             "$('#facet-filter').value='';$('#facet-filter').dispatchEvent(new Event('change'))"
         )
-        loaded(8)
+        loaded(0)
         print("Tag gallery 12 to 13 and rapid 12 to 14 to 12 OK")
 
     # Capture only the result IDs already requested by the interface.
@@ -230,6 +248,15 @@ def verify(conn, *, search_only=False):
         js("delete document.body.dataset.apiIds")
         return ids
 
+    click(example)
+    first = check_results()[0]
+    if js("return !!$('.tile-similar')"):
+        click(".tile-similar")
+        assert first not in check_results()
+        assert js("return new URL(location.href).searchParams.get('similar')") == first
+        click("#back")
+        first = check_results()[0]
+
     if js("return !$('#photo-pick').hidden"):
         # Re-encode an already public example as if selected in the file picker.
         inject("""
@@ -252,15 +279,11 @@ def verify(conn, *, search_only=False):
             "return !$('#photo-clear').hidden && !location.href.includes('local.png')"
         )
         click("#photo-clear")
-        loaded(8)
         print("Photo search, preview and clear OK")
+    else:
+        click("#clear")
+    loaded(0)
 
-    if js("return !!$('.tile-similar')"):
-        click(".tile-similar")
-        assert first not in check_results()
-        assert js("return new URL(location.href).searchParams.get('similar')") == first
-        click("#back")
-        loaded(8)
     if js("return !$('#emotions').hidden"):
         js(
             """const e=$('#emotion-filter');e.selectedIndex=1;e.dispatchEvent(new Event('change'))"""
@@ -271,8 +294,8 @@ def verify(conn, *, search_only=False):
         )
         call("Back")
         wait("!location.search")
-        loaded(8)
-    click("nav button")
+        loaded(0)
+    click(example)
     ids = check_results()
     assert js("return location.search.includes('q=')")
     snap("search")
@@ -315,16 +338,29 @@ def verify(conn, *, search_only=False):
         assert js("return location.search.includes('mode=" + mode + "')")
     print("All three search methods matched the API")
     click("#clear")
-    loaded(8)
+    loaded(0)
     call("SetWindowRect", width=860, height=960)
     snap("tablet")
     js("""const f=document.createElement('iframe')
         f.style='display:block;width:390px;height:840px;border:none'
         f.src='/';document.body.replaceChildren(f)""")
-    wait("$('iframe').contentDocument.querySelectorAll('.card').length===8")
+    wait("$('iframe').contentDocument.querySelector('section[aria-busy=false]')")
+    assert js("return !$('iframe').contentDocument.querySelector('.card')")
     frame = next(iter(js("return $('iframe')").values()))
     snap("mobile", id=frame)
-    for width in [320, 360, 375, 390, 430, 560, 680, 720, 820]:
+    widths = [320, 360, 375, 390, 430, 560, 680, 720, 820]
+    for width in widths:
+        js(f"$('iframe').style.width='{width}px'")
+        assert js("""let d=$('iframe').contentDocument
+            return d.documentElement.scrollWidth<=d.documentElement.clientWidth &&
+                [...d.querySelectorAll('header .links a:not([hidden])')].every(a =>
+                    a.innerText.trim() && a.scrollWidth <= a.clientWidth + 1)"""), width
+    js(f"$('iframe').contentDocument.querySelector('{example}').click()")
+    wait("$('iframe').contentDocument.querySelectorAll('.card').length>=2")
+    second = js(
+        "return $('iframe').contentDocument.querySelectorAll('.tile .mark')[1].dataset.id"
+    )
+    for width in widths:
         js(f"$('iframe').style.width='{width}px'")
         assert js("""let d=$('iframe').contentDocument
             return d.documentElement.scrollWidth<=d.documentElement.clientWidth &&

@@ -1,0 +1,157 @@
+"""Playwright checks for search and favourites. All requests are intercepted locally."""
+
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+WEB = Path(__file__).resolve().parents[1] / "web"
+HOME = "http://memdex.test/"
+CATS = '["topics","cats"]'
+
+
+def check(page):
+    searches, errors, unavailable = [], [], set()
+    options = [
+        {"key": "emotion", "value": "joy", "count": 20},
+        {"key": "emotion", "value": "rare", "count": 2},
+        {"key": "topics", "value": "cats", "count": 20},
+    ]
+    rows = [
+        {
+            "id": str(i),
+            "image": f"/image/{i}",
+            "width": 520,
+            "height": 528,
+            "facets": {"topics": ["cats" if i % 2 else "dogs"]},
+        }
+        for i in range(1, 41)
+    ]
+
+    def serve(route):
+        url = urlsplit(route.request.url)
+        path = url.path
+        if path == "/":
+            return route.fulfill(path=WEB / "index.html")
+        if path.startswith("/ui/"):
+            return route.fulfill(path=WEB / path[1:])
+        if path.startswith("/image/"):
+            return route.fulfill(path=WEB / "ui/six-seven.webp")
+        if path == "/api/account":
+            return route.fulfill(
+                json={"user": None, "favorites": [], "achievements": []}
+            )
+        if path == "/api/info":
+            return route.fulfill(
+                json={"scope": "mock", "count": 40, "tag_options": options}
+            )
+        if path == "/api/search":
+            params = parse_qs(url.query)
+            searches.append(params["q"][0])
+            results = rows if searches[-1] == "first" else rows[::-1]
+            if params.get("emotion") == ["joy"]:
+                results = results[:20]
+            elif params.get("emotion") == ["rare"]:
+                results = [rows[1], rows[3]]
+            return route.fulfill(json={"items": results})
+        if path.startswith("/api/meme/"):
+            key = path.split("/")[-1]
+            if key in unavailable:
+                return route.fulfill(status=404, json={})
+            return route.fulfill(json=rows[int(key) - 1])
+        route.abort()
+
+    page.route("**/*", serve)
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(HOME)
+    page.wait_for_selector("#status:not(:empty)")
+    query = page.locator("#query")
+    cards = page.locator(".card")
+    expect(cards).to_have_count(0)
+    assert not searches
+    query.fill("first")
+    query.press("Enter")
+    expect(cards).to_have_count(12)
+    page.locator(".mark").first.click()
+    cards.first.click()
+    page.wait_for_selector("#viewer[open]")
+    page.evaluate("""() => {
+        for (let i=0; i<11; i++) document.querySelector('#next').click()
+    }""")
+    expect(page.locator("#like")).to_have_attribute("data-id", "12")
+    page.click("#close")
+    expect(cards.last).to_be_focused()
+    expect(cards.last).to_be_in_viewport()
+
+    page.select_option("#facet-filter", CATS)
+    page.click("#page-next")
+    expect(cards).to_have_count(8)
+    query.fill("unfinished")
+    page.click("#favorites")
+    expect(cards).to_have_count(1)
+    page.click("#back")
+    expect(cards).to_have_count(8)
+    expect(query).to_have_value("unfinished")
+    assert searches == ["first"]
+
+    page.select_option("#emotion-filter", "joy")
+    expect(cards).to_have_count(10)
+    page.locator(".modes label").nth(1).click()
+    expect(cards).to_have_count(10)
+    expect(query).to_have_value("unfinished")
+    assert searches == ["first"] * 3
+    page.select_option("#emotion-filter", "rare")
+    expect(page.locator("#empty")).to_be_visible()
+    expect(page.locator("#facet-filter")).to_have_value(CATS)
+    page.click("#empty button")
+    expect(cards).to_have_count(2)
+    page.select_option("#emotion-filter", "")
+    query.fill("second")
+    query.press("Enter")
+    expect(page.locator(".mark").first).to_have_attribute("data-id", "40")
+    assert "unfinished" not in searches
+
+    page.goto(HOME + "?meme=1#saved")
+    page.click("#like")
+    page.click("#close")
+    expect(page.locator("#empty")).to_be_visible()
+    expect(cards).to_have_count(0)
+    page.click("#toast button")
+    expect(cards).to_have_count(1)
+    unavailable.add("1")
+    page.reload()
+    expect(page.locator("#empty")).to_be_visible()
+    expect(cards).to_have_count(0)
+
+    unavailable.clear()
+    page.evaluate(
+        """ids => localStorage.setItem('memdex:saved:mock', JSON.stringify(ids))""",
+        [row["id"] for row in rows[:13]],
+    )
+    page.reload()
+    expect(cards).to_have_count(12)
+    cards.last.click()
+    page.click("#like")
+    page.click("#next")
+    expect(page.locator("#like")).to_have_attribute("data-id", "13")
+    page.click("#close")
+    expect(cards).to_have_count(12)
+    expect(cards.last).to_be_focused()
+    expect(page.locator(".mark").last).to_have_attribute("data-id", "13")
+    assert not errors, errors
+
+
+if __name__ == "__main__":
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        for width in (390, 1280):
+            context = browser.new_context(
+                viewport={"width": width, "height": 760},
+                has_touch=width < 500,
+                is_mobile=width < 500,
+                service_workers="block",
+            )
+            check(context.new_page())
+            print(f"Search navigation and favourites at {width}px OK")
+            context.close()
+        browser.close()

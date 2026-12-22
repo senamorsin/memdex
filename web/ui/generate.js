@@ -5,12 +5,15 @@ const params = new URLSearchParams(location.search)
 const sourceId = params.get('id')
 const description = $('#prompt'), caption = $('#caption'), canvas = $('#canvas')
 const topic = $('#topic')
+const pose = $('#pose'), poseFromPhoto = $('#pose-from-photo')
 const forms = {manual:{prompt:'', caption:''}, idea:{prompt:'', caption:''}}
 const styleNames = {
  comic:'Комикс', photo:'Фотореализм', lowres:'Низкое качество', pixel:'Пиксельная графика',
  clay:'Пластилин', watercolor:'Акварель', cutout:'Аппликация', engraving:'Гравюра', retro:'Ретро'
 }
 let local = false, assisted = false, draftTopic = '', drafting = false
+// Keep the generated version separate from the user's editable fields.
+let lastIdea, browsingDraftHistory = false
 let reference = '', preparingImage = false
 let source, background, selected, statusData, user
 let sending = false, refreshing = false, pollTimer, retry, version = 0
@@ -35,10 +38,14 @@ function setMode(mode) {
  const toIdea = mode === 'idea'
  // Keep a user's handwritten copy safe while they try a generated draft.
  if (assisted !== toIdea) {
-  forms[assisted ? 'idea' : 'manual'] = {prompt:description.value, caption:caption.value}
+  forms[assisted ? 'idea' : 'manual'] = {
+   prompt:description.value, caption:caption.value, pose:pose.value, fromPhoto:poseFromPhoto.checked
+  }
   const form = forms[toIdea ? 'idea' : 'manual']
   description.value = form.prompt
   caption.value = form.caption
+  pose.value = form.pose || ''
+  poseFromPhoto.checked = !!form.fromPhoto
  }
  assisted = toIdea
  local = mode === 'local'
@@ -46,21 +53,21 @@ function setMode(mode) {
  else params.set('mode', mode)
  history.replaceState(null, '', '/generate' + (params.size ? '?' + params : ''))
  $('input[name="mode"][value="' + mode + '"]').checked = true
- $('#ai-fields').hidden = $('#ai-actions').hidden = $('#model').hidden = local
+ $('#ai-fields').hidden = $('#ai-actions').hidden = local
  $('#idea-fields').hidden = !assisted
  $('#local-fields').hidden = $('#local-actions').hidden = !local
  $('#format').hidden = local && !$('[value="auto"]').checked
- $('#art p').textContent = local ? 'Выберите файл или найдите мем в каталоге.'
-  : assisted ? 'Назовите тему, а мы придумаем сцену и надпись. Перед генерацией всё можно изменить.'
-  : 'Опишите картинку, выберите стиль и добавьте надпись.'
  captionChanged()
  updateControls()
  preview()
+ if (assisted && drafting) showGame()
 }
 for (const input of document.querySelectorAll('[name="mode"]')) {
  input.onchange = () => setMode(input.value)
  input.onclick = event => {
-  if (event.detail && input.value === 'idea' && !drafting) requestAnimationFrame(() => topic.focus())
+  if (event.detail && input.value === 'idea' && !drafting) {
+   requestAnimationFrame(() => { if (assisted && !drafting) topic.focus() })
+  }
  }
 }
 function showStyleOptions() {
@@ -92,15 +99,39 @@ function pending() {
  return ['queued','running'].includes(statusData?.job?.state)
 }
 
+function gameFocused() {
+ if (!$('#runner').contains(document.activeElement)) return false
+ const box = $('#runner-play').getBoundingClientRect()
+ return box.top < innerHeight && box.bottom > 0
+}
+
+function reveal(...targets) {
+ const target = targets.find(el => el.offsetHeight <= innerHeight) || targets.at(-1)
+ target.scrollIntoView({block:'nearest'})
+}
+
+function showGame() {
+ const play = $('#runner-play')
+ if (!play.getClientRects().length) return
+ // Dismiss the on-screen keyboard and let Space work immediately after Enter.
+ play.focus({preventScroll:true})
+ reveal($('#waiting'), $('#runner'), play)
+}
+
 function preview() {
  let view = source ? 'source' : 'art'
+ const waitingForIdea = assisted && drafting
+ const waiting = pending() || waitingForIdea
+ const showResult = selected && (!waitingForIdea || browsingDraftHistory)
  if (local) {
   if (background) view = 'canvas'
- } else if ((pending() && !selected) || sending) {
+ } else if (sending || (waiting && !showResult)) {
   const job = statusData?.job
   view = 'waiting'
-  $('#waiting h2').textContent = sending ? 'Отправляем задание…'
+  const message = sending ? 'Отправляем задание…'
+   : waitingForIdea ? 'Придумываем мем…'
    : job.state === 'queued' ? 'В очереди · впереди ' + job.ahead : 'Рисуем мем…'
+  if ($('#waiting h2').textContent !== message) $('#waiting h2').textContent = message
  } else if (selected) {
   view = 'result'
   const img = $('#result img'), insert = $('#insert')
@@ -112,6 +143,7 @@ function preview() {
     const style = styleNames[selected?.style]
     $('#result p').textContent = (style ? style + ' · ' : '') + 'Мем создан нейросетью. Доступен 24 часа.'
     $('.result-links').hidden = false
+    if (document.activeElement === $('#result p')) reveal($('#result'), img)
    }
    img.onerror = () => {
     $('#result p').textContent = 'Картинка недоступна. Проверьте подключение и срок хранения.'
@@ -124,9 +156,20 @@ function preview() {
   }
  }
  for (const id of ['source','art','canvas','waiting','result']) $('#' + id).hidden = view !== id
+ $('#model').hidden = local || (waitingForIdea && view === 'waiting')
+ $('#back-to-job').hidden = view !== 'result' || !waiting
+ $('#back-to-job').textContent = waitingForIdea ? 'Вернуться к игре' : 'К текущей генерации'
+ // Overlapping image and draft requests belong to the same uninterrupted run.
+ window.memdexRunner?.sync(pending() || drafting, view === 'waiting')
  for (const card of $('#gallery').children) {
   card.setAttribute('aria-pressed', String(view === 'result' && selected.id === card.dataset.id))
  }
+}
+$('#back-to-job').onclick = () => {
+ browsingDraftHistory = false
+ if (!drafting || !assisted) selected = null
+ preview()
+ showGame()
 }
 
 function captionChanged() {
@@ -176,12 +219,17 @@ function portraitNotice() {
  const inputs = needsDraft() ? [] : [description.value, caption.value]
  if (assisted) inputs.push(topic.value)
  const show = inputs.some(text => /(?:^|[^\p{L}\p{N}_])соколов(?:а|у|ым|е)?(?![\p{L}\p{N}_])/iu.test(text))
- const notice = $('#portrait')
- notice.hidden = !show
- if (show) {
-  const text = 'По фамилии «Соколов» добавим ' + (reference ? 'ещё и ' : '') + 'фото Евгения Соколова из ВШЭ.'
-  if (notice.textContent !== text) notice.textContent = text
- }
+ $('#portrait').hidden = !show
+ $('#pose-options').hidden = !show || needsDraft()
+ $('#pose-toggle').hidden = !reference
+ $('#pose-text').hidden = !!reference && poseFromPhoto.checked
+}
+poseFromPhoto.onchange = portraitNotice
+function poseOptions() {
+ if ($('#pose-options').hidden || local) return {}
+ if (reference && poseFromPhoto.checked) return {pose_from_reference:true}
+ const text = pose.value.trim().replace(/\s+/g, ' ')
+ return text ? {pose:text} : {}
 }
 
 function postOptions(payload) {
@@ -194,6 +242,12 @@ function postOptions(payload) {
 topic.oninput = () => {
  $('#idea-error').textContent = ''
  updateControls()
+}
+for (const message of [$('#idea-note'), $('#idea-error'), $('#result p'), $('#issue')]) {
+ message.onkeydown = event => {
+  // Keep the feedback in view if the player is still pressing Space.
+  if (event.code === 'Space') event.preventDefault()
+ }
 }
 topic.onkeydown = event => {
  if (event.key === 'Enter' && !event.isComposing) {
@@ -208,20 +262,32 @@ for (const button of $('#suggestions').children) button.onclick = () => {
 }
 $('#draft').onclick = async () => {
  const input = topic.value.trim(), owner = user.id
+ browsingDraftHistory = false
  drafting = true
  $('#idea-error').textContent = ''
  updateControls()
+ preview()
+ showGame()
  try {
+  const previous = draftTopic === input ? lastIdea : undefined
   const data = await request('/api/generation/idea', {
-   ...postOptions({topic:input}), signal:AbortSignal.timeout(50000)
+   ...postOptions({topic:input, previous}), signal:AbortSignal.timeout(50000)
   })
   if (owner !== user?.id || topic.value.trim() !== input) return
   if (typeof data.prompt !== 'string' || typeof data.caption !== 'string' ||
       data.prompt.length > description.maxLength || data.caption.length > caption.maxLength) {
    throw new Error('Не удалось составить черновик. Попробуйте ещё раз.')
   }
+  if (draftTopic !== input) {
+   forms.idea = {}
+   if (assisted) {
+    pose.value = ''
+    poseFromPhoto.checked = false
+   }
+  }
   draftTopic = input
-  forms.idea = {prompt:data.prompt, caption:data.caption}
+  lastIdea = {prompt:data.prompt, caption:data.caption}
+  Object.assign(forms.idea, lastIdea)
   if (assisted) {
    description.value = data.prompt
    caption.value = data.caption
@@ -231,8 +297,19 @@ $('#draft').onclick = async () => {
   $('#idea-error').textContent = error.message
   if (error.status === 401 || error.status === 403 || error.status === 409) await refresh()
  } finally {
+  const inGame = assisted && gameFocused()
   drafting = false
   updateControls()
+  preview()
+  if (inGame && pending()) {
+   // The draft form expands above the game while the picture is still rendering.
+   showGame()
+  } else if (inGame) {
+   // A late jump must land on a message, never on a button that starts a request.
+   const feedback = $('#idea-error').textContent ? $('#idea-error') : $('#idea-note')
+   feedback.focus({preventScroll:true})
+   $('#idea-fields').scrollIntoView({block:'nearest'})
+  }
  }
 }
 
@@ -262,6 +339,7 @@ async function prepareReference(file) {
 }
 function setReference(bytes, name) {
  reference = bytes
+ if (!reference) poseFromPhoto.checked = forms.manual.fromPhoto = forms.idea.fromPhoto = false
  $('#attachment').hidden = !reference
  $('#attachment strong').textContent = name
  $('#attach span').textContent = reference ? 'Заменить фото' : 'Добавить фото'
@@ -285,8 +363,8 @@ $('#reference').onchange = async event => {
  try {
   setReference(await prepareReference(file), file.name)
  } catch (error) {
-  setReference('', '')
-  $('#reference-message').textContent = error.name === 'Error' ? error.message : 'Не удалось прочитать картинку.'
+  const reason = error.name === 'Error' ? error.message : 'Не удалось прочитать картинку.'
+  $('#reference-message').textContent = reference ? reason + ' Оставили прежнее фото.' : reason
  } finally {
   preparingImage = false
   updateControls()
@@ -300,6 +378,14 @@ function updateControls() {
  const canGenerate = unlimited || (user && data?.remaining > 0)
  const active = sending || pending()
  const needsIdea = needsDraft()
+ const drafted = assisted && !drafting && !needsIdea && !$('#idea-error').textContent
+ $('#studio').toggleAttribute('data-drafting', assisted && drafting)
+ $('#studio').toggleAttribute('data-drafted', drafted)
+ $('#art h2').textContent = drafted ? 'Идея готова!' : 'Здесь появится мем'
+ $('#art p').textContent = local ? 'Выберите файл или найдите мем в каталоге.'
+  : drafted ? 'Проверьте сцену и надпись, выберите стиль и нажмите «Сгенерировать».'
+  : assisted ? 'Назовите тему, а мы придумаем сцену и надпись. Перед генерацией всё можно изменить.'
+  : 'Опишите картинку, выберите стиль и добавьте надпись.'
  $('#scene label').hidden = description.hidden = $('#caption-fields').hidden = $('#styles').hidden = needsIdea
  $('#source-note').hidden = assisted
  $('#privacy').hidden = needsIdea
@@ -307,10 +393,11 @@ function updateControls() {
  $('#attach').disabled = $('#remove-reference').disabled = preparingImage || sending
  topic.readOnly = drafting
  description.readOnly = caption.readOnly = assisted && drafting
+ $('#pose-options').disabled = sending || (assisted && drafting)
  $('#draft').disabled = !!(drafting || !canGenerate || !topic.value.trim() || caption.disabled || refreshing || sending)
  $('#draft span').textContent = drafting ? 'Думаем…' : needsIdea ? 'Придумать' : 'Ещё вариант'
- const note = drafting ? 'Подбираем сцену и надпись…'
-  : needsIdea ? 'Нейросеть предложит сцену и надпись. Не вводите личные данные.'
+ const note = drafting ? 'Придумываем шутку и сцену. Обычно это занимает 15–25 секунд.'
+  : needsIdea ? 'Нейросеть придумает абсурдный мем на вашу тему. Не вводите личные данные.'
   : 'Черновик готов. Его можно отредактировать.'
  if ($('#idea-note').textContent !== note) $('#idea-note').textContent = note
  portraitNotice()
@@ -356,6 +443,7 @@ function gallery(results) {
   time.textContent = date.toLocaleString('ru-RU', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'})
   card.append(image, time)
   card.onclick = () => {
+   browsingDraftHistory = drafting
    selected = item
    if (local) setMode('generate')
    else preview()
@@ -412,11 +500,19 @@ async function refresh(account = true) {
  } catch (error) {
   if (ticket !== version) return
   $('#issue').textContent = error.message
+  if (pending() && (!error.status || error.status >= 500)) {
+   pollTimer = setTimeout(() => refresh(false), 5000)
+  }
  } finally {
   if (ticket === version) {
+   const finishedGame = !pending() && !(assisted && drafting) && gameFocused()
    refreshing = false
    updateControls()
    preview()
+   if (finishedGame) {
+    const feedback = selected ? $('#result p') : $('#issue')
+    feedback.focus()
+   }
   }
  }
 }
@@ -431,6 +527,7 @@ $('#generate').onclick = async () => {
   style, source_id:source ? source.id || sourceId : null,
   ...(assisted && {topic:draftTopic}),
   ...(reference && {reference}),
+  ...poseOptions(),
   ...(style === 'lowres' && {lowres_strength:$('#lowres-strength').valueAsNumber}),
   ...(style === 'custom' && {custom_style:$('#custom-style').value.trim()})
  })
@@ -439,6 +536,7 @@ $('#generate').onclick = async () => {
  if (!retry || retry.body !== body || retry.user !== user.id) retry = {body, user:user.id, key:makeKey()}
  const ticket = ++version
  sending = true
+ let submitted = false
  $('#issue').textContent = ''
  updateControls()
  preview()
@@ -449,7 +547,7 @@ $('#generate').onclick = async () => {
   retry = null
   selected = null
   applyState(data)
-  if (!local) $('#preview').scrollIntoView({block:'nearest'})
+  submitted = true
  } catch (error) {
   if (ticket !== version) return
   if (error.status >= 400 && error.status < 500) retry = null
@@ -459,6 +557,10 @@ $('#generate').onclick = async () => {
   sending = false
   updateControls()
   preview()
+  if (submitted && !local && document.activeElement === document.body) {
+   if (pending()) showGame()
+   else $('#preview').scrollIntoView({block:'nearest'})
+  }
  }
 }
 window.addEventListener('storage', event => {

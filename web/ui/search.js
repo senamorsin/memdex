@@ -1,7 +1,6 @@
 'use strict'
 const $ = selector => document.querySelector(selector)
 const grid = $('main section'), dlg = $('#viewer'), input = $('#query')
-const welcome = $('#welcome')
 const account = window.memdexAccount
 let libraryOwner = null, typedResults = [], pendingSave = Promise.resolve()
 const importSaved = document.createElement('button')
@@ -10,7 +9,7 @@ importSaved.type = 'button'
 importSaved.hidden = true
 $('#clear-recent').before(importSaved)
 const photoPick = $('#photo-pick'), photoFile = $('#photo-file'), photoClear = $('#photo-clear')
-const modes = [...document.querySelectorAll('input[name=mode]')], note = $('.toolbar small'), suggestions = [...document.querySelectorAll('.intro nav button')]
+const modes = [...document.querySelectorAll('input[name=mode]')], note = $('.toolbar small'), suggestions = [...document.querySelectorAll('.intro nav [data-example]')]
 let info, seq = 0, items = [], current = 0, saved = [], storageKey, controller
 let loaded = 12, showingSaved = false, showingRecent = false, recent = [], recentKey
 const resultCount = 100, pageSize = 12
@@ -19,7 +18,7 @@ const tagId = (key, value) => JSON.stringify([key, value])
 const publicCounts = new Map()
 let searchResults = [], resultPage = 0, filteredResults = [], searchKey = '', similar = ''
 let fastResults = false
-let activeTag = null, total = 0, viewURL, libraryDirty = false
+let activeTag = null, total = 0, viewURL, libraryDirty = false, libraryIds = []
 let photo = null, photoId = ''
 const emotion = $('#emotion-filter'), filter = $('#facet-filter')
 const facetNames = { emotion: 'Эмоция', topics: 'Тема', format: 'Объём текста', audience: 'Аудитория', templates: 'Шаблон', mood: 'Настроение' }
@@ -50,10 +49,27 @@ const templateTitles = new Map([
 ])
 const tagTitle = (key, value) => (key === 'templates' && templateTitles.get(value)) || value
 const prompts = {
- meaning: ['О чём шутка?', 'снова не выспался', 'сдача лаб', 'дедлайн завтра', 'пришла зарплата'],
- image: ['Опишите, что на картинке', 'кот в шоке', 'собака за столом', 'два кота на диване', 'утка спит'],
- text: ['Слова с мема', 'как высыпаться', 'не будите во мне зверя', 'я не могу слушать', 'всё хорошо']
+ meaning: ['О чём шутка?', 'снова не выспался', 'сдача лаб', 'дедлайн завтра', 'пришла зарплата',
+  'пятница вечером', 'хочу в отпуск', 'забыл пароль', 'я в понедельник', 'план провалился', 'первая пара', 'ночной дожор', 'жду выходных'],
+ image: ['Что на картинке?', 'кот в шоке', 'собака за столом', 'два кота на диване', 'утка спит',
+  'пёс в очках', 'кот в коробке', 'ёжик в лесу', 'хомяк ест', 'злой гусь', 'енот и пицца', 'кот за ноутбуком', 'грустный пингвин'],
+ text: ['Слова с мема', 'как высыпаться', 'я устал', 'где деньги', 'всё хорошо',
+  'это фиаско', 'мои полномочия всё', 'я в моменте', 'просто так', 'ты кто такой', 'жизнь удалась', 'спокойной ночи', 'я не понял']
 }
+let currentExamples
+function showExamples(kind, shuffle = false) {
+ const choices = prompts[kind].slice(1).filter(text => !shuffle || !suggestions.some(b => b.textContent === text))
+ for (const button of suggestions) {
+  const index = Math.floor(Math.random() * choices.length)
+  button.textContent = choices.splice(index, 1)[0]
+ }
+ currentExamples = kind
+}
+$('#shuffle').onclick = () => {
+ showExamples(currentExamples, true)
+ refreshInput()
+}
+showExamples('meaning')
 let route = 'meaning', searchMode = 'auto', pendingOrigin = 'navigation'
 
 function setMode(requested) {
@@ -75,7 +91,7 @@ function setMode(requested) {
  searchMode = backend
  for (const radio of modes) radio.checked = radio.value === kind
  input.placeholder = prompts[kind][0]
- suggestions.forEach((b, i) => { b.textContent = prompts[kind][i + 1] })
+ if (currentExamples !== kind) showExamples(kind)
 }
 
 // Store only opaque IDs. Refetch public details before showing a saved or recent meme.
@@ -104,8 +120,6 @@ function syncSaved() {
  const guest = libraryOwner && showingSaved ? guestFavorites() : []
  importSaved.hidden = !guest.length
  importSaved.textContent = 'Скопировать из гостевого избранного · ' + guest.length
- $('#favorites b').textContent = saved.length
- $('#favorites b').hidden = saved.length === 0
  for (const b of document.querySelectorAll('.mark,#like')) {
   const on = saved.includes(b.dataset.id)
   b.setAttribute('aria-pressed', on)
@@ -225,7 +239,9 @@ window.addEventListener('storage', e => {
  }
 })
 async function loadLibrary(limit, signal, reset = false, detailTicket = null) {
- const ids = showingSaved ? saved : recent
+ // Keep the grid order while the viewer is open, including not-yet-loaded pages.
+ if (reset) libraryIds = [...(showingSaved ? saved : recent)]
+ const ids = libraryIds
  const start = reset ? 0 : loaded
  let rows = reset ? [] : [...items]
  const aliases = new Map()
@@ -250,16 +266,25 @@ async function loadLibrary(limit, signal, reset = false, detailTicket = null) {
  if (aliases.size) {
   const resolved = [...new Set(ids.map(id => aliases.get(id) || id))]
   loaded = new Set(ids.slice(0, loaded).map(id => aliases.get(id) || id)).size
-  if (showingSaved) saved = resolved
-  else recent = resolved
-  if (!showingSaved || !libraryOwner) writeIds(showingSaved ? storageKey : recentKey, resolved)
+  libraryIds = resolved
+  if (!libraryDirty) {
+   if (showingSaved) saved = [...resolved]
+   else recent = [...resolved]
+   if (!showingSaved || !libraryOwner) writeIds(showingSaved ? storageKey : recentKey, resolved)
+  }
  }
- const size = (showingSaved ? saved : recent).length
+ const size = libraryIds.length
  rows = [...new Map(rows.map(row => [row.id, row])).values()]
  total = rows.length + Math.max(0, size - loaded)
  $('#more').hidden = loaded >= size
  $('#clear-recent').hidden = !showingRecent || !size
- if (!size) {
+ if (loaded >= size && !rows.length) {
+  note.textContent = ''
+  $('#back').hidden = true
+  if (size) {
+   empty('Мемы больше недоступны', 'Попробуйте найти другие мемы в коллекции.', 'К поиску', returnToSearch)
+   return
+  }
   const title = showingSaved ? 'Здесь будут избранные мемы' : 'Здесь будут недавние мемы'
   const hint = showingSaved ? 'Нажмите на сердце рядом с мемом, чтобы сохранить его ' + (libraryOwner ? 'в аккаунте.' : 'в этом браузере.') : 'Откройте мем, чтобы он появился в недавних на этом устройстве.'
   empty(title, hint, 'К поиску', returnToSearch)
@@ -286,11 +311,21 @@ function endDetail() {
  if (dlg.open) dlg.close()
  $('.image img').removeAttribute('src')
 }
+function focusCard(index) {
+ const card = grid.querySelectorAll('.card')[index]
+ card?.focus({preventScroll:true})
+ card?.scrollIntoView({block:'nearest'})
+}
+function returnToGrid() {
+ endDetail()
+ if (libraryDirty) restore('navigation', window.scrollY, items[current]?.id)
+ else focusCard(current)
+}
 function closeDetail() {
  if (history.state?.detail) history.back()
  else {
   history.replaceState(history.state, '', viewURL)
-  endDetail()
+  returnToGrid()
  }
 }
 function setPage(url, page) {
@@ -316,7 +351,7 @@ async function show(i, directId = null) {
    const index = (resultPage * pageSize + i + total) % total
    if (showingSaved || showingRecent) {
     // The grid loads favourites progressively. Advance across its last loaded card.
-    while (index >= items.length && loaded < (showingSaved ? saved : recent).length) {
+    while (index >= items.length && loaded < libraryIds.length) {
      await loadLibrary(Math.max(loaded + pageSize, index + 1), signal, false, ticket)
      if (ticket !== detailSeq) return
     }
@@ -346,7 +381,6 @@ async function show(i, directId = null) {
   }
   if (unavailable && row) {
    const keep = item => item.id !== row.id
-   info.examples = info.examples.filter(keep)
    searchResults = searchResults.filter(keep)
    if (filteredResults.length) renderPage()
    else {
@@ -355,7 +389,9 @@ async function show(i, directId = null) {
    }
   }
   if (dlg.open || directId) closeDetail()
-  note.textContent = unavailable ? 'Мем больше недоступен' : 'Не удалось загрузить мем'
+  const message = unavailable ? 'Мем больше недоступен' : 'Не удалось загрузить мем'
+  if (document.body.classList.contains('home')) window.memdexToast?.(message)
+  else note.textContent = message
   return
  }
  if (ticket !== detailSeq || signal.aborted) return
@@ -445,7 +481,7 @@ document.addEventListener('visibilitychange', () => {
  if (!document.hidden && dlg.open && targetIndex === null) show(current, $('#like').dataset.id)
 })
 document.addEventListener('keydown', e => {
- if (welcome.open || $('dialog[open]:not(#viewer)')) return
+ if ($('dialog[open]:not(#viewer)')) return
  if (dlg.open) {
   if (e.key === 'ArrowLeft' && !$('#prev').hidden) stepDetail(-1)
   if (e.key === 'ArrowRight' && !$('#next').hidden) stepDetail(1)
@@ -581,12 +617,14 @@ function tagCount(tag) {
 function setTags(options, local) {
  $('#filters label').textContent = local ? 'Среди найденных' : 'По всей коллекции'
  filter.replaceChildren(new Option('Все теги', ''))
+ const selected = selectedTag()
  const labels = new Set([...emotion.options].map(t => t.value))
  for (const [key, name] of Object.entries(facetNames)) {
   if (key === 'emotion') continue
   const group = document.createElement('optgroup')
   group.label = name
-  const tags = options.filter(t => t.key === key && t.count >= minGroupSize)
+  const tags = options.filter(t => t.key === key && (t.count >= minGroupSize ||
+   (local && tagId(key, t.value) === selected)))
   tags.sort((a,b) => key === 'format' ? formatOrder.indexOf(a.value) - formatOrder.indexOf(b.value) :
    tagTitle(key,a.value).localeCompare(tagTitle(key,b.value), 'ru'))
   for (const t of tags) {
@@ -595,7 +633,7 @@ function setTags(options, local) {
   }
   if (group.childElementCount) filter.append(group)
  }
- if (viewURL.searchParams.has('tag') && [...filter.options].some(o => o.value === selectedTag())) filter.value = selectedTag()
+ if (viewURL.searchParams.has('tag') && [...filter.options].some(o => o.value === selected)) filter.value = selected
  $('#filters').hidden = filter.options.length === 1
 }
 function updateFilters() {
@@ -605,7 +643,13 @@ function updateFilters() {
   if (!tags.has(id)) tags.set(id, {...tag, count: 0})
   tags.get(id).count++
  }
- setTags([...tags.values()].filter(t => t.count < searchResults.length || tagId(t.key, t.value) === selectedTag()), true)
+ // Changing the emotion can leave zero or one matching cards. Keep the chosen tag removable.
+ const selected = selectedTag()
+ if (viewURL.searchParams.has('tag') && !tags.has(selected)) {
+  const tag = info.tag_options?.find(t => tagId(t.key, t.value) === selected)
+  if (tag) tags.set(selected, {key:tag.key, value:tag.value, count:0})
+ }
+ setTags([...tags.values()].filter(t => t.count < searchResults.length || tagId(t.key, t.value) === selected), true)
 }
 function renderPage() {
  filteredResults = searchResults
@@ -657,8 +701,8 @@ async function tagGallery(options, signal) {
  }
  if (!activeTag) {
   resultPage = 0
-  total = info.examples.length
-  render(info.examples)
+  total = 0
+  render([])
   return
  }
  const page = Math.max(0, Math.min(resultPage, Math.ceil(tagCount(activeTag) / pageSize) - 1))
@@ -689,7 +733,7 @@ filter.onchange = () => {
 }
 emotion.onchange = () => {
  const url = new URL(viewURL)
- if (activeTag?.emotion_counts) url.searchParams.delete('page')
+ if (activeTag?.emotion_counts || url.searchParams.has('q') || similar || photoId) url.searchParams.delete('page')
  else resetTags(url)
  if (emotion.value) url.searchParams.set('emotion', emotion.value)
  else url.searchParams.delete('emotion')
@@ -762,6 +806,12 @@ function findSimilar(id) {
 function returnToSearch() {
  if (history.state?.steps) history.go(-history.state.steps)
  else navigate(new URL($('#back').href))
+}
+$('#home-link').onclick = e => {
+ if (!plainClick(e) || !info) return
+ e.preventDefault()
+ if (!document.body.classList.contains('home')) navigate(new URL('/', location.origin))
+ input.focus()
 }
 for (const link of [$('#favorites'), $('#recent')]) {
  link.onclick = e => {
@@ -874,7 +924,12 @@ async function search(q, origin, signal) {
  updateFilters()
  renderPage()
  if (total) return
- if (emotion.value) {
+ if (filter.value) {
+  empty('С этим тегом ничего не нашлось', 'Попробуйте убрать фильтр.', 'Все теги', () => {
+   filter.value = ''
+   filter.onchange()
+  })
+ } else if (emotion.value) {
   empty('С этой эмоцией ничего не нашлось', 'Попробуйте убрать фильтр.', 'Все эмоции', () => {
    emotion.value = ''
    emotion.onchange()
@@ -895,16 +950,20 @@ async function search(q, origin, signal) {
   })
  }
 }
-function restorePosition(top, ticket) {
+function restorePosition(top, ticket, focusId) {
  if (top == null) return
  // The masonry layout measures cards in ResizeObserver after rendering.
  requestAnimationFrame(() => requestAnimationFrame(() => {
   if (ticket !== seq) return
-  if (top === 'toolbar') $('.toolbar').scrollIntoView({block:'start'})
-  else window.scrollTo(0, top)
+  if (focusId && items.length) {
+   const index = items.findIndex(row => row.id === focusId)
+   focusCard(index < 0 ? Math.min(current, items.length - 1) : index)
+  } else if (top !== 'toolbar') window.scrollTo(0, top)
+  else if (document.body.classList.contains('home')) window.scrollTo(0, 0)
+  else $('.toolbar').scrollIntoView({block:'start'})
  }))
 }
-async function restore(origin = 'navigation', top = null) {
+async function restore(origin = 'navigation', top = null, focusId = null) {
  if (!info) { pendingOrigin = origin; return }
  const ticket = ++seq
  controller?.abort()
@@ -912,6 +971,8 @@ async function restore(origin = 'navigation', top = null) {
  const signal = controller.signal, url = new URL(location.href)
  const id = url.searchParams.get('meme')
  url.searchParams.delete('meme')
+ const sameSearch = viewURL?.search === url.search
+ const wasLibrary = showingSaved || showingRecent
  viewURL = url
  const q = (url.searchParams.get('q') || '').trim().slice(0,512)
  setMode(url.searchParams.get('mode'))
@@ -927,6 +988,7 @@ async function restore(origin = 'navigation', top = null) {
  filteredResults = []
  activeTag = null
  libraryDirty = false
+ libraryIds = []
  resultPage = library ? 0 : Math.max(0, (parseInt(url.searchParams.get('page'), 10) || 1) - 1)
  for (const [selector, active] of [['#favorites', showingSaved], ['#recent', showingRecent]]) {
   if (active) $(selector).setAttribute('aria-current','page')
@@ -936,19 +998,21 @@ async function restore(origin = 'navigation', top = null) {
  const choice = url.searchParams.get('emotion') || (url.searchParams.get('kind') === 'emotion' ? url.searchParams.get('tag') : '')
  const tag = !library && !hasQuery && options.find(t => tagId(t.key, t.value) === selectedTag())
  setEmotions(library ? [] : options, choice, tag?.emotion_counts)
- document.body.className = showingSaved ? 'saved' : showingRecent ? 'recent' : hasQuery || emotion.value || url.searchParams.has('tag') ? 'results' : ''
+ document.body.className = showingSaved ? 'saved' : showingRecent ? 'recent' : hasQuery || emotion.value || tag ? 'results' : 'home'
+ if (library) $('#home-link').removeAttribute('aria-current')
+ else $('#home-link').setAttribute('aria-current', 'page')
  $('#back').href = history.state?.backTo || (library ? url.pathname + url.search : '/')
  $('.intro').hidden = library
  $('#back').hidden = !library && !similar
- $('#create-meme').hidden = !!info.test_instance || library || !!similar
  $('#fallback').hidden = true
  $('#empty').hidden = $('#more').hidden = $('#filters').hidden = $('#pagination').hidden = $('#clear-recent').hidden = true
- input.value = q
+ // Preserve an unfinished query in the hidden input while visiting the library.
+ if (!sameSearch || !(library || wasLibrary)) input.value = q
  refreshInput()
- $('.toolbar h2').textContent = showingSaved ? 'Избранное' : showingRecent ? 'Недавние' : similar || photoId ? 'Похожие мемы' : q ? 'Результаты' : 'Подборка'
+ $('.toolbar h2').textContent = showingSaved ? 'Избранное' : showingRecent ? 'Недавние' : similar || photoId ? 'Похожие мемы' : q ? 'Результаты' : 'По тегу'
  render([])
  grid.setAttribute('aria-busy', 'true')
- note.textContent = library ? 'Загружаем…' : hasQuery ? 'Ищем…' : ''
+ note.textContent = library ? 'Загружаем…' : hasQuery || tag || emotion.value ? 'Ищем…' : ''
  const slow = setTimeout(() => {
   if (ticket === seq && hasQuery && !library) note.textContent = 'Сравниваем мемы…'
  }, 1300)
@@ -961,7 +1025,7 @@ async function restore(origin = 'navigation', top = null) {
   else if (hasQuery) await search(q, origin, signal)
   else await tagGallery(options, signal)
   if (ticket !== seq) return
-  restorePosition(top, ticket)
+  restorePosition(top, ticket, focusId)
   if (validId(id)) await show(items.findIndex(r => r.id === id), id)
  } catch (error) {
   if (ticket !== seq || error.name === 'AbortError') return
@@ -998,29 +1062,25 @@ for (const radio of modes) radio.onchange = () => {
  if (!radio.checked || !info) return
  const draft = input.value
  route = radio.value
- if (photoId || new URLSearchParams(location.search).has('q')) go(draft.trim(), 'switch')
+ // A mode change may repeat the last submitted query, never submit a draft.
+ if (photoId) go('', 'switch')
  else {
   const url = new URL(viewURL)
   if (route === 'meaning') url.searchParams.delete('mode')
   else url.searchParams.set('mode', route)
-  navigate(url, 'switch', true)
-  input.value = draft
-  refreshInput()
+  const submitted = url.searchParams.has('q')
+  if (submitted) url.searchParams.delete('page')
+  navigate(url, submitted ? 'switch' : 'navigation', !submitted)
  }
+ input.value = draft
+ refreshInput()
 }
 window.addEventListener('popstate', () => {
  if (!info) return
  if (dlg.open && location.href === dialogOrigin) {
   // Closing a viewer opened on another page keeps the last viewed card visible.
-  endDetail()
-  const changed = viewURL.href !== dialogOrigin
   history.replaceState({...history.state, loaded}, '', viewURL)
-  if (libraryDirty) restore('navigation', history.state?.top)
-  else {
-   const card = grid.querySelectorAll('.card')[current]
-   card?.focus({preventScroll:true})
-   if (changed || showingSaved || showingRecent) card?.scrollIntoView({block:'nearest'})
-  }
+  returnToGrid()
   return
  }
  if (dlg.open) endDetail()
@@ -1030,38 +1090,21 @@ window.addEventListener('popstate', () => {
 async function start() {
  const [metadata, profile] = await Promise.all([get('/api/info'), account?.init()])
  info = metadata
- $('#editor').hidden = $('#edit-meme').hidden = $('#replace-picture').hidden = !!info.test_instance
+ $('#create-meme').hidden = $('#editor').hidden = $('#edit-meme').hidden = $('#replace-picture').hidden = !!info.test_instance
  photoPick.hidden = !info.image_upload
  for (const t of info.tag_options || []) publicCounts.set(tagId(t.key, t.value), t.count)
  storageKey = 'memdex:saved:' + info.scope
  setLibrary(profile || {user:null, favorites:[]})
  loaded = history.state?.loaded || pageSize
- $('#status').textContent = info.count.toLocaleString('ru') + ' мемов'
- $('#status').hidden = false
+ const plural = new Intl.PluralRules('ru').select(info.count)
+ $('#status').textContent = info.count.toLocaleString('ru') + ' ' + ({one:'мем', few:'мема'}[plural] || 'мемов') + ' в коллекции'
  $('#benchmark').hidden = !info.benchmark_available
  setMode(new URLSearchParams(location.search).get('mode'))
  const draft = input.value
  restore(pendingOrigin, history.state?.top || 0)
  if (draft && !location.search) { input.value = draft; refreshInput() }
 }
-function enterSearch() {
- document.documentElement.classList.remove('first-visit')
- start().catch(() => {
-  grid.setAttribute('aria-busy', 'false')
-  empty('Поиск пока недоступен','Попробуйте обновить страницу.','Обновить', () => location.reload())
- })
-}
-
-function firstVisit() {
- const key = 'memdex:welcome:v1'
- try {
-  if (localStorage.getItem(key) === 'seen') return enterSearch()
- } catch {}
- $('#enter-search').onclick = () => welcome.close()
- welcome.onclose = () => {
-  try { localStorage.setItem(key, 'seen') } catch {}
-  enterSearch()
- }
- welcome.showModal()
-}
-firstVisit()
+start().catch(() => {
+ grid.setAttribute('aria-busy', 'false')
+ empty('Поиск пока недоступен','Попробуйте обновить страницу.','Обновить', () => location.reload())
+})
