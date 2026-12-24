@@ -1,16 +1,20 @@
 // Shots with large type in the middle of the film carry their own captions.
 const cues = [
-  [0.42, 3.44, 'Векторизация запроса'],
-  [3.52, 6.91, 'Отправка на сервер'],
-  [6.98, 9.32, 'Распаковка запроса'],
-  [15.74, 17.57, 'Упаковка топ-4'],
-  [17.63, 20.18, 'Доставка результатов'],
-  [20.2, 21.31, 'Распаковка мемов']
+  [0.42, 3.16, 'Векторизация запроса'],
+  [3.81, 7.02, 'Отправка на сервер'],
+  [7.34, 9.46, 'Распаковка запроса'],
+  [16.72, 18.37, 'Упаковка топ-4'],
+  [18.53, 20.95, 'Доставка результатов'],
+  [21.08, 22.38, 'Распаковка мемов']
 ]
+
 export function caption(c, t, font, mobile = false, portraitAspect = 0) {
   const cue = cues.find(([start, end]) => t >= start && t < end)
   if (!cue) return
-  const [start, end, label] = cue
+  const [start, until, label] = cue
+  // On phones the leading pair of photos floats through the caption area.
+  const end = portraitAspect && cue === cues.at(-1) ? 22.05 : until
+  if (t >= end) return
   const progress = (t - start) / (end - start)
   const fade = Math.min(1, (t - start) / 0.21, (end - t) / 0.15)
   const back = t > 15

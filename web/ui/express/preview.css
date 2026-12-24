@@ -60,6 +60,12 @@
 }
 #mdx-replay:has(:checked), #mdx-replay:hover {color:var(--ink)}
 body:has(input[name=mode]:checked:not([value=meaning])) #mdx-replay {display:none}
+@media (min-width:1081px) and (pointer:fine){
+ #mdx-replay{transition:opacity .18s}
+ body:has(input[name=mode]:checked:not([value=meaning])) #mdx-replay{
+  display:flex;opacity:.58;pointer-events:none
+ }
+}
 .intro:has(#mdx-replay) :is(nav,#query-notice) {margin-top:7px}
 @media (max-width:680px) {
  #mdx-replay {font-size:13px;padding-inline:2px}

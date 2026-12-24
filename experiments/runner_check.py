@@ -12,9 +12,10 @@ from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
 
-def check(page):
+def check(page, first_visit=False):
     errors, submissions = [], []
     fail_next_poll = False
+    instant_result = False
     page.on("pageerror", lambda error: errors.append(str(error)))
     state = {"available": True, "unlimited": True, "results": [], "job": None}
     image = io.BytesIO()
@@ -26,7 +27,7 @@ def check(page):
         if path == "/generate":
             route.fulfill(path="web/generate.html")
         elif path.startswith("/ui/"):
-            route.fulfill(path=Path("web/ui") / Path(path).name)
+            route.fulfill(path=Path("web") / path.lstrip("/"))
         elif path == "/api/account":
             route.fulfill(json={"user": {"id": 1, "username": "Проверка"}})
         elif path == "/api/generation":
@@ -36,14 +37,14 @@ def check(page):
                     "id": f"run-{len(submissions)}",
                     "created_at": 1760000000,
                     "style": "comic",
-                    "state": "queued",
+                    "state": "done" if instant_result else "queued",
                     "ahead": 2,
                 }
             elif fail_next_poll:
                 fail_next_poll = False
                 return route.abort()
             route.fulfill(json=state)
-        elif path == "/api/generation/run-1/result":
+        elif re.fullmatch(r"/api/generation/run-\d+/result", path):
             route.fulfill(body=image.getvalue(), content_type="image/png")
         else:
             route.abort()
@@ -72,11 +73,71 @@ def check(page):
     # Step through every animation frame, including collisions, between inputs.
     page.clock.install(time="2026-01-01T00:00:00Z")
     page.clock.pause_at("2026-01-01T00:00:01Z")
+    if not first_visit:
+        page.add_init_script("localStorage.setItem('memdex:forge:seen:1', '1')")
     page.goto("http://localhost/generate")
     expect(runner).to_be_hidden()
     page.fill("#prompt", "Кот на подоконнике")
     page.click("#generate")
     expect(heading).to_contain_text("очереди")
+    if first_visit:
+        expect(runner).to_have_attribute("data-pixel", "1")
+        page.clock.run_for(40)
+        film = page.locator("#forge")
+        expect(film).to_be_visible()
+        assert film.evaluate("el => el.clientWidth === innerWidth")
+        page.clock.fast_forward(3800)
+        # The global Space shortcut must not start a run under the film.
+        page.mouse.click(180, 355)
+        page.keyboard.press("Space")
+        expect(runner).to_have_attribute("data-state", "ready")
+        for ms in (6000, 6100, 4300):
+            page.clock.fast_forward(ms)
+        expect(film).to_have_count(0)
+        expect(play).to_be_focused()
+        check_state("ready")
+        page.keyboard.press("Space")
+        page.clock.run_for(2600)
+        check_state("over")
+        expect(page.locator("#runner-progress")).to_be_visible()
+        assert len(submissions) == 1
+        # A loss must never block the final image or require another play.
+        state["job"]["state"] = "done"
+        state["results"] = [state["job"]]
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        expect(film).to_be_visible()
+        expect(page.locator("#result img")).to_have_js_property("naturalWidth", 768)
+        page.clock.fast_forward(1000)
+        page.clock.fast_forward(4200)
+        expect(film).to_have_count(0)
+        expect(page.locator("#save-result")).to_be_visible()
+        expect(page.locator("#forge-replay")).not_to_be_checked()
+        expect(page.locator("#forge-option")).to_be_visible()
+        assert len(submissions) == 1
+        page.check("#forge-replay")
+        page.click("#generate")
+        expect(runner).to_have_attribute("data-pixel", "1")
+        page.clock.run_for(40)
+        expect(film).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(film).to_have_count(0)
+        check_state("ready")
+        expect(play).to_be_focused()
+        assert len(submissions) == 2 and not errors, errors
+        # An idempotent retry can return a completed image in the first reply.
+        state["job"]["state"] = "failed"
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        expect(page.locator("#generate")).to_be_enabled()
+        instant_result = True
+        page.check("#forge-replay")
+        page.click("#generate")
+        expect(film).to_be_visible()
+        expect(page.locator("#forge-replay")).not_to_be_checked()
+        page.clock.fast_forward(4300)
+        expect(film).to_have_count(0)
+        expect(page.locator("#save-result")).to_be_visible()
+        assert len(submissions) == 3 and not errors, errors
+        return
     check_state("ready")
     assert number("#runner-score") == 0
     queued = heading.inner_text()
@@ -165,6 +226,9 @@ def check(page):
 if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
+        with browser.new_page(viewport={"width": 390, "height": 844}) as page:
+            check(page, first_visit=True)
+            print("First generation, loss, reveal and replay OK")
         for width, height in ((320, 700), (667, 375), (844, 390), (1360, 940)):
             page = browser.new_page(
                 viewport={"width": width, "height": height},

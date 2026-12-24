@@ -18,6 +18,36 @@ let reference = '', preparingImage = false
 let source, background, selected, statusData, user
 let sending = false, refreshing = false, pollTimer, retry, version = 0
 let retryDelay = 3000
+let forge, premiere, seenBy
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+const seenKey = () => 'memdex:forge:seen:' + user.id
+function loadFilm() {
+ if (!forge) forge = import('./forge/player.js').catch(() => { forge = null })
+ return forge
+}
+function showReplay() {
+ $('#forge-option').hidden = !user || $('#generate').hidden || sending || pending() || !filmSeen()
+}
+function filmSeen() {
+ if (seenBy === user.id) return true
+ try { return localStorage.getItem(seenKey()) === '1' } catch { return false }
+}
+function rememberFilm() {
+ seenBy = user.id
+ try { localStorage.setItem(seenKey(), '1') } catch {}
+ $('#forge-replay').checked = false
+}
+$('#forge-replay').onchange = () => { if ($('#forge-replay').checked) loadFilm() }
+function endFilm(focus) {
+ premiere = null
+ showReplay()
+ if (!focus || local) return
+ if (pending()) showGame()
+ else if (selected) {
+  $('#result p').focus({preventScroll:true})
+  reveal($('#result'), $('#result img'))
+ }
+}
 
 async function request(path, options = {}) {
  let response
@@ -165,6 +195,10 @@ function preview() {
  $('#back-to-job').textContent = waitingForIdea ? 'Вернуться к игре' : 'К текущей генерации'
  // Overlapping image and draft requests belong to the same uninterrupted run.
  window.memdexRunner?.sync(pending() || drafting, view === 'waiting')
+ if (premiere) {
+  if (view === 'result' && selected.id !== statusData?.job?.id) premiere.end(false)
+  else premiere.update(statusData?.job, view)
+ }
  for (const card of $('#gallery').children) {
   card.setAttribute('aria-pressed', String(view === 'result' && selected.id === card.dataset.id))
  }
@@ -417,6 +451,8 @@ function updateControls() {
  $('#unlock').hidden = !access
  $('#unlock').textContent = user ? 'Открыть достижения' : 'Войти и открыть достижения'
  $('#generate').hidden = !!access || needsIdea
+ showReplay()
+ if (!local && canGenerate && data.available && !active && !filmSeen() && !reducedMotion.matches) loadFilm()
  $('#generate span').textContent = active ? 'Генерация в процессе…' : 'Сгенерировать'
  const length = [...promptValue()].length
  $('#generate').disabled = !!(active || !data?.available || !canGenerate || caption.disabled || length < 3 ||
@@ -514,6 +550,7 @@ async function refresh(account = true) {
   }
   $('#issue').textContent = error.message
   // Retry only status reads. A connection can drop even on the first visit.
+  premiere?.end(false)
   if ((!error.status || error.status >= 500) && !document.hidden) {
    $('#issue').textContent += ' Проверим связь автоматически.'
    pollTimer = setTimeout(() => { if (!document.hidden && !sending) refresh() }, retryDelay)
@@ -525,7 +562,7 @@ async function refresh(account = true) {
    refreshing = false
    updateControls()
    preview()
-   if (finishedGame) {
+   if (finishedGame && !premiere) {
     const feedback = selected ? $('#result p') : $('#issue')
     feedback.focus()
    }
@@ -538,8 +575,18 @@ function makeKey() {
 }
 $('#generate').onclick = async () => {
  const style = $('[name="style"]:checked').value
+ const replay = $('#forge-replay').checked
+ const movie = !reducedMotion.matches && (replay || !filmSeen()) && loadFilm()
+ const origin = $('#generate').getBoundingClientRect()
+ const scene = {
+  prompt:promptValue(),
+  style:styleNames[style] || (style === 'custom' ? $('#custom-style').value.trim() || 'Без стиля' : 'Случайный'),
+  reference:reference ? $('#attachment img').cloneNode() : null,
+  seed:Math.floor(Math.random() * 1000000)
+ }
+ const hasText = !!caption.value.trim()
  const options = postOptions({
-  prompt:promptValue(), caption:caption.value,
+  prompt:scene.prompt, caption:caption.value,
   style, source_id:source ? source.id || sourceId : null,
   ...(assisted && {topic:draftTopic}),
   ...(reference && {reference}),
@@ -564,6 +611,15 @@ $('#generate').onclick = async () => {
   selected = null
   applyState(data)
   submitted = true
+  // The optional film only observes the accepted job. It cannot submit or
+  // retry an image request, even if the game restarts or the module fails.
+  if (movie) movie.then(player => {
+   if (local || statusData?.job?.id !== data.job?.id || (selected && selected.id !== data.job?.id)) return
+   if (!player || (!replay && filmSeen())) return endFilm(true)
+   premiere = player.start({job:data.job, scene, caption:hasText, origin, onEnd:endFilm, onShow:rememberFilm})
+   if (premiere) preview()
+   else endFilm(true)
+  }).catch(() => premiere ? premiere.end() : endFilm(true))
  } catch (error) {
   if (ticket !== version) return
   if (error.status >= 400 && error.status < 500) retry = null
@@ -573,7 +629,7 @@ $('#generate').onclick = async () => {
   sending = false
   updateControls()
   preview()
-  if (submitted && !local && document.activeElement === document.body) {
+  if (submitted && !movie && !local && document.activeElement === document.body) {
    if (pending()) showGame()
    else $('#preview').scrollIntoView({block:'nearest'})
   }

@@ -9,6 +9,12 @@
 #ordering input:focus-visible+span{outline:3px solid var(--focus);outline-offset:2px}
 #ordering label:hover span{color:var(--ink)}
 #ordering input:checked+span{background:var(--panel);color:var(--ink);box-shadow:0 1px 5px #1f13361a}
+#ordering:has(input:disabled){display:none}
+@media(min-width:1081px) and (pointer:fine){
+ #ordering:has(input:disabled){display:flex}
+ #ordering input:disabled,#ordering label:has(:disabled){cursor:default}
+ #ordering input:disabled:not(:checked)+span{color:var(--sub);opacity:.55}
+}
 #recommendations{min-height:44px;padding:0 15px;gap:7px;border-radius:13px;
  background:color-mix(in srgb,var(--lilac) 25%,var(--paper));text-decoration:none;transition:background .16s}
 #recommendations:hover{background:color-mix(in srgb,var(--lilac) 46%,var(--paper))}

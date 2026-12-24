@@ -26,7 +26,7 @@ def check(page):
         if path == "/generate":
             route.fulfill(path="web/generate.html")
         elif path.startswith("/ui/"):
-            route.fulfill(path=Path("web/ui") / Path(path).name)
+            route.fulfill(path=Path("web") / path.lstrip("/"))
         elif path == "/api/account":
             route.fulfill(json={"user": {"id": 1, "username": "Проверка"}})
         elif path == "/api/generation/idea" and route.request.method == "POST":
@@ -78,6 +78,8 @@ def check(page):
         expect(caption).to_have_value(draft["caption"])
 
     page.route("**/*", respond)
+    # This scenario plays the runner immediately while editing the next draft.
+    page.add_init_script("localStorage.setItem('memdex:forge:seen:1', '1')")
     page.goto("http://memdex.test/generate?mode=idea")
     expect(page.locator("#result .result-links")).to_be_visible()
     page.fill("#topic", "Утро")

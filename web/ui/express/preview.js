@@ -16,6 +16,7 @@ let seen = false
 try {
   seen = sessionStorage.getItem(seenKey) === '1'
 } catch {}
+const wide = matchMedia('(min-width: 1081px) and (orientation: landscape) and (pointer: fine)')
 let scenes,
   muted = false
 function preload() {
@@ -23,6 +24,7 @@ function preload() {
   return scenes
 }
 if (!seen) preload()
+if (wide.matches) import('./ui.js').then(({ install }) => install(wide)).catch(() => {})
 export function enableReplay(current) {
   function sync() {
     replay.hidden = !checkbox.checked || !current()
@@ -52,6 +54,7 @@ export function enableReplay(current) {
 const narrow = matchMedia('(max-width: 680px)')
 function placeCheckbox() {
   if (!seen) return
+  checkbox.disabled = !document.querySelector('input[name=mode][value=meaning]:checked')
   // Keep the control in view when the phone scrolls to the delivered cards.
   if (narrow.matches && document.body.classList.contains('results')) {
     document.querySelector('main section').before(repeat)
@@ -76,13 +79,13 @@ placeCheckbox()
 export function wantsPlayback() {
   return seen ? checkbox.checked : document.body.classList.contains('home')
 }
-const END = 22.45
+
 const smooth = (n, a, b) => {
   const t = Math.max(0, Math.min(1, (n - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
 
-function controls(layer, audio, stop) {
+function controls(layer, audio, stop, pc) {
   layer.innerHTML = `<canvas aria-hidden="true"></canvas>
  <div class="waiting" role="status"></div>
  <div class="controls">
@@ -108,78 +111,11 @@ function controls(layer, audio, stop) {
   sync()
   skip.onclick = stop
   audio.volume = 0.48
-  audio.play().catch(() => {
-    sound.hidden = true
-  })
-  return layer.querySelector('canvas')
-}
-
-// These are the exact nodes built by renderPage(), including the current
-// responsive image variant, actions, badges, and the site's real event handlers.
-function delivery(grid, tiles, portrait) {
-  if (innerWidth <= 1080) {
-    // Move only as far as needed for the next row, behind the closed parcel.
-    const nav = document.querySelector('header .links')
-    const lowerEdge =
-      nav && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top : innerHeight
-    const bottom = Math.max(...tiles.slice(0, 4).map((tile) => tile.getBoundingClientRect().bottom))
-    const heading = document.querySelector('main .toolbar').getBoundingClientRect().top
-    const photos = Math.max(
-      ...tiles.slice(0, 4).map((tile) => tile.querySelector('.card').getBoundingClientRect().bottom)
-    )
-    const maxShift = Math.max(
-      heading - 14,
-      Math.min(repeat.getBoundingClientRect().top - 6, photos - lowerEdge + 8)
-    )
-    const shift = Math.max(0, Math.min(maxShift, bottom - lowerEdge + 16))
-    if (shift) window.scrollBy({ top: Math.ceil(shift), behavior: 'instant' })
-  }
-  const cards = tiles.slice(0, 4).map((tile) => {
-    const box = tile.getBoundingClientRect()
-    tile.classList.add('mdx-flight')
-    const extra = box.height - tile.querySelector('.card').getBoundingClientRect().height
-    return { tile, x: box.x + box.width / 2, y: box.y + box.height / 2, w: box.width, h: box.height, extra }
-  })
-  return (t) => {
-    const vw = innerWidth,
-      vh = innerHeight,
-      unit = Math.min(vw / 1920, vh / 1080)
-    grid.style.setProperty('--other', smooth(t, 21.87, 22.36))
-    cards.forEach(({ tile, x, y, w, h, extra }, i) => {
-      const age = (t - 20.82 - i * 0.076) / (0.98 + i * 0.052)
-      const p = Math.min(1, Math.max(0, age))
-      const spread = 1 - (1 - Math.min(1, p / 0.64)) ** 3
-      const settle = smooth(p, 0.42, 1)
-      const shoulder = Math.sin(p * Math.PI)
-      const side = i % 2 ? 1 : -1
-      const fan = (i - 1.5) * 54 * unit
-      const dx = portrait
-        ? (vw / 2 - x) * (1 - settle) + side * vw * 0.212 * spread * (1 - settle)
-        : (vw / 2 - x) * (1 - spread) + fan * shoulder
-      const lift = Math.min(204 * unit, Math.max(0, vh / 2 - h * 0.48 - 60 * unit))
-      const reveal = smooth(p, 0.61, 0.96)
-      const mouth = vh * 0.58 - (vw * 204) / 1080
-      const dy = portrait
-        ? (mouth - y - vh * (i < 2 ? 0.225 : -0.012) * spread) * (1 - settle) - vh * 0.018 * shoulder
-        : (vh / 2 - 62 * unit - y) * (1 - settle) - lift * shoulder
-      const tilt =
-        (portrait ? side * 0.135 : (i - 1.5) * 0.19) * (1 - settle) - 0.1 * Math.sin(p * Math.PI * 2) * (1 - p)
-      const fit = portrait
-        ? Math.min(1, (vw * 0.358) / w, (vh * 0.198) / (h - extra))
-        : Math.min(1.05, (vw * 0.235) / w, (vh * 0.63) / h)
-      const scale = (0.06 + spread * (fit - 0.06)) * (1 - settle) + settle + 0.035 * Math.sin(p * 3 * Math.PI)
-      const offset = (1 - reveal) * extra * (portrait ? scale / 2 : 0.45)
-      tile.style.opacity = smooth(p, 0, 0.12)
-      tile.style.transform =
-        p === 1 ? 'none' : `translate3d(${dx}px,${dy + offset}px,0) rotate(${tilt}rad) scale(${scale})`
-      tile.style.setProperty('--extra', reveal)
-      tile.style.clipPath = reveal === 1 ? '' : `inset(-7px -7px ${(1 - reveal) * extra - 7}px -7px round 21px)`
-      tile.style.boxShadow =
-        p < 0.97
-          ? `0 0 0 ${7 * (1 - settle)}px ${i % 2 ? '#d1ff42' : '#b9a0ff'},0 18px 42px rgba(0,0,0,${0.42 * (1 - settle)})`
-          : ''
+  if (!pc)
+    audio.play().catch(() => {
+      sound.hidden = true
     })
-  }
+  return layer.querySelector('canvas')
 }
 
 // Prefer the same decoded DOM pictures. Only rows outside the current page
@@ -218,6 +154,8 @@ export function start(query, info, navigate, getRows, currentResults = null) {
   )
     return navigate()
 
+  const pc = wide.matches
+  const END = 24.8
   const box = (currentResults ? repeat : form).getBoundingClientRect()
   checkbox.checked = false
   replay.hidden = true
@@ -228,7 +166,7 @@ export function start(query, info, navigate, getRows, currentResults = null) {
   const session = new AbortController()
   const { signal } = session
   const audio = new Audio(new URL('./express.m4a', import.meta.url))
-  const canvas = controls(layer, audio, skip)
+  const canvas = controls(layer, audio, skip, pc)
   let renderWidth = innerWidth
   function sizeCanvas() {
     renderWidth = innerWidth
@@ -276,6 +214,7 @@ export function start(query, info, navigate, getRows, currentResults = null) {
     clearTimeout(resizeTimer)
     cancelAnimationFrame(frame)
     audio.pause()
+    land?.dispose?.()
     layer.remove()
     root.classList.remove('mdx-running', 'mdx-arriving')
     root.style.removeProperty('--mdx-x')
@@ -313,14 +252,20 @@ export function start(query, info, navigate, getRows, currentResults = null) {
       if (t >= END) return skip()
       if (!held) {
         film.draw(t)
-        if (t >= 20.2) {
+        // Ease out the small residual device latency without a jump in the
+        // animation. The search and the film still work with audio blocked.
+        if (t > 0.45 && t < 3.3 && !audio.paused && !audio.seeking && audio.currentTime > 0) {
+          const drift = t - audio.currentTime
+          if (Math.abs(drift) > 0.012) started += Math.max(-4, Math.min(4, drift * 1000))
+        }
+        if (t >= 21.05) {
           if (!land) {
             // Let the page recover its real scrollbar width before reading tile positions.
             viewed()
             root.classList.add('mdx-arriving')
-            land = delivery(grid, tiles, canvas.width <= canvas.height)
+            land = film.delivery(grid, tiles, repeat)
           }
-          layer.style.setProperty('--curtain', 1 - smooth(t, 20.82, 21.93))
+          layer.style.setProperty('--curtain', 1 - smooth(t, 22.68, 23.64))
           land(t)
         }
       }
@@ -383,7 +328,20 @@ export function start(query, info, navigate, getRows, currentResults = null) {
     populate()
     if (resize) return
     started = performance.now()
-    if (audio.currentTime > 0.18) audio.currentTime = 0
+    if (pc) {
+      // The audio device can start several frames after the first draw.
+      // Seek once it is actually playing, never delay the picture on audio.
+      audio
+        .play()
+        .then(() => {
+          if (signal.aborted || held) return
+          const elapsed = (performance.now() - started) / 1000
+          if (Math.abs(elapsed - audio.currentTime) > 0.045) audio.currentTime = elapsed
+        })
+        .catch(() => {
+          if (!signal.aborted) layer.querySelector('button').hidden = true
+        })
+    } else if (audio.currentTime > 0.18) audio.currentTime = 0
     animate(started)
   }
   function commit() {
@@ -419,7 +377,7 @@ export function start(query, info, navigate, getRows, currentResults = null) {
         const portrait = canvas.width <= canvas.height
         const aspectShift = Math.abs(innerWidth / innerHeight - canvas.width / canvas.height)
         if (land) {
-          if (vertical !== portrait || innerWidth !== renderWidth) stop()
+          if (pc || vertical !== portrait || innerWidth !== renderWidth) stop()
           return
         }
         // Ignore small visual viewport changes while the keyboard retracts.

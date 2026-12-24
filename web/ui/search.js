@@ -12,6 +12,7 @@ $('#clear-recent').before(importSaved)
 const photoPick = $('#photo-pick'), photoFile = $('#photo-file'), photoClear = $('#photo-clear')
 const modes = [...document.querySelectorAll('input[name=mode]')], note = $('.toolbar small'), suggestions = [...document.querySelectorAll('.intro nav [data-example]')]
 let sirius
+const desktopModes = matchMedia('(min-width:1081px) and (pointer:fine)')
 let info, seq = 0, items = [], current = 0, saved = [], storageKey, controller
 let loaded = 12, showingSaved = false, showingRecent = false, recent = [], recentKey
 const resultCount = 100, pageSize = 12
@@ -114,8 +115,13 @@ function setOrdering(url, q, library) {
  if (feed) ordering = 'feed'
  else if (sirius && eligible && !requested) ordering = 'personal'
  else if (eligible) ordering = variant || (['personal','discover'].includes(requested) ? requested : 'normal')
- for (const radio of orderChoices) radio.checked = radio.value === ordering
- orderList.hidden = !eligible || !!variant
+ // Exact text matches have a fixed order. Keep its place in the desktop toolbar.
+ const fixed = enabled && !feed && route === 'text' && !isQuote(q)
+ for (const radio of orderChoices) {
+  radio.checked = radio.value === ordering
+  radio.disabled = fixed
+ }
+ orderList.hidden = !(eligible || fixed) || !!variant
  preferences.hidden = !enabled || feed
  orderNote.textContent = ''
  if (feed && saved.length) orderNote.textContent = 'По вашему избранному. Уже сохранённые мемы скрыты.'
@@ -131,7 +137,7 @@ function setOrdering(url, q, library) {
  orderNote.hidden = !orderNote.textContent
 }
 for (const radio of orderChoices) radio.onchange = () => {
- if (!radio.checked || !info?.personalization || orderList.hidden) return
+ if (!radio.checked || radio.disabled || !info?.personalization || orderList.hidden) return
  const url = new URL(viewURL)
  if (!sirius && radio.value === 'normal') url.searchParams.delete('order')
  else url.searchParams.set('order', radio.value)
@@ -687,6 +693,7 @@ const sizeCards = new ResizeObserver(changes => {
   const tile = entry.target
   if (tile?.parentElement === grid) tile.style.gridRowEnd = 'span ' + Math.ceil((entry.contentRect.height + gap) / 4)
  }
+ if (!grid.inert) grid.style.removeProperty('min-height')
 })
 const viewed = new IntersectionObserver(entries=>{
  for (const {target,intersectionRatio} of entries) {
@@ -699,6 +706,10 @@ const viewed = new IntersectionObserver(entries=>{
 },{threshold:.5})
 function render(rows, matches = false) {
  viewed.disconnect()
+ // Keep the grid tall enough for the current scroll position until the
+ // ResizeObserver sets the row spans for the incoming cards.
+ if (grid.inert && rows.length) grid.style.minHeight = grid.offsetHeight + 'px'
+ else grid.style.removeProperty('min-height')
  items = rows
  sizeCards.disconnect()
  grid.classList.toggle('matches', matches)
@@ -754,6 +765,8 @@ function render(rows, matches = false) {
   sizeCards.observe(tile)
  })
  grid.replaceChildren(batch)
+ grid.inert = false
+ filter.disabled = false
  grid.setAttribute('aria-busy', 'false')
  syncSaved()
 }
@@ -904,7 +917,7 @@ filter.onchange = () => {
   url.searchParams.set('kind', kind)
   url.searchParams.set('tag', tag)
  }
- navigate(url, 'navigation', false, true)
+ navigate(url, 'navigation', false, 'toolbar')
 }
 emotion.onchange = () => {
  const url = new URL(viewURL)
@@ -912,12 +925,12 @@ emotion.onchange = () => {
  else resetTags(url)
  if (emotion.value) url.searchParams.set('emotion', emotion.value)
  else url.searchParams.delete('emotion')
- navigate(url, 'navigation', false, true)
+ navigate(url, 'navigation', false, 'toolbar')
 }
 function changePage(delta) {
  const url = new URL(viewURL)
  setPage(url, resultPage + delta)
- navigate(url, 'navigation', false, true)
+ navigate(url, 'navigation', false, 'toolbar')
 }
 $('#page-prev').onclick = () => changePage(-1)
 $('#page-next').onclick = () => changePage(1)
@@ -948,9 +961,9 @@ window.addEventListener('pagehide', savePosition)
 function plainClick(e) {
  return !e.ctrlKey && !e.shiftKey && !e.metaKey && !e.altKey && e.button === 0
 }
-function navigate(url, origin = 'navigation', replace = false, toolbar = false) {
+function navigate(url, origin = 'navigation', replace = false, position = 0) {
  const draft = input.value
- const keepDraft = toolbar && draft !== (url.searchParams.get('q') || '')
+ const keepDraft = position === 'toolbar' && draft !== (url.searchParams.get('q') || '')
  if (url.href !== location.href) {
   savePosition()
   const state = {}
@@ -966,7 +979,7 @@ function navigate(url, origin = 'navigation', replace = false, toolbar = false) 
  }
  if (dlg.open) endDetail()
  loaded = pageSize
- restore(origin, toolbar && !keepDraft ? 'toolbar' : 0)
+ restore(origin, keepDraft ? 0 : position)
  // Changing a filter or page must not submit or discard an unfinished query.
  if (keepDraft) {
   input.value = draft
@@ -1247,12 +1260,24 @@ async function restore(origin = 'navigation', top = null, focusId = null) {
  $('.intro').hidden = library
  $('#back').hidden = !library && !similar && ordering !== 'feed'
  $('#fallback').hidden = true
- $('#empty').hidden = $('#more').hidden = $('#filters').hidden = $('#pagination').hidden = $('#clear-recent').hidden = true
+ // Keep the previous results in place while the new mode is loading. They
+ // must not be clickable once the URL is for a different result set.
+ const switching = top === 'mode'
+ if (switching) top = null
+ // A short or empty result set must still accommodate a partly scrolled header.
+ if (switching && window.scrollY) document.body.style.setProperty('--mode-scroll', window.scrollY + 'px')
+ else document.body.style.removeProperty('--mode-scroll')
+ const retain = switching && q && grid.childElementCount > 0
+ $('#empty').hidden = $('#more').hidden = $('#pagination').hidden = $('#clear-recent').hidden = true
+ if (!retain) $('#filters').hidden = true
  // Preserve an unfinished query in the hidden input while visiting the library.
  if (!sameSearch || !(library || wasLibrary)) input.value = q
  refreshInput()
  $('.toolbar h2').textContent = showingSaved ? 'Избранное' : showingRecent ? 'Недавние' : similar || photoId ? 'Похожие мемы' : ordering === 'feed' ? 'Рекомендации' : q ? 'Результаты' : 'По тегу'
- render([])
+ if (retain) {
+  grid.inert = true
+  filter.disabled = true
+ } else render([])
  grid.setAttribute('aria-busy', 'true')
  note.textContent = library ? 'Загружаем…' : hasQuery || tag || emotion.value ? 'Ищем…' : ''
  const slow = setTimeout(() => {
@@ -1272,6 +1297,7 @@ async function restore(origin = 'navigation', top = null, focusId = null) {
   if (validId(id)) await show(items.findIndex(r => r.id === id), id)
  } catch (error) {
   if (ticket !== seq || error.name === 'AbortError') return
+  if (retain) $('#filters').hidden = true
   if (!library && !photoId && !similar && (q || ordering === 'feed')) {
    reportExposure({started, origin, mode:searchMode, query:q, kind:ordering, error:true, fallback:false, cached:false, ms:0}, [], 0)
   }
@@ -1320,7 +1346,7 @@ for (const radio of modes) radio.onchange = () => {
   else url.searchParams.set('mode', route)
   const submitted = url.searchParams.has('q')
   if (submitted) url.searchParams.delete('page')
-  navigate(url, submitted ? 'switch' : 'navigation', !submitted)
+  navigate(url, submitted ? 'switch' : 'navigation', !submitted, desktopModes.matches ? 'mode' : 0)
  }
  input.value = draft
  refreshInput()

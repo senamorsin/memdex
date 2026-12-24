@@ -13,10 +13,11 @@
 <link rel="stylesheet" href="/ui/search.css?v=14">
 <link rel="stylesheet" href="/ui/studio.css?v=1">
 <link rel="stylesheet" href="/ui/generate.css?v=9">
-<link rel="stylesheet" href="/ui/runner.css?v=2">
+<link rel="stylesheet" href="/ui/runner.css?v=3">
+<link rel="stylesheet" href="/ui/forge/film.css">
 <link rel="stylesheet" href="/ui/cursor.css?v=2">
-<script defer src="/ui/runner.js?v=2"></script>
-<script defer src="/ui/generate.js?v=19"></script>
+<script defer src="/ui/runner.js?v=3"></script>
+<script defer src="/ui/generate.js?v=20"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" class="symbols">
@@ -174,6 +175,7 @@
     </fieldset>
     <p id="privacy">Описание и фото отправятся на сервер генерации. Не добавляйте личные данные.</p>
     <button class="action" id="generate" disabled aria-describedby="hint privacy"><svg aria-hidden="true"><use href="#idea"/></svg><span>Сгенерировать</span></button>
+    <label id="forge-option" hidden><input type="checkbox" id="forge-replay">Повторить «Последний пиксель»</label>
     <a class="action" href="/#achievements" id="unlock" target="_blank" rel="noopener" hidden>Открыть достижения</a>
     <p id="hint"></p>
     <p id="issue" role="alert" tabindex="-1"></p>

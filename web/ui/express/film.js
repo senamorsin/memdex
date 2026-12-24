@@ -1,19 +1,21 @@
 import { caption } from './captions.js'
+import { delivery } from './ui.js'
 import * as T from './three.module.js'
 import { makeOrbit } from './orbit.js'
 import { makeServer } from './server.js'
 import { makeParcel } from './parcel.js'
 import { makeScan } from './scan.js'
 
-// Match the drawing surface to the camera. Portrait uses a fixed virtual
-// width so typography and the box keep their scale across different phones.
 export function createFilm(canvas, query) {
   const W = canvas.width,
     H = canvas.height,
     c = canvas.getContext('2d', { alpha: true })
-  const portraitAspect = W <= H ? W / H : 0
-  const width = portraitAspect ? 1080 : 1920
-  const height = portraitAspect ? 1080 / portraitAspect : 1080
+  // Keep the short edge fixed so cuts between the sticker, planet and parcel
+  // match, even when the phone rotates during the trip.
+  const portrait = W <= H
+  const portraitAspect = portrait ? W / H : 0
+  const width = portrait ? 1080 : 1920,
+    height = portrait ? 1080 / portraitAspect : 1080
   const cx = width / 2,
     cy = height / 2
   const hero = [],
@@ -21,7 +23,7 @@ export function createFilm(canvas, query) {
   const seed = str.reduce((v, ch) => (v * 31 + ch.codePointAt(0)) % 100003, 431)
   const rad = Math.PI,
     TAU = rad * 2,
-    { sin, cos, pow, sqrt, abs, max, min } = Math
+    { sin, cos, pow, abs, max, min } = Math
   const sat = (n) => max(0, min(1, n)),
     lin = (t, a, b) => sat((t - a) / (b - a)),
     s = (t, a = 0, b = 1) => {
@@ -35,8 +37,7 @@ export function createFilm(canvas, query) {
   const lime = '#d1ff42',
     lav = '#b9a0ff',
     ink = '#101015',
-    fog = '#f7f7ef',
-    mono = 'monospace'
+    fog = '#f7f7ef'
   const renderer = new T.WebGLRenderer({
     antialias: true,
     alpha: true,
@@ -96,73 +97,35 @@ export function createFilm(canvas, query) {
   function gl() {
     c.drawImage(renderer.domElement, 0, 0, width, height)
   }
-  function back(t, col = lav) {
-    full('#0a0911')
-    glow(cx - 50 + sin(t * 8) * 120, cy + 10, 1060, '#47267b', 0.43)
-    glow(cx + 20, height * 0.202, 920, col, 0.12, 0.8)
-    c.fillStyle = '#ddd8ff21'
-    let off = (t * 32) % 44
-    for (let i = 0; i < width / 44; i++)
-      for (let j = -1; j < height / 44; j++) c.fillRect(i * 44 + 7, j * 44 + off, 2, 2)
-  }
-  function pulse(t, x, y, dur, co = lime) {
-    if (t < 0 || t > dur) return
-    let k = out(t, 0, dur)
-    c.save()
-    c.globalAlpha *= 1 - k
-    c.beginPath()
-    c.arc(x, y, k * 410, 0, TAU)
-    c.lineWidth = 3 + 16 * (1 - k)
-    c.strokeStyle = co
-    c.stroke()
-    c.restore()
-  }
   function pack(back) {
-    let p = makeParcel(T, back)
+    const p = makeParcel(T, back)
     p.userData.cats = hero
     return p
   }
-  const flights = [false, true].map((b) => makeOrbit(T, renderer, pack(b), portraitAspect))
-  const aisle = [false, true].map((b) => makeServer(T, renderer, pack(b), portraitAspect))
-  const shotbox = [false, true].map((b) => {
-    const group = pack(b),
-      scene = new T.Scene(),
-      cam = new T.PerspectiveCamera(
-        portraitAspect ? (2 * Math.atan(cy / (6.4 * 285)) * 180) / rad : 33,
-        width / height,
-        0.03,
-        100
-      )
-    cam.position.z = 6.4
-    scene.add(group, new T.HemisphereLight(0xfdfaff, 0xc1a2ff, 1.24))
-    for (const [col, int, x, y, z] of [
-      [0xfff6dc, 2.4, -5, 6, 6],
-      [0x9374ff, 4.2, 4, 4, -4],
-      [0xf2ff97, 2, -2, 3, -2]
-    ]) {
-      const key = new T.DirectionalLight(col, int)
-      key.position.set(x, y, z)
-      scene.add(key)
+  // Share the world, lights, GPU textures and shaders for both directions.
+  function roundTrip(make) {
+    const cargo = new T.Group()
+    const outbound = pack(false),
+      inbound = pack(true)
+    cargo.add(outbound, inbound)
+    cargo.userData.cats = hero
+    cargo.userData.open = (v) => (outbound.visible ? outbound : inbound).userData.open(v)
+    const shot = make(T, renderer, cargo, portraitAspect)
+    return {
+      ...shot,
+      render(p, back, hide) {
+        outbound.visible = !back
+        inbound.visible = back
+        shot.render(p, back, hide)
+      }
     }
-    const inside = new T.PointLight(b ? 0xc3a2ff : 0xdfff5a, 2, 2.5)
-    scene.add(inside)
-    return (x, y, scale, a, r, j, open) => {
-      group.rotation.order = 'YXZ'
-      group.rotation.set(a, r, j)
-      group.position.set((x - cx) / 285, (cy - y) / 285, 0)
-      group.scale.setScalar(scale)
-      group.userData.open(open)
-      inside.position.copy(group.position).add(new T.Vector3(0, 1.1 * scale, 0))
-      inside.intensity = open * 3 * scale
-      renderer.setClearColor(0x000000, 0)
-      renderer.render(scene, cam)
-      gl()
-    }
-  })
-
+  }
+  const flight = roundTrip(makeOrbit)
+  const aisle = roundTrip(makeServer)
   let scan
   function setResults(pics, data) {
     hero.push(...pics.slice(0, 4))
+    tint = sample(hero)
     scan = makeScan({
       portraitAspect,
       T,
@@ -174,7 +137,6 @@ export function createFilm(canvas, query) {
       full,
       rect,
       glow,
-      back,
       s,
       sat,
       lin,
@@ -185,250 +147,432 @@ export function createFilm(canvas, query) {
       lav,
       ink,
       fog,
-      mono,
       pics,
       data
     })
   }
-  // Wrap by words, including emoji and long tokens, before measuring the
-  // animation. Never split a grapheme when the letters become vector bars.
-  const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ru') : null
-  const letters = (word) => (segmenter ? Array.from(segmenter.segment(word), (x) => x.segment) : Array.from(word))
-  function layoutQuery() {
-    const glyphs = letters(query)
-    const title = glyphs.length > 76 ? glyphs.slice(0, 75).join('') + '…' : query
-    const lines = []
-    c.save()
-    c.font = '810 116px Memdex'
-    c.letterSpacing = '-4.64px'
-    const maxWidth = portraitAspect ? max(880, c.measureText(title).width / 3.4) : Infinity
-    let current = ''
-    // Keep short Russian prepositions with the word they introduce.
-    const words = title
-      .trim()
-      .replace(/\s+/g, ' ')
-      .replace(/(^| )(в|у|к|о|с|на|за|из|по|от|до|для|и) /giu, '$1$2\u00a0')
-    for (const word of words.split(' ')) {
-      if (current && c.measureText(current + ' ' + word).width > maxWidth) {
-        lines.push(current)
-        current = ''
+  let tint = lav
+  // A tiny contact sheet captures the actual colour of the returning photos.
+  function sample(images) {
+    const sheet = document.createElement('canvas')
+    sheet.width = 32
+    sheet.height = 8
+    const ctx = sheet.getContext('2d', { willReadFrequently: true })
+    images.forEach((image, i) => ctx.drawImage(image, i * 8, 0, 8, 8))
+    try {
+      const rgb = ctx.getImageData(0, 0, 32, 8).data
+      const sum = [0, 0, 0]
+      for (let i = 0; i < rgb.length; i += 4) {
+        const a = rgb[i],
+          b = rgb[i + 1],
+          d = rgb[i + 2]
+        const weight = (max(a, b, d) - min(a, b, d)) ** 2
+        sum[0] += weight * a
+        sum[1] += weight * b
+        sum[2] += weight * d
       }
-      if (current) current += ' '
-      for (const glyph of letters(word)) {
-        if (current && c.measureText(current + glyph).width > maxWidth) {
-          lines.push(current)
-          current = ''
-        }
-        current += glyph
-      }
+      const low = min(...sum),
+        range = max(...sum) - low
+      if (range > 0) return '#' + sum.map((v) => Math.round(112 + (143 * (v - low)) / range).toString(16)).join('')
+    } catch {
+      /* Cross-origin media may be drawable but not readable. */
     }
-    lines.push(current)
-    const widest = max(1, ...lines.map((line) => c.measureText(line).width))
-    const fit = min(1, (portraitAspect ? 924 : 1620) / widest, (height * 0.45) / (lines.length * 125))
-    c.restore()
-    return { fit, lines: lines.map((line) => ({ line, glyphs: letters(line) })) }
-  }
-  const title = layoutQuery()
-  function queryText(t, push) {
-    const size = mix(46, 116, push)
-    obj(cx, cy, 0, title.fit, 1, () => {
-      c.font = '810 ' + size + 'px Memdex'
-      c.letterSpacing = -size * 0.04 + 'px'
-      title.lines.forEach(({ line, glyphs }, row) => {
-        const y = (row - (title.lines.length - 1) / 2) * size * 1.08
-        const color = row && row === title.lines.length - 1 ? lime : fog
-        if (t < 1) return text(line, 0, y, size, color, 810, 'center', 'Memdex', -0.04)
-        let x = -c.measureText(line).width / 2
-        glyphs.forEach((ch, i) => {
-          const a = (row + i / glyphs.length) / title.lines.length
-          const n = s(t, 1 + a * 0.41, 1.3 + a * 0.41)
-          obj(x, y * (1 - n) - 112 * sin(n * rad), -0.38 * n, 1 + 0.37 * n, 1 - n, () =>
-            text(ch, 0, 0, size, n > 0.2 ? lime : color, 810, 'left', 'Memdex', -0.04)
-          )
-          x += c.measureText(ch).width
-        })
-      })
-    })
-  }
-  function intro(t) {
-    const unfold = s(t, 1.33, 2.02),
-      close = s(t, 2.53, 2.88)
-    back(t)
-    const push = out(t, 0.02, 0.86),
-      transform = s(t, 1.03, 1.84)
-    const chartY = portraitAspect ? cy - 0.194 * height * unfold : 535 - 258 * unfold
-    const packed = portraitAspect ? height * 0.63 : 724
-    const mouth = portraitAspect ? packed - 165 : 565
-    if (t > 1.5) {
-      let rise = out(t, 1.52, 2.16),
-        lift = s(t, 2.86, 3.5)
-      let x = cx - 52 * sin(lift * rad),
-        y =
-          mix(height + 500, packed, rise) -
-          (packed - cy - 49) * close -
-          (portraitAspect ? height * 0.04 + 49 : 49) * lift +
-          61 * sin(lift * rad)
-      glow(x, y + 224, 780, '#9782fd', 0.55 * rise, 0.16)
-      glow(x, y + 170, 435, '#040415', 0.95 * rise, 0.22)
-      glow(x, y - 100, 715, lime, 0.3 * (1 - close))
-      const flightAngle = 0.14 * sin(t * 4.7) * (1 - lift) + 0.12 * lift
-      shotbox[0](
-        x,
-        y,
-        0.81 + 0.21 * close + (portraitAspect ? -0.12 : 0.07) * lift + 0.036 * sin(t * 8),
-        mix(0.53, -0.34, lift),
-        mix(-0.33 + 0.38 * (1 - rise), -0.52, lift),
-        mix(flightAngle, -0.12, lift),
-        1 - close
-      )
-      pulse(t - 2.86, cx, cy - 46, 0.46)
-      if (lift > 0.01) speed(t, lift, lav)
-    }
-    if (t < 2.77) {
-      glow(cx, chartY, 940, lime, 0.23 * transform, 0.38)
-      if (t < 1.72) queryText(t, push)
-      const bars = portraitAspect ? 58 : 96
-      for (let j = 0; j < bars; j++) {
-        const a = j / (bars - 1),
-          r = rand(j + seed),
-          q = s(t, 1 + a * 0.38, 1.32 + a * 0.4),
-          drop = s(t, 1.84 + a * 0.38, 2.27 + 0.34 * a),
-          x =
-            cx +
-            (a - 0.5) * (portraitAspect ? 880 : 1456) * (1 - drop) +
-            118 * sin(drop * TAU + 3 * a) * sin(drop * rad),
-          y = chartY + sin(a * TAU * 1.6 - t * 5) * 53 + drop * (portraitAspect ? mouth - chartY + 22 : 314)
-        let h = q * (28 + 145 * r + 67 * pow(sin(12 * a + t * 4), 2)) * (1 - drop)
-        if (h < 1) continue
-        obj(x, y, sin(drop * rad) * (0.5 - a) * 1.7, 1, 1 - drop * drop, () => {
-          rect(-5.8, -h / 2, 11.6, h, 7, j % 6 === 0 ? fog : j % 5 === 2 ? lav : lime)
-          if (drop > 0) rect(-2, -h / 2 - 152 * drop, 4, 150 * drop, 5, '#edffaa6e')
-        })
-      }
-      const g = sin(rad * s(t, 1.89, 2.67))
-      glow(cx, mouth, 440, lime, g * 0.76, 0.3)
-      glow(cx, mouth - 10, 550, fog, g * 0.85, 0.031)
-    }
-  }
-  function speed(t, intensity, col) {
-    if (intensity < 0.01) return
-    c.save()
-    c.lineCap = 'round'
-    c.globalCompositeOperation = 'lighter'
-    for (let i = 0; i < 182; i++) {
-      let a = TAU * rand(i + 1),
-        d = frac(rand(i * 3 + 3) + t * (0.35 + rand(i + 95))),
-        r = 375 + d * max(770, cy - 225)
-      c.globalAlpha = 0.62 * intensity * d
-      let x = cos(a) * (portraitAspect ? 1 : 1.28),
-        y = sin(a)
-      c.strokeStyle = i % 4 ? col : fog
-      c.lineWidth = 1 + 3 * rand(i + 9)
-      c.beginPath()
-      c.moveTo(cx + x * r, cy + y * r)
-      c.lineTo(cx + x * (r + 240 * d), cy + y * (r + 240 * d))
-      c.stroke()
-    }
-    c.restore()
-  }
-  function flare(t, when, w, col) {
-    let g = pow(sat(1 - abs(t - when) / w), 2)
-    if (g < 0.003) return
-    glow(cx, cy - 40, 1550, col, 0.79 * g)
-    glow(cx - 20, cy - 30, 1310, fog, g, 0.095)
-    full(col, 0.12 * g)
+    return lav
   }
 
-  function land(t) {
-    const entry = s(t, 20.2, 20.72),
-      open = s(t, 20.66, 21.02),
-      exit = s(t, 21.27, 21.79),
-      show = s(t, 20.82, 21.93)
-    c.save()
-    c.globalAlpha = 1 - show
-    back(t)
-    c.restore()
-    const dock = portraitAspect ? height * 0.58 : 628
-    const mouth = dock - 204
-    glow(cx, dock + 17, 827, lav, (1 - show) * 0.61)
-    glow(cx, dock + 242, 640, '#080015', 0.86 * (1 - exit), 0.17)
-    let n = sin(entry * rad)
-    if (exit < 1)
-      shotbox[1](
-        cx,
-        mix(portraitAspect ? height * 0.46 : cy, dock, entry) + 100 * n + (height - dock + 483) * exit,
-        mix(portraitAspect ? 0.9 : 1.15, 0.89, entry) + 0.047 * n,
-        mix(-0.34, 0.45, entry),
-        mix(-0.52, 0.12, entry),
-        mix(0.12, -0.055, entry) + 0.19 * n,
-        open
-      )
-    speed(t, 1 - entry, lav)
-    pulse(t - 20.68, cx, dock + 18, 0.56, lav)
-    let burst = sin(s(t, 20.73, 21.48) * rad)
-    glow(cx, mouth, 557, lav, burst, 0.65)
-    glow(cx, mouth - 10, 955, fog, burst, 0.04)
-    const pi = s(t, 20.79, 22.49)
-    if (pi > 0 && pi < 1) {
-      for (let i = 0; i < 146; i++) {
-        const a = rand(i) * rad + rad,
-          rr = (420 + rand(i + 27) * 820) * pow(pi, 0.54)
-        obj(
-          cx + cos(a) * rr * (portraitAspect ? 0.68 : 1),
-          mouth + 1 + sin(a) * rr * 0.85 + height * 0.9 * pi * pi,
-          pi * 22 + i,
-          1 + rand(i + 2),
-          sin(rad * pow(pi, 0.55)),
-          () => rect(-4, -8, 7, 14, 1, i % 4 < 2 ? lime : i % 4 === 3 ? fog : lav)
-        )
+  const focal = (portrait ? cx : cy) / Math.tan((19 * rad) / 180)
+  const fov = portrait ? (360 * Math.atan(cy / focal)) / rad : 38
+  const distance = 6.4
+  const unit = focal / distance
+  function studio(returning) {
+    const box = pack(returning),
+      scene = new T.Scene(),
+      cam = new T.PerspectiveCamera(fov, width / height, 0.025, 100)
+    cam.position.z = distance
+    const key = new T.DirectionalLight(0xfff9e1, 2.1)
+    key.position.set(-5, 6, 7)
+    const rim = new T.DirectionalLight(0xbdafff, 3.1)
+    rim.position.set(4, 3, -4)
+    const light = new T.PointLight(0xffffff, 0, 3)
+    scene.add(box, new T.HemisphereLight(0xe3eeff, 0xaebfff, 1.38), key, rim, light)
+    const hinges = []
+    if (returning) {
+      // Put each wall and its top flap on a common crease along the bottom.
+      const parts = [...box.children]
+      for (let i = 0; i < 4; i++) {
+        const wall = parts[i * 2]
+        const crease = new T.Group()
+        crease.position.copy(wall.position)
+        crease.position.y = -0.72
+        box.add(crease)
+        crease.attach(wall)
+        crease.attach(parts[i * 2 + 1])
+        hinges.push(crease)
       }
     }
+    function pose(x, y, size, pitch, yaw, roll, open, squash = 0) {
+      box.rotation.set(pitch, yaw, roll, 'YXZ')
+      box.position.set((x - cx) / unit, (cy - y) / unit, 0)
+      box.scale.set(size * (1 + squash * 0.48), size * (1 - squash), size * (1 + squash * 0.48))
+      box.userData.open(open)
+    }
+    function drawBox(power, alpha = 1) {
+      if (alpha <= 0) return
+      light.color.set(returning ? tint : lime)
+      box.updateMatrix()
+      light.position.set(0, 1, 0).applyMatrix4(box.matrix)
+      light.intensity = power
+      cam.updateProjectionMatrix()
+      renderer.setClearColor(0, 0)
+      renderer.render(scene, cam)
+      c.save()
+      c.globalAlpha *= alpha
+      gl()
+      c.restore()
+    }
+    return { box, cam, hinges, pose, drawBox }
   }
+  const launch = studio(false),
+    dock = studio(true)
+  // Rasterise only the two hold frames at the end of each camera move.
+  const stills = []
+  function planet(index) {
+    if (!stills[index]) {
+      flight.render(index, !!index, true)
+      const frame = document.createElement('canvas')
+      frame.width = W
+      frame.height = H
+      frame.getContext('2d').drawImage(renderer.domElement, 0, 0)
+      stills[index] = frame
+    }
+    return stills[index]
+  }
+
+  const chars =
+    typeof Intl.Segmenter === 'function'
+      ? Array.from(new Intl.Segmenter('ru').segment(query), (part) => part.segment)
+      : str
+  const title = chars.length > 76 ? chars.slice(0, 75).concat('…') : chars
+  c.font = '810 120px Memdex'
+  c.letterSpacing = '-4.8px'
+  const advances = title.map((ch) => c.measureText(ch).width)
+  const length = advances.reduce((a, b) => a + b, 0)
+  const lines = []
+  // Measure by grapheme, wrapping at spaces. Keep prepositions with their
+  // following words, and also allow an unbroken long token to wrap.
+  const limit = portrait ? max(920, length / 3.45) : Infinity
+  for (let from = 0; from < title.length; ) {
+    let to = from,
+      split = -1,
+      lineWidth = 0
+    while (to < title.length && (to === from || lineWidth + advances[to] <= limit)) {
+      if (
+        title[to] === ' ' &&
+        to > from &&
+        !/(^| )(в|у|к|о|с|на|за|из|по|от|до|для|и)$/iu.test(title.slice(from, to).join(''))
+      )
+        split = to
+      lineWidth += advances[to++]
+    }
+    if (to < title.length && split > from && title[to] !== ' ') to = split
+    lines.push({ from, to, width: advances.slice(from, to).reduce((a, b) => a + b, 0) })
+    from = to
+    while (title[from] === ' ') from++
+  }
+  const fit = min(
+    1.35,
+    (portrait ? 931 : 1610) / max(1, ...lines.map((line) => line.width)),
+    (height * 0.45) / (lines.length * 132)
+  )
+  const letters = []
+  let travel = 0
+  for (const [row, line] of lines.entries()) {
+    let dx = -line.width / 2
+    for (let j = line.from; j < line.to; j++) {
+      letters.push({
+        letter: title[j],
+        x: (dx + advances[j] / 2) * fit,
+        offset: (row - (lines.length - 1) / 2) * 132 * fit,
+        f: (travel + advances[j] / 2) / max(1, length)
+      })
+      travel += advances[j]
+      dx += advances[j]
+    }
+    if (line.to < title.length) travel += advances.slice(line.to, lines[row + 1].from).reduce((a, b) => a + b, 0)
+  }
+  const ribbonWidth = portrait ? 902 : 1490
+  const lift = portrait ? height * 0.18 : 223
+  const mouth = cy + lift - 197
+  // The ribbon illustrates the query, with a stable pattern per string.
+  const bars = Array.from({ length: portrait ? 64 : 104 }, (_, i) => {
+    const f = i / (portrait ? 63 : 103)
+    return {
+      f,
+      x: (f - 0.5) * ribbonWidth,
+      h: 28 + rand(seed + i) * 158,
+      delay: 0.34 * f,
+      col: i % 9 < 2 ? lav : i % 7 === 4 ? fog : lime
+    }
+  })
+  function ribbon(t) {
+    const y = cy - (portrait ? height * 0.137 : 120) * s(t, 0.87, 1.77) - 69 * s(t, 1.72, 2.29)
+    for (const { letter, x, offset, f } of letters) {
+      const age = t - 0.21 * f
+      const k = s(age, 0.98, 1.32)
+      const pop = out(age, 0.14, 0.61)
+      const zoom = 0.72 + 0.28 * pop + 0.036 * sin(rad * pop)
+      obj(
+        cx + mix(x, (f - 0.5) * ribbonWidth, k) * zoom,
+        y + (1 - pop) * 74 + offset * (1 - k),
+        0,
+        fit * zoom,
+        pop * (1 - k),
+        () => {
+          c.scale(1 - 0.96 * k, 1 + 0.88 * k)
+          text(letter, 0, 0, 120, k > 0.2 ? lime : fog, 810, 'center', 'Memdex', -0.04)
+        }
+      )
+    }
+    function point(bar, at) {
+      const u = lin(at, 1.65 + bar.delay, 2.19 + bar.delay)
+      const a = TAU * (0.24 + 1.15 * u) + bar.f * 6.6
+      const wind = s(u, 0, 0.62)
+      const r = 1 - u ** 1.6
+      const x = cx + mix(bar.x, cos(a) * (portrait ? 378 : 550), wind) * r
+      const v = sin(a)
+      const z = 1 + v * 0.48 * wind
+      const py = mix(y + 20 * sin(9 * bar.f + t * 8), mouth, u ** 1.6) + v * wind * r * 114
+      return { x, y: py, angle: wind * cos(a) * 0.74, scale: z * (1 - u * u), u }
+    }
+    const energy = sin(rad * s(t, 1.08, 2.64))
+    glow(cx, y, 1020, lime, 0.16 * energy, 0.24)
+    for (const bar of bars) {
+      const a = s(t, 1.06 + 0.21 * bar.f, 1.35 + 0.21 * bar.f)
+      if (!a) continue
+      const pos = point(bar, t)
+      if (pos.u > 0 && pos.u < 1) {
+        c.globalAlpha = 0.35 * pos.u * pos.scale
+        c.beginPath()
+        c.moveTo(pos.x, pos.y)
+        for (let k = 1; k <= 6; k++) {
+          const pt = point(bar, t - k * 0.009)
+          c.lineTo(pt.x, pt.y)
+        }
+        c.strokeStyle = bar.col
+        c.lineWidth = 5 * pos.scale
+        c.stroke()
+        c.globalAlpha = 1
+      }
+      const h = (bar.h + 26 * sin(bar.f * 51 + t * 21)) * a
+      obj(pos.x, pos.y, pos.angle, pos.scale, a, () => rect(-5.1, -h / 2, 10.2, h, 5.1, bar.col))
+    }
+  }
+
+  function intro(t) {
+    full('#0c0a14')
+    const rise = out(t, 1.33, 2.12),
+      seal = s(t, 2.4, 2.82),
+      focus = s(t, 2.85, 3.4)
+    const zoom = s(t, 2.95, 3.64)
+    const thump = sin(lin(t, 2.68, 3.06) * TAU) * 0.122 * (1 - s(t, 2.81, 3.06))
+    const weight = 0.86 + sin(rad * rise) * 0.065
+    const py = mix(height + 260, cy + lift, rise) - lift * s(t, 2.52, 3.26) + 28 * thump
+    glow(cx, cy - 115, 1190, '#613dd1', 0.4)
+    glow(cx, py, 866, lime, 0.165 * rise, 0.72)
+    for (let i = 0; i < 270; i++) {
+      const a = rand(i + 33) * TAU,
+        r = (0.21 + rand(i) * 0.87) * (1030 + 65 * t + 620 * zoom)
+      const x = cx + cos(a) * r * (portrait ? 0.65 : 1),
+        y = cy + sin(a) * r * (portrait ? 1.15 : 0.63)
+      c.fillStyle = i % 3 ? '#ebeaff55' : '#d4ff6688'
+      const size = 0.7 + rand(i - 1) * 1.9
+      c.fillRect(x, y, size, size)
+    }
+    if (rise > 0) {
+      const open = 1 - seal
+      launch.pose(
+        cx,
+        py,
+        weight,
+        0.39 * (1 - focus),
+        (0.51 - 0.27 * rise) * (1 - focus),
+        (0.13 * sin(5.9 * t) - 0.05) * (1 - seal),
+        open,
+        thump
+      )
+      // Match the centre and projected radius of the printed smile to the globe.
+      const sticker = new T.Vector3((2 * 163) / 1024 - 1, 1.45 * (0.5 - 388 / 742), 0.811)
+      sticker.multiply(launch.box.scale).applyQuaternion(launch.box.quaternion)
+      launch.box.position.lerp(sticker.negate(), focus)
+      const targetZoom = 410.4 / (unit * weight * ((2 * 126) / 1024) * (21.5 / 24))
+      launch.cam.zoom = 1 + (targetZoom - 1) * zoom ** 2.45
+      launch.drawBox(3.35 * open)
+      const flash = sin(rad * s(t, 1.93, 2.81))
+      glow(cx, py - 176, 445, lime, flash * 0.87, 0.46)
+      glow(cx, py - 176, 329, fog, flash * 0.88, 0.056)
+    }
+    if (t < 2.54) ribbon(t)
+    if (t > 3.34) {
+      const frame = planet(0)
+      const factor = (launch.cam.zoom * unit * weight * ((2 * 126) / 1024) * (21.5 / 24)) / 410.4
+      // Bring the planet through a round aperture at the printed sticker.
+      // Only let the full sky show once the two discs coincide.
+      const sky = s(t, 3.54, 3.7)
+      full('#070614', s(t, 3.39, 3.64))
+      c.save()
+      c.beginPath()
+      c.arc(cx, cy, 424 * factor, 0, TAU)
+      c.clip()
+      c.globalAlpha = s(t, 3.34, 3.59)
+      c.drawImage(frame, cx * (1 - factor), cy * (1 - factor), width * factor, height * factor)
+      c.restore()
+      c.save()
+      c.globalAlpha = sky
+      c.drawImage(frame, 0, 0, width, height)
+      c.restore()
+    }
+  }
+
+  const landingLift = portrait ? height * 0.235 : 219
+  function land(t) {
+    const arrival = s(t, 21.05, 21.49)
+    const unseal = s(t, 21.67, 22.14)
+    const build = s(t, 21.25, 21.7) * (1 - s(t, 21.71, 22.05))
+    const kick = lin(t, 21.43, 21.79)
+    const squash = 0.15 * sin(TAU * kick) * (1 - kick)
+    const tremor = build * sin(t * 71)
+    const fold = s(t, 22.89, 23.42)
+    const vanish = s(t, 23.32, 23.64)
+    const show = 1 - s(t, 22.68, 23.59)
+    full('#0c0a14', show)
+    if (t < 21.69) {
+      c.save()
+      c.globalAlpha = 1 - s(t, 21.05, 21.69)
+      c.drawImage(planet(1), 0, 0, width, height)
+      c.restore()
+    }
+    if (vanish === 1) return
+    const y =
+      cy +
+      landingLift * arrival +
+      95 * squash +
+      10 * tremor -
+      38 * unseal -
+      7 * sin(t * 9) * unseal -
+      (landingLift - 119) * fold
+    const size = 0.14520265 * distance - 0.205 * arrival - 0.1 * unseal - 0.15 * fold - 0.37 * vanish
+    const shine = sin(rad * s(t, 21.59, 22.76))
+    glow(cx, y - 122, 1015, tint, show * (0.36 * arrival + 0.18 * build), 0.83)
+    glow(cx, y + 211, 600, lav, show * arrival * 0.52, 0.106)
+    glow(cx, y + 196, 355, '#050313', show * arrival * 0.98, 0.15)
+    for (let i = 0; i < 4; i++) {
+      const v = s(t, 22.89 + i * 0.04, 23.25 + i * 0.04)
+      dock.hinges[i].quaternion.setFromAxisAngle(
+        new T.Vector3(cos((i * rad) / 2), 0, -sin((i * rad) / 2)),
+        (v * rad) / 2
+      )
+    }
+    dock.pose(
+      cx + 8 * tremor,
+      y,
+      size,
+      -0.34 + 0.63 * arrival + 0.134 * unseal + 1.147 * fold,
+      (-0.52 + 0.78 * arrival + 0.06 * tremor - 0.42 * unseal) * (1 - fold),
+      0.12 * (1 - arrival) + tremor * 0.033 + 0.06 * sin(unseal * TAU) + 0.22 * fold + 1.2 * vanish,
+      unseal + 0.04 * build,
+      squash
+    )
+    dock.drawBox(shine * 4 + build + fold * 5, 1 - vanish)
+    glow(cx, y - 145, 499, tint, shine * 0.91, 0.72)
+    glow(cx, y - 140, 504, fog, build * 0.53 + shine * 0.69, 0.033)
+    // Paper fragments follow short ballistic arcs around the four photos.
+    for (let i = 0; i < 84; i++) {
+      const dt = t - 21.75 - rand(i) * 0.31
+      if (dt <= 0 || dt > 1.4) continue
+      const angle = rad * (0.1 + 0.8 * rand(i + 201)),
+        speed = 620 + rand(i + 702) * 978
+      const x = cx + cos(angle) * dt * speed
+      const py = cy + landingLift - 177 - sin(angle) * dt * speed + 837 * dt * dt
+      obj(x, py, i + dt * 10, 1 + rand(i + 2), s(dt, 0, 0.06) * (1 - s(dt, 0.64, 1.4)), () => {
+        rect(-4, -7, 2 + 6 * abs(cos(i + dt * 16)), 13, 1.3, [tint, lav, lime, fog][i % 4])
+      })
+    }
+  }
+
   function draw(t) {
     c.setTransform(W / width, 0, 0, H / height, 0, 0)
-    c.imageSmoothingQuality = 'high'
     c.imageSmoothingEnabled = true
-    c.globalCompositeOperation = 'source-over'
+    c.imageSmoothingQuality = 'high'
     c.globalAlpha = 1
     c.clearRect(0, 0, width, height)
-    if (t < 20.2) full('#090910')
     c.save()
-    if (t < 3.5) intro(t)
-    else if (t < 6.95) {
-      flights[0].render(lin(t, 3.5, 6.95), false)
+    if (t < 3.7) intro(t)
+    else if (t < 7.2) {
+      flight.render(lin(t, 3.7, 7.2), false)
       gl()
-      speed(t, 1 - s(t, 3.5, 3.96) + s(t, 6.59, 6.95), lav)
-    } else if (t < 9.35) {
-      aisle[0].render(lin(t, 6.95, 9.35), false)
+    } else if (t < 9.7) {
+      aisle.render(lin(t, 7.2, 9.7), false)
       gl()
-    } else if (t < 15.7) scan(t - 9.35)
-    else if (t < 17.6) {
-      aisle[1].render(lin(t, 15.7, 17.6), true)
+    } else if (t < 16.6) scan(t - 9.7)
+    else if (t < 18.45) {
+      const p = lin(t, 16.6, 18.45)
+      aisle.render(p, true)
       gl()
-    } else if (t < 20.2) {
-      flights[1].render(lin(t, 17.6, 20.2), true)
+      if (p > 0.923) {
+        flight.render(0, true)
+        c.globalAlpha = s(p, 0.923, 1)
+        gl()
+      }
+    } else if (t < 21.05) {
+      flight.render(lin(t, 18.45, 21.05), true)
       gl()
-      speed(t, 1 - s(t, 17.6, 17.96) + s(t, 19.91, 20.2), lav)
     } else land(t)
     c.restore()
-    if (t >= 9.35 && t < 9.51) full('#eeff7c', 0.87 * (1 - s(t, 9.35, 9.51)))
-    for (let [when, width, col] of [
-      [3.5, 0.21, '#adbdff'],
-      [6.95, 0.19, lav],
-      [9.35, 0.25, lime],
-      [15.7, 0.18, lav],
-      [17.6, 0.19, '#bcd9ff'],
-      [20.2, 0.18, lav]
-    ])
-      flare(t, when, width, col)
     caption(c, t, 'Memdex', innerWidth < 740, portraitAspect)
   }
-
+  // Stagger texture uploads across frames. This avoids blocking the
+  // first frame of a camera move on all the atlas uploads at once.
+  let disposed = false
+  const uploads = new Set()
+  let next
+  function schedule() {
+    if (disposed || !uploads.size || next) return
+    next = setTimeout(() => {
+      next = 0
+      if (disposed) return
+      const texture = uploads.values().next().value
+      uploads.delete(texture)
+      renderer.initTexture(texture)
+      schedule()
+    }, 36)
+  }
+  function warmScene(scene, cam) {
+    scene.traverse((obj) => {
+      if (!obj.material) return
+      for (const m of [].concat(obj.material)) {
+        if (m.map) uploads.add(m.map)
+        if (m.uniforms?.junction?.value) uploads.add(m.uniforms.junction.value)
+      }
+    })
+    schedule()
+    // Start compilation without a polling timer that could outlive skip().
+    renderer.compile(scene, cam)
+  }
+  const serverPrep = setTimeout(() => aisle.prepare(warmScene), 730)
+  const ready = flight.ready.then((maps) => {
+    if (disposed) return
+    for (const tx of maps) uploads.add(tx)
+    flight.prepare(warmScene)
+  })
   return {
-    ready: Promise.all(flights.map((f) => f.ready)),
+    ready,
     setResults,
     draw,
+    delivery,
     dispose() {
+      disposed = true
+      clearTimeout(next)
+      clearTimeout(serverPrep)
       renderer.dispose()
       renderer.forceContextLoss()
     }

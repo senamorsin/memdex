@@ -7,11 +7,15 @@
  const scoreLabel = root.querySelector('#runner-score'), bestLabel = root.querySelector('#runner-best')
  const ctx = play.querySelector('canvas').getContext('2d')
  if (!ctx) return
+ const progress = document.createElement('span')
+ progress.id = 'runner-progress'
+ progress.textContent = 'Генерация продолжается'
+ root.querySelector('#runner-message').after(progress)
  const width = 512, floor = 216, playerX = 82, ink = '#231936', lime = '#d1ff44'
  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
  const recordKey = 'memdex:runner:best'
  let active = false, frame, lastTime, best = 0, score = 0
- let onScreen = true, idleTimer, clock = 0, landing = 0
+ let onScreen = true, idleTimer, clock = 0, landing = 0, recovery = 1
  let distance, bonus, speed, height, velocity, jumps, obstacles, sparks, bonusTime
  try { best = Math.max(0, parseInt(localStorage.getItem(recordKey), 10) || 0) } catch {}
  bestLabel.textContent = best
@@ -88,20 +92,42 @@
   }
  }
  const fur = '#ff973b', cream = '#fff6db'
+ function carriedPixel(x,y,p) {
+  ctx.save()
+  if (p < 1) {
+   // The pixel bounces off the pavement once. The cat ducks and catches it.
+   const drop = Math.min(1,p/.54), bounce = Math.min(1,Math.max(0,(p-.54)/.29))
+   x += 13*Math.sin(Math.PI*drop) + 6*Math.sin(Math.PI*bounce)
+   y += (floor-8-y)*drop*(1-bounce)-52*4*drop*(1-drop)-10*4*bounce*(1-bounce)
+   ctx.translate(Math.round(x),Math.round(y))
+   ctx.rotate(Math.PI*2*(.75*drop+.25*bounce))
+  } else ctx.translate(Math.round(x),Math.round(y))
+  box(-9,-9,18,18,'#d4ff4240')
+  box(-7,-7,14,14,ink)
+  box(-5,-5,10,10,'#d4ff42')
+  box(-4,-4,5,2,'#fffecb')
+  box(-5,3,10,2,'#89c42d')
+  ctx.restore()
+ }
  // Pixel cat facing right. Legs and tail use the distance travelled as their gait.
  function cat() {
   const stride = Math.floor(distance/14)%4
   const ready = root.dataset.state === 'ready'
+  const carrying = root.dataset.pixel === '1'
+  const caught = carrying && root.dataset.state === 'over' && !reduced.matches
+  const recoil = caught ? Math.min(1,recovery/.28) : 0
+  const duck = caught && recovery<1 ? Math.sin(Math.PI*Math.max(0,(recovery-.54)/.46)) : 0
   const lift = reduced.matches || height ? 0 : ready ? Math.round(1+Math.sin(clock*4)) : stride%2*2
-  const x = playerX-21, y = floor-38-height-lift
+  const x = playerX-21-Math.round(recoil*(20-6*duck))
+  const y = floor-38-Math.round((height+lift)*(1-recoil)+11*Math.sin(Math.PI*recoil))
   box(x+2,floor-3,38,3,'#23193666')
   ctx.save()
   // Compress around the paws on landing without changing the hitbox.
-  if (!reduced.matches && landing>0) {
-   const compression = Math.sin(Math.PI*landing/.14)*.14
-   ctx.translate(playerX,floor)
+  if (!reduced.matches && (landing>0 || duck>0)) {
+   const compression = caught ? duck*.23 : Math.sin(Math.PI*landing/.14)*.14
+   ctx.translate(x+21,floor)
    ctx.scale(1+compression,1-compression)
-   ctx.translate(-playerX,-floor)
+   ctx.translate(-x-21,-floor)
   }
   const wave = reduced.matches ? 0 : Math.round(3*Math.sin(clock*(ready ? 5 : 20)))
   const tail = height ? 6 : 3+wave
@@ -134,13 +160,14 @@
   box(x+17,y+3,32,23,ink)
   box(x+20,y+6,26,17,fur)
   box(x+26,y+16,20,7,cream)
-  const blink = ready && !reduced.matches && clock%2.8>2.62
+  const blink = (ready && !reduced.matches && clock%2.8>2.62) || duck>.7
   for (const eye of [26,40]) box(x+eye,y+(blink ? 13 : 10),4,blink ? 2 : 6,ink)
   box(x+34,y+16,4,3,ink)
   box(x+24,y+17,5,3,'#ff887c')
   box(x+14,y+19,7,2,ink)
   box(x+46,y+19,7,2,ink)
   ctx.restore()
+  if (carrying) carriedPixel(x+43+duck*5,y+24+duck*3,caught ? recovery : 1)
  }
  function obstacle(item) {
   const x=item.x, y=floor-item.h, w=item.w
@@ -215,6 +242,7 @@
  }
  function setState(state) {
   cancelAnimationFrame(frame)
+  recovery = 1
   root.dataset.state = state
   updateIdle()
   const playing = state === 'playing', paused = state === 'paused'
@@ -228,7 +256,19 @@
   if (playing) {
    lastTime = performance.now()
    frame = requestAnimationFrame(tick)
-  } else storeBest()
+  } else {
+   storeBest()
+   if (state === 'over' && root.dataset.pixel === '1' && !reduced.matches) {
+    const start = performance.now()
+    recovery = 0
+    function recover(now) {
+     recovery = Math.max(0,Math.min(1,(now-start)/850))
+     draw()
+     if (recovery<1) frame = requestAnimationFrame(recover)
+    }
+    frame = requestAnimationFrame(recover)
+   }
+  }
  }
  function reset() {
   clock = landing = 0
@@ -308,10 +348,21 @@
  }
  function suspend() {
   if (root.dataset.state === 'playing') setState('paused')
+  if (recovery<1) {
+   cancelAnimationFrame(frame)
+   recovery = 1
+   draw()
+  }
  }
+ // The intro can hand off or finish while the runner is idle or paused.
+ new MutationObserver(() => {
+  if (distance === undefined) return
+  if (recovery<1 && root.dataset.pixel !== '1') suspend()
+  else draw()
+ }).observe(root,{attributes:true,attributeFilter:['data-pixel']})
  play.onclick = jump
  document.addEventListener('keydown',event => {
-  if (root.hidden || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
+  if (root.hidden || root.closest('[inert]') || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
   if (event.target === document.body && event.code === 'Space') {
    // Start with Space after submitting, but leave typing and page navigation alone.
    const box = play.getBoundingClientRect()

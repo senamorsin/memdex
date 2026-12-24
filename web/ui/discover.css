@@ -53,6 +53,33 @@ h1 svg{display:block;position:absolute;z-index:-1;inset:.08em -7% auto;width:116
 .intro .modes span{height:42px;padding:0 17px;font-size:15px;font-weight:590;border-radius:13px}
 .intro .modes input:checked+span{background:var(--ink);color:var(--paper)}
 .intro .modes input:checked+span svg{color:inherit}
+@media (min-width:1081px) and (pointer:fine){
+ html{scrollbar-gutter:stable both-edges}
+ .results{min-height:calc(100svh + var(--mode-scroll,0px))}
+ /* One sliding background. The radio buttons and the focus ring stay put. */
+ .intro .modes{
+  --gap:5px;--step:calc(100% + var(--gap));
+  display:inline-grid;grid-template-columns:repeat(3,1fr);gap:var(--gap);
+  position:relative;isolation:isolate;background:var(--paper)
+ }
+ .intro .modes::before{
+  content:"";position:absolute;grid-area:1 / 1 / 2 / 2;inset:0;pointer-events:none;
+  background:var(--ink);border-radius:13px;
+  transition:transform .34s cubic-bezier(.22,.78,.22,1)
+ }
+ .modes:has([value=image]:checked)::before{transform:translateX(var(--step))}
+ .modes:has([value=text]:checked)::before{transform:translateX(calc(2 * var(--step)))}
+ /* Invert only the part of each glyph that the moving background crosses. */
+ .intro .modes label span,.intro .modes input:checked+span{
+  color:white;background:transparent;mix-blend-mode:difference;pointer-events:none;transition:opacity .16s
+ }
+ .intro .modes label:not(:hover) input:not(:checked)+span{opacity:.65}
+ .intro .modes input:focus-visible+span{outline:none}
+ .intro .modes label:has(:focus-visible){outline:3px solid var(--focus);outline-offset:2px;border-radius:13px}
+ .results section{transition:opacity .18s;overflow-anchor:none}
+ .results section[aria-busy=true]{transition-delay:.1s}
+ .results .filter-row select{width:clamp(160px,17vw,220px)}
+}
 .intro form{height:80px;width:100%;border-radius:24px;padding:9px 10px 9px 24px;gap:13px;border:2px solid var(--ink);
  box-shadow:0 5px 0 var(--ink),0 13px 25px #2410290a}
 .intro form:focus-within{box-shadow:0 5px 0 var(--ink),0 0 0 7px #b699ff59}

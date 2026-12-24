@@ -1,7 +1,14 @@
-// Motion set • server aisle, dock and vector launch
+import { ticketPose } from './scan.js'
+
+// Tracking shot • rack aisle, optical gateway and return dock
 export function makeServer(T, renderer, parcel, portraitAspect = 0) {
+  const portrait = portraitAspect > 0
+  const width = portrait ? 1080 : 1920
+  const height = portrait ? 1080 / portraitAspect : 1080
+  const tickets = Array.from({ length: 4 }, (_, i) => ticketPose(i, portraitAspect))
+  const ticketLift = portrait ? Math.max(0.1, Math.min(0.72, 1.33 - 1.34 * portraitAspect)) : 0.72
   const scene = new T.Scene(),
-    cam = new T.PerspectiveCamera(51, portraitAspect || 16 / 9, 0.04, 145),
+    cam = new T.PerspectiveCamera(51, width / height, 0.04, 145),
     A = Math.PI * 2,
     lime = 0xd4ff4b,
     white = 0xf2faff
@@ -272,7 +279,7 @@ export function makeServer(T, renderer, parcel, portraitAspect = 0) {
     let a = rand() * A,
       rad = 0.08 + rand() * 0.95,
       delay = rand() * 0.55
-    let kind = i < 42 ? 0 : i < 98 ? 1 : 2
+    let kind = i < 23 ? 0 : i < 98 ? 1 : 2
     let m = obj(kind === 0 ? plane : block, kind ? sheets[i % 3] : glyphs[i % glyphs.length])
     packets.push({ m, a, rad, delay, kind, rnd: rand() })
   }
@@ -286,10 +293,6 @@ export function makeServer(T, renderer, parcel, portraitAspect = 0) {
     let m = obj(block, i % 5 === 0 ? signal : bar, x, 0, 0)
     streaks.push({ x, y, z: rand(), m })
   }
-  const cone = obj(
-    new T.CylinderGeometry(1.6, 0.51, 1, 32, 1, true),
-    base(0xc7ff6a, { ...additive, opacity: 0.17, side: T.DoubleSide })
-  )
   let flare = haze(0, 1.9, 0.04, 5, 4, lime, 0),
     star = haze(0, 2.06, 0.19, 12, 0.36, white, 0)
   const dustPos = new Float32Array(3 * 1000)
@@ -304,6 +307,11 @@ export function makeServer(T, renderer, parcel, portraitAspect = 0) {
   )
   let cards = null
   function createCards() {
+    // Bounce a small amount of colour sampled from the actual ticket art
+    // onto the inside of the carton while the flaps pass over it.
+    const sampleCanvas = document.createElement('canvas')
+    sampleCanvas.width = sampleCanvas.height = 1
+    const sampler = sampleCanvas.getContext('2d', { willReadFrequently: true })
     cards = parcel.userData.cats.slice(0, 4).map((im, i) => {
       let texCard = tex(512, 622, (k) => {
         k.fillStyle = i % 2 ? '#d4ff4b' : '#fff'
@@ -319,168 +327,482 @@ export function makeServer(T, renderer, parcel, portraitAspect = 0) {
           h = (im.naturalHeight || im.height) * sc
         k.drawImage(im, 256 - w / 2, 270.5 - h / 2, w, h)
         k.restore()
-        k.fillStyle = '#17171d'
-        k.font = 'bold 54px monospace'
+        k.fillStyle = '#101015'
+        k.font = '800 54px Memdex'
         k.fillText('0' + (i + 1), 26, 595)
-        for (let j = 0; j < 45; j++) if (j % 3) k.fillRect(268 + j * 4.9, 555, 1 + rand() * 3.5, 38)
+        for (let j = 0; j < 45; j++) if (j % 3) k.fillRect(268 + j * 4.9, 555, 1 + sample(j + 16) * 3.5, 38)
       })
-      return obj(plane, base(0xfdfbff, { map: texCard, alphaTest: 0.5, side: T.DoubleSide }))
+      const card = obj(plane, base(0xffffff, { fog: false, map: texCard, alphaTest: 0.5, side: T.DoubleSide }))
+      sampler.drawImage(im, 0, 0, 1, 1)
+      const [r, g, b] = sampler.getImageData(0, 0, 1, 1).data
+      card.userData.tint = new T.Color(r / 255, g / 255, b / 255)
+      return card
     })
   }
+  const fract = (x) => x - Math.floor(x)
+  const sample = (n) => fract(Math.sin(n * 127.1 + 193.4) * 43758.5453123)
+  const mix = (a, b, t) => a + (b - a) * t
+  const Pi = Math.PI,
+    { sin, cos } = Math
+  // The aperture is a real grille. Twin louvres slide apart in front
+  // of a ribbed bore; the lens follows the vector stream through it.
+  const gate = new T.Group()
+  gate.position.set(0, 3.57, -4.4)
+  scene.add(gate)
+  const sleeve = new T.CylinderGeometry(1.6, 1.6, 6.8, 64, 1, true)
+  const barrel = obj(sleeve, base(0x0b081b, { side: T.BackSide }), 0, 0, -3.4, gate)
+  barrel.rotation.x = Pi / 2
+  const ring = (r, w, m, z) => obj(new T.RingGeometry(r - w, r, 96), m, 0, 0, z, gate)
+  ring(2.22, 0.63, black, 0)
+  ring(2.17, 0.45, edge, 0.012)
+  ring(2.18, 0.019, uv, 0.014)
+  ring(1.98, 0.055, steel, 0.022)
+  ring(1.72, 0.085, black, 0.04)
+  ring(1.645, 0.033, signal, 0.052)
+  ring(1.585, 0.05, metal, 0.043)
+  for (let j = 0; j < 15; j++) {
+    const z = -0.32 - j * 0.43
+    ring(1.605, 0.091, edge, z)
+    ring(1.544, 0.021, j % 4 === 0 ? signal : uv, z + 0.01)
+  }
+  for (let i = 0; i < 68; i++) {
+    const a = (A * i) / 68
+    const tooth = obj(
+      block,
+      i % 17 < 4 ? signal : i % 17 === 5 ? icy : black,
+      1.831 * sin(a),
+      1.831 * cos(a),
+      0.026,
+      gate
+    )
+    tooth.rotation.z = -a
+    tooth.scale.set(0.063, 0.127, 0.04)
+    if (i % 4 === 0) {
+      const screw = obj(new T.CircleGeometry(0.048, 6), steel, 2.06 * sin(a), 2.06 * cos(a), 0.036, gate)
+      screw.rotation.z = a
+    }
+  }
+  // A steel gantry ties the circular duct to both rack banks.
+  const support = new T.Group()
+  support.position.z = gate.position.z - 0.38
+  scene.add(support)
+  for (const side of [-1, 1]) {
+    obj(block, metal, side * 2.22, 3.53, 0, support).scale.set(0.44, 7, 0.5)
+    obj(block, steel, side * 2.34, 3.53, 0.281, support).scale.set(0.062, 6.98, 0.07)
+    obj(block, uv, side * 2.375, 3.53, 0.323, support).scale.set(0.019, 6.98, 0.024)
+    for (const y of [1.17, 5.96]) {
+      obj(block, metal, 0, y, -0.067, support).scale.set(4.43, 0.54, 0.47)
+      obj(block, edge, 0, y, 0.153, support).scale.set(3.9, 0.32, 0.14)
+      for (const n of [0, 1, 2, 3, 4, 5]) {
+        const bolt = obj(block, n > 3 ? signal : cool, side * (1.22 + 0.106 * n), y, 0.245, support)
+        bolt.scale.set(0.056, 0.2, 0.032)
+        bolt.rotation.z = 0.41
+      }
+      const brace = obj(block, steel, side * 1.63, y + (3.56 - y) * 0.24, 0.205, support)
+      brace.scale.set(0.23, 1.85, 0.128)
+      brace.rotation.z = side * (y < 3 ? -0.78 : 0.78)
+    }
+  }
+  // Batch the rigid fittings, keeping only the moving shutters independent.
+  for (const assembly of [gate, support]) {
+    const groups = new Map()
+    for (const piece of assembly.children) {
+      if (piece.geometry !== block) continue
+      if (!groups.has(piece.material)) groups.set(piece.material, [])
+      groups.get(piece.material).push(piece)
+    }
+    for (const [m, parts] of groups) {
+      const instance = new T.InstancedMesh(block, m, parts.length)
+      parts.forEach((part, i) => {
+        part.updateMatrix()
+        instance.setMatrixAt(i, part.matrix)
+        part.removeFromParent()
+      })
+      assembly.add(instance)
+    }
+  }
+  const shutters = []
+  for (let i = -8; i <= 8; i++)
+    for (let side of [-1, 1]) {
+      let y = 0.184 * i,
+        width = Math.sqrt(1.57 ** 2 - y ** 2)
+      const slat = obj(block, steel, 0, y, -0.012, gate)
+      slat.rotation.x = -0.68
+      const light = obj(block, i % 4 ? edge : signal, 0, 0.552, 0.42, slat)
+      light.scale.set(0.99, 0.056, 0.26)
+      shutters.push({ slat, width, side, i })
+    }
+  // Atmospheric layers render in display colour to meet the neighbouring
+  // scenes at their exact endpoints, independently of the ACES exposure.
+  const gateSpace = base(0x080615, { fog: false })
+  obj(new T.CircleGeometry(1.69, 64), gateSpace, 0, 0, -6.76, gate)
+  const portalGlow = haze(0, 3.57, -5, 4, 4, lime, 0.52)
+  const foreground = new T.Scene()
+  // Preserve the positions of the sorter’s 368 incoming sparks. Growing one
+  // texture through the aperture keeps this handoff to a single draw call.
+  function approach() {
+    const map = tex(width, height, (c, w, h) => {
+      const cx = w / 2,
+        cy = h / 2
+      function glow(x, y, r, color, alpha, stretch = 1) {
+        c.save()
+        c.globalAlpha = alpha
+        c.translate(x, y)
+        c.scale(1, stretch)
+        const g = c.createRadialGradient(0, 0, 0, 0, 0, r)
+        g.addColorStop(0, color)
+        g.addColorStop(0.36, color + '77')
+        g.addColorStop(1, color + '00')
+        c.fillStyle = g
+        c.fillRect(-r, -r, 2 * r, 2 * r)
+        c.restore()
+      }
+      const lime = '#d1ff42',
+        fog = '#f7f7ef'
+      c.fillStyle = '#080615'
+      c.fillRect(0, 0, w, h)
+      glow(cx + 70, cy - 10, 1390, '#6931c7', 0.17)
+      for (let i = 0; i < 560; i++) {
+        const x = sample(i + 81) * (w + 100) - 50,
+          y = sample(i + 711) * (h + 60) - 30,
+          size = sample(i + 124) * 2.4 + 0.5,
+          b = sample(i + 808)
+        c.fillStyle = b > 0.92 ? lime : b > 0.66 ? fog : '#b9a0ff'
+        c.globalAlpha = (0.08 + b * 0.59) * (0.78 + 0.22 * sin(x))
+        c.fillRect(x, y, size, size)
+      }
+      c.fillStyle = lime
+      for (let i = 0; i < 368; i++) {
+        const r = 20 + sample(i + 217) ** 1.65 * 1090,
+          a = i * 2.39996 + r * 0.0008
+        const size = (1 + 4 * sample(i + 1)) * (0.6 + r / 1550)
+        c.globalAlpha = 0.19 + 0.7 * sample(i + 61)
+        c.fillRect(cx + cos(a) * r, cy + sin(a) * r * 0.64, size, size)
+      }
+      c.globalAlpha = 1
+      glow(cx, cy, 555, lime, 0.5, 0.35)
+      glow(cx, cy, 690, lime, 0.82, 0.027)
+      glow(cx, cy, 110, fog, 0.85)
+    })
+    map.colorSpace = T.NoColorSpace
+    return map
+  }
+  const air = new T.ShaderMaterial({
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+    uniforms: {
+      junction: { value: null },
+      phase: { value: 0 },
+      strength: { value: 0 },
+      mode: { value: 0 },
+      sensor: { value: portrait ? new T.Vector2(1, height / width) : new T.Vector2(1.77778, 1) }
+    },
+    vertexShader: `
+      varying vec2 v;
+      void main(){ v=uv;gl_Position=vec4(position.xy*2.,0.,1.); }
+    `,
+    fragmentShader: `
+      varying vec2 v;
+      uniform float phase, strength, mode;
+      uniform vec2 sensor;
+      uniform sampler2D junction;
+      float hash(vec2 q) {
+        vec3 n=fract(vec3(q.xyx)*vec3(.1031,.1030,.0973));
+        n+=dot(n,n.yzx+33.33);
+        return fract((n.x+n.y)*n.z);
+      }
+      float noise(vec2 p){
+        vec2 u=fract(p),i=floor(p);u=u*u*(3.-2.*u);
+        return mix(mix(hash(i),hash(i+vec2(1.,0.)),u.x),
+                   mix(hash(i+vec2(0.,1.)),hash(i+1.),u.x),u.y);
+      }
+      void main(){
+        vec2 q=(v-.5)*sensor;
+        float r=length(q);
+        if(mode < .5){
+          vec2 uv=q*(7.-5.8*phase)+vec2(3.7+phase*.8,7.);
+          float n=.55*noise(uv)+.25*noise(uv*2.13)+.13*noise(uv*4.43)+.07*noise(uv*9.2);
+          float a=1.-smoothstep(.04,.85,phase*1.43-.36*r-.84*(n-.5));
+          vec3 fog=vec3(198.,217.,247.)/255.+(.23*(n-.5)+.1*r)*min(1.,phase*5.);
+          gl_FragColor=vec4(fog,mix(a,1.,1.-smoothstep(.0,.16,phase))*strength);
+        }else if(mode < 1.5){
+          vec3 col=vec3(17.,11.,33.)/255.;
+          float center=sensor.x==1. ? .11*sensor.y : .148;
+          float d=length((q-vec2(0.,center))*vec2(.93,1.43));
+          col=mix(col,vec3(.478,.341,.859),.42*max(0.,1.-d));
+          d=length((q-vec2(0.,center-.054))*vec2(1.33,4.02));
+          col=mix(col,vec3(.741,.666,1.),.14*max(0.,1.-d));
+          gl_FragColor=vec4(col,strength);
+        }else if(mode < 2.5) {
+          gl_FragColor=vec4(texture2D(junction,(v-.5)*(1.-.22*(1.-phase))+.5).rgb,strength);
+        }else{
+          vec3 col=vec3(8.,6.,21.)/255.+vec3(.06,.025,.135)*exp(-r*3.4);
+          for(int j=0;j<3;j++){
+            vec2 pt=q*(52.+float(j)*33.)*(1.-phase*(.18+.11*float(j)));
+            vec2 cell=floor(pt);
+            float h=hash(cell+float(j)*3.4);
+            vec2 d=fract(pt)-vec2(.2+.6*hash(cell),.2+.6*hash(cell+23.));
+            col+=mix(vec3(.77,.7,1.),vec3(.76,.96,.24),step(.94,h))
+                *step(.973,h)*exp(-dot(d,d)*240.)*(.36+.27*float(j));
+          }
+          gl_FragColor=vec4(col,strength);
+        }
+      }
+    `
+  })
+  const screen = obj(plane, air)
+  screen.frustumCulled = false
+  screen.renderOrder = 900
+  const orbitKey = new T.DirectionalLight(0xfff9e1, 2.1)
+  const orbitRim = new T.DirectionalLight(0xbdafff, 3.1)
+  orbitKey.position.set(-5, 6, 7)
+  orbitRim.position.set(4, 3, -4)
+  const orbitHemi = new T.HemisphereLight(0xe3eeff, 0xaebfff, 1.38)
+  scene.add(orbitKey, orbitRim, orbitHemi)
+  foreground.add(orbitKey.clone(), orbitRim.clone(), orbitHemi.clone())
+
+  const seal = obj(
+    plane,
+    base(0xffffff, {
+      map: tex(128, 512, (ctx, w, h) => {
+        ctx.fillStyle = '#d4ff4b'
+        ctx.fillRect(0, 0, w, h)
+        ctx.fillStyle = '#1a1722'
+        for (let y = 0; y < h; y += 82) {
+          ctx.beginPath()
+          ctx.moveTo(13, y + 46)
+          ctx.lineTo(64, y + 16)
+          ctx.lineTo(115, y + 46)
+          ctx.lineTo(115, y + 66)
+          ctx.lineTo(64, y + 36)
+          ctx.lineTo(13, y + 66)
+          ctx.fill()
+        }
+      })
+    }),
+    0,
+    0.755,
+    0,
+    parcel
+  )
+  seal.rotation.x = -Pi / 2
+  const clamp = obj(block, steel, 0, 0, 0, parcel)
+  clamp.scale.set(0.58, 0.11, 0.132)
+  const edgeGlow = obj(block, signal, 0, 0.36, 0.52, clamp)
+  edgeGlow.scale.set(0.88, 0.16, 0.08)
+  const pose = new T.Quaternion(),
+    local = new T.Quaternion(),
+    angles = new T.Euler()
+  const near = new T.Vector3()
+  const setParent = (o, parent) => {
+    if (o.parent !== parent) parent.add(o)
+  }
   function render(p, back = false) {
-    let e = (a, b) => sat((p - a) / (b - a)),
+    const e = (a, b) => sat((p - a) / (b - a)),
       k = (a, b) => s(e(a, b))
-    const t = back ? 1 - p : p
-    const ramp = back ? k(0.625, 0.995) : 1 - k(0, 0.52)
-    let z = back ? ramp * 28 : 31.5 * pow(1 - e(0, 0.538), 1.77)
-    let descend = back ? k(0.64, 0.87) : 1 - k(0.28, 0.535)
-    let roll = back ? e(0.65, 1) : 1 - e(0, 0.568)
-    let droop = back ? 0 : Math.sin(e(0.521, 0.607) * Math.PI)
-    let x = back ? Math.sin(ramp * 5) * 0.75 - 0.35 * ramp : 1.24 * Math.sin(roll * 4.9) * roll
-    const py = diskTop + 0.745 + descend * (1.64 + 0.33 * Math.sin(roll * 4.6)) - 0.047 * droop
-    let entering = back ? 0 : 1 - k(0, 0.24),
-      leaving = back ? k(0.78, 1) : 0
-    let opening = back ? 1 - k(0.405, 0.644) : k(0.587, 0.763)
+    const exit = back ? k(0.76, 0.923) : 0
+    const lift = back ? k(0.626, 0.848) : 0
+    const impact = back ? 0 : e(0.408, 0.538)
+    const spring = sin(impact * Pi * 3) * pow(1 - impact, 2)
+    const flight = back ? k(0.64, 0.978) : pow(1 - e(0, 0.427), 1.72)
+    const z = back ? flight * 29 : flight * 32
+    const x = back ? -sin(flight * Pi * 1.8) * 0.63 : 1.23 * sin(flight * 5.2) * Math.sqrt(flight)
+    const descend = back ? lift : 1 - k(0.19, 0.423)
+    const py = diskTop + 0.741 + descend * (1.7 + 0.26 * sin(flight * 5)) - 0.124 * spring
+    const open = back ? 1 - k(0.44, 0.57) : k(0.455, 0.619)
+    const dive = back ? 0 : k(0.595, 0.843)
+    const race = back ? 0 : pow(e(0.685, 1), 1.64)
+    const snap = back ? sin(Pi * e(0.556, 0.642)) : 0
+    const cameraZ = back
+      ? z + 7.78 - 3.39 * k(0.132, 0.54) + 1.4 * k(0.6, 0.8) + 1.097 * exit
+      : z + 4.62 + 1.72 * sin(Pi * e(0.04, 0.461)) - 0.44 * k(0.41, 0.583) - 16.82 * race
+    if (back) {
+      cam.position.set(
+        (1.19 - 1.61 * k(0.048, 0.56) - 1.05 * sin(Pi * flight)) * (1 - exit),
+        mix(3.48 + 1.6 * k(0.124, 0.55) - 2.74 * lift, py, exit),
+        cameraZ
+      )
+      const fanLift = portrait ? Math.min(1.4, 0.79 / portraitAspect) : 1.29
+      cam.lookAt(x, py + fanLift * (1 - k(0.19, 0.495)) + 0.31 * (1 - exit), z)
+      cam.rotateZ((0.048 * sin(7 * p) - 0.242 * flight) * (1 - exit))
+      cam.fov = 43 + 5 * k(0.1, 0.51) + 10 * k(0.65, 0.81) - 20 * exit
+    } else {
+      cam.position.set(
+        (-1.45 * sin(p * 6) - 0.46) * (1 - dive),
+        mix(py + 0.69 + 1.94 * k(0.07, 0.524) + 0.112 * sin(p * 16), 3.57, dive),
+        cameraZ
+      )
+      cam.lookAt(x * 0.8, mix(py + 0.38 + 0.18 * k(0.4, 0.57), 3.57, dive), mix(z, -5, dive) - race * 17)
+      cam.rotateZ(0.157 * sin(10 * p + 1) * (1 - k(0.205, 0.526)) + 0.046 * sin(p * 12) - 0.275 * sin(dive * Pi))
+      cam.fov = 56 + 6 * sin(Pi * e(0, 0.32)) - 9 * k(0.21, 0.55) + 21 * dive - 18 * k(0.9, 1)
+    }
+    if (portrait) {
+      // Keep a fixed span in world units around the parcel through the crane
+      // move, then let the lens open into the vent or lock onto the globe.
+      const span = back
+        ? 4.79 + 0.43 * open + 0.72 * (1 - k(0.15, 0.47)) + 0.43 * lift
+        : 4.82 + 0.44 * open + 0.54 * (1 - k(0.06, 0.39))
+      const distance = Math.hypot(cam.position.x - x, cam.position.y - py, cameraZ - z)
+      const plane = span / (2 * distance)
+      const lens = back ? mix(plane, Math.tan((19 * Pi) / 180), exit) : mix(plane, 0.66 - 0.18 * k(0.88, 1), dive)
+      cam.fov = T.MathUtils.radToDeg(2 * Math.atan(lens / portraitAspect))
+      // Lift the optical axis on long phones so the vent clears the captions.
+      const shift = back ? 0 : 0.066 * k(0.2, 0.46) * (1 - dive) * sat((0.72 - portraitAspect) / 0.2)
+      cam.setViewOffset(portraitAspect, 1, 0, -shift, portraitAspect, 1)
+    } else cam.updateProjectionMatrix()
+    cam.updateMatrixWorld()
+    const space = back ? k(0.8, 0.93) : k(0.902, 0.976)
+    const overlay = back ? (p < 0.2 ? 1 - k(0, 0.152) : space) : p < 0.3 ? 1 - k(0.171, 0.23) : space
+    if (!back && !air.uniforms.junction.value) air.uniforms.junction.value = approach()
+    screen.visible = overlay > 0
+    air.uniforms.mode.value = back ? (p < 0.2 ? 1 : 3) : p < 0.3 ? 0 : 2
+    air.uniforms.strength.value = overlay
+    air.uniforms.phase.value = back ? e(0.8, 1) : p < 0.3 ? e(0, 0.206) : e(0.895, 1)
+
+    gate.visible = support.visible = !back
+    portalGlow.visible = !back
+    portalGlow.material.opacity = 0.13 + 0.38 * k(0.55, 0.81)
+    gate.rotation.z = -0.37 + 0.29 * sin(4.6 * p) + 0.54 * dive
+    for (const { slat, width, side, i } of shutters) {
+      const gap = k(0.771 + 0.003 * Math.abs(i), 0.886 + 0.003 * Math.abs(i))
+      slat.position.x = side * width * (0.5 + 0.5 * gap)
+      slat.scale.set(width * (1 - gap), 0.086, 0.128)
+      slat.visible = gap < 0.995
+    }
+
+    // Let the orbit key and rim take over while still within the racks.
+    const outside = back ? k(0.69, 0.8) : 0
+    key.intensity = 2.72 * (1 - outside)
+    fill.intensity = 1.4 * (1 - outside)
+    rim.intensity = 32 * (1 - outside)
+    hemi.intensity = 1.42 * (1 - outside)
+    orbitKey.intensity = 2.1 * outside
+    orbitRim.intensity = 3.1 * outside
+    orbitHemi.intensity = 1.38 * outside
+    const flying = back && p >= 0.8
+    setParent(parcel, flying ? foreground : scene)
     parcel.position.set(x, py, z)
-    parcel.scale.set(1 + 0.035 * droop, 1 - 0.072 * droop, 1 + 0.035 * droop)
+    parcel.scale.set(1 + 0.054 * spring, 1 - 0.131 * spring - 0.032 * snap, 1 + 0.054 * spring)
     parcel.rotation.order = 'YXZ'
     parcel.rotation.set(
-      0.008 * opening + roll * (0.1 + 0.45 * Math.sin(roll * 5)),
-      -0.23 - 0.23 * Math.sin(t * 3.2) + roll * (back ? -1 : 1) * 1.26,
-      -0.019 * opening + roll * 0.65 * Math.sin(roll * 4.4)
+      0.41 * sin(5 * flight) * flight,
+      -0.413 + 1.36 * flight * (back ? -1 : 1),
+      0.49 * sin(flight * 5.7) * flight + 0.043 * spring
     )
-    if (entering > 0) {
-      parcel.rotation.y += entering * -1.51
-      parcel.rotation.z += entering * 0.68
-      parcel.rotation.x -= entering * 0.01
-    }
-    if (leaving > 0) {
-      parcel.rotation.y += leaving * 1.01
-      parcel.rotation.x -= leaving * 0.15
-      parcel.rotation.z += leaving * 0.51
-    }
-    parcel.userData.open(opening)
-    rim.position.set(x - 1.9, py + 2, z - 2.2)
-    let bx = back
-      ? Math.sin(1.13 - p * 2.65) * 1.24 * (1 - ramp)
-      : (-1.6 * Math.sin(p * 5.3) - 0.47) * (1 - k(0.63, 0.945))
-    let by = back
-      ? 3.66 + 1.69 * k(0.21, 0.57) - 2.7 * k(0.64, 0.95)
-      : py + 1.74 + 1.47 * k(0.421, 0.775) + 0.13 * Math.sin(p * A * 2.2)
-    const dash = back ? 0 : k(0.766, 1)
-    let cz
     if (back) {
-      let accel = pow(e(0.61, 1), 2)
-      cz = z + 6.95 - 2.52 * k(0.18, 0.59) + 1.44 * k(0.57, 0.75) - 2.24 * pow(e(0.827, 1), 2.1)
-      cam.position.set(bx + x * 0.27 - 0.63 * leaving, by - 0.02 * leaving, cz)
-      if (!portraitAspect) {
-        cam.fov = 43 + 4 * k(0.15, 0.55) + 16 * k(0.65, 0.85) - 8 * k(0.85, 1)
-        cam.lookAt(x * (0.78 + 0.22 * leaving), py + 1.24 * (1 - k(0.17, 0.56)) + 0.28 - 0.33 * accel, z)
-      }
-    } else {
-      cz = z + 5.1 - 1.9 * entering + 1.42 * Math.sin(Math.PI * e(0, 0.62)) - 0.85 * k(0.48, 0.72)
-      cz -= (portraitAspect ? 1.54 : 3.86) * dash
-      cam.position.set(bx - 0.73 * entering, by - 0.93 * dash - 1.52 * entering, cz)
-      if (!portraitAspect) {
-        cam.fov = 51 + 11 * roll - 3 * k(0.44, 0.72) + 18 * dash
-        cam.lookAt(x * (0.7 + 0.3 * entering), py + 0.22 * (1 - entering) + 0.39 * k(0.46, 0.71) + 0.84 * dash, z)
-      }
+      pose.copy(cam.quaternion).multiply(local.setFromEuler(angles.set(-0.34, -0.52, 0.12, 'YXZ')))
+      parcel.quaternion.slerp(pose, exit)
+      if (exit > 0) parcel.scale.setScalar(mix(1, cam.position.distanceTo(parcel.position) * 0.14520265, exit))
     }
-    if (portraitAspect) {
-      // Track the parcel with a horizontal field of view. Shifting the lens
-      // leaves space for the fan above it without tipping the aisle upwards.
-      const fan = back ? 1 - k(0.215, 0.52) : 0
-      const docked = back ? 1 - k(0.63, 0.86) : k(0.31, 0.65)
-      const width = 4.72 + 0.52 * roll + 0.36 * opening + 1.32 * fan + 0.32 * (dash - entering - leaving)
-      const centre = 0.5 + 0.086 * docked + fan * (Math.min(0.68, 0.382 + 0.42 * portraitAspect) - 0.586)
-      const offset = -0.04 * entering - 0.024 * leaving + 0.011 * fan - 0.055 * dash
-      cam.lookAt(x, py + 0.34 * dash, z)
-      const distance = cam.position.distanceTo(parcel.position)
-      cam.fov = (360 / Math.PI) * Math.atan(width / (2 * distance * portraitAspect))
-      cam.setViewOffset(portraitAspect, 1, offset * portraitAspect, 0.5 - centre, portraitAspect, 1)
-    } else cam.updateProjectionMatrix()
-    cam.rotateZ(
-      back
-        ? 0.062 * Math.sin(p * 7.62) - ramp * 0.24
-        : 0.18 * roll * Math.sin(p * 10 + 1.5) + 0.048 * Math.sin(p * 11) - 0.36 * dash
-    )
-    cam.updateMatrixWorld()
-    const hit = back ? k(0.645, 0.76) : k(0.514, 0.785)
+    parcel.userData.open(open)
+    const tape = back ? k(0.566, 0.63) : 0
+    seal.visible = back && tape > 0
+    seal.scale.set(0.456, 1.597 * tape, 1)
+    seal.position.z = -0.799 * (1 - tape)
+    clamp.visible = back && p > 0.545 && p < 0.659
+    clamp.position.set(0, 0.813 + 0.4 * (1 - k(0.545, 0.566)) + 0.18 * k(0.63, 0.659), -0.799 + 1.598 * tape)
+    clamp.scale.y = 0.11 * (k(0.545, 0.561) - k(0.635, 0.659))
+
+    rim.position.set(x - 1.9, py + 2, z - 2.2)
+    const hit = back ? k(0.61, 0.745) : k(0.409, 0.615)
     pulse.scale.setScalar(0.96 + 2.51 * hit)
-    pulse.material.opacity = Math.sin(Math.PI * hit) * 0.94
-    under.material.opacity = 0.24 + 0.28 * opening
-    bounce.material.opacity = 0.42 * opening + 0.5 * Math.sin(Math.PI * hit)
+    pulse.material.opacity = sin(Pi * hit) * 0.91
+    under.material.opacity = 0.21 + 0.28 * open
+    bounce.material.opacity = 0.39 * open + 0.47 * sin(Pi * hit)
     contact.material.opacity = 0.83 * (1 - descend)
     contact.scale.set(1.49, 1.04, 1)
-    let flash = back ? 0 : k(0.673, 0.804),
-      wind = back ? k(0.64, 0.863) : 1 - k(0.26, 0.555)
-    for (let { m, x, y, z } of streaks) {
+    const wind = back ? k(0.64, 0.83) * (1 - exit) : 1 - k(0.22, 0.41) + dive
+    for (const { m, x, y, z } of streaks) {
       m.visible = wind > 0.002
       if (!m.visible) continue
-      let fz = cz - 19 + ((z + 4 + (back ? -1 : 1) * p * 3.52) % 1) * 19
+      const fz = cameraZ - 19 + ((z + 4 + (back ? -1 : 1) * p * 3.52) % 1) * 19
       m.position.set(x, 3.29 + y * 0.81, fz)
       m.scale.set(0.006 * wind, 0.008 * wind, (1.2 + 2 * z) * wind)
     }
+
     if (back && !cards && parcel.userData.cats?.length >= 4) createCards()
+    let peek = 0
+    inside.color.setHex(lime)
     if (cards)
       cards.forEach((m, i) => {
         const a = i - 1.5,
-          r = back ? e(0.06 + 0.049 * i, 0.354 + 0.048 * i) : 1,
-          g = r * r * (2 - r)
-        m.visible = back && r < 0.995
+          r = back ? e(0.068 + 0.052 * i, 0.324 + 0.05 * i) : 1
+        m.visible = r < 0.999
         if (!m.visible) return
-        const scale = 1.48 * (1 - 0.95 * g)
-        m.position.set(
-          (a * 1.61 - 0.05) * (1 - g),
-          1.4 + (2.54 - 0.12 * a * a) * (1 - g) + 0.33 * Math.sin(Math.PI * r),
-          (0.23 - 0.28 * a * a - 0.2 * a) * (1 - g)
-        )
-        m.scale.set(scale, (scale * 622) / 512, 1)
-        m.rotation.set(-g * 1.22 - 0.17, 0.16 - 0.14 * a - 0.6 * g, -a * 0.13 + g * a * 0.58)
-        if (portraitAspect) {
-          m.position.x = a * 1.26 * (1 - g)
-          m.position.y -= 0.4 * sat((portraitAspect - 0.62) / 0.32) * (1 - g)
-          m.scale.multiplyScalar(0.83)
-        }
+        setParent(m, p < 0.155 ? foreground : scene)
+        // Pull the tickets above the aperture before dropping them. The
+        // trajectory clears the near flap even as the camera cranes up.
+        const g = s(sat(r / 0.75))
+        const fall = s(sat((r - 0.49) / 0.51))
+        const distance = portrait ? cam.position.distanceTo(parcel.position) * 0.84 : 6.16
+        const px = (distance * Math.tan((Pi * cam.fov) / 360)) / (height / 2)
+        const ticket = tickets[i]
+        near
+          .set((ticket.x - width / 2) * px, (height / 2 - ticket.y) * px, -distance)
+          .applyQuaternion(cam.quaternion)
+          .add(cam.position)
+        m.position.copy(near).lerp(parcel.position, g)
+        m.position.y = mix(near.y + ticketLift * sin(Pi * r), py + 0.12, fall)
+        m.quaternion.copy(cam.quaternion)
+        m.rotateZ(ticket.spin)
+        pose.copy(parcel.quaternion).multiply(local.setFromEuler(angles.set(-Pi / 2, 0, 0.06 * a)))
+        m.quaternion.slerp(pose, s(sat((r - 0.3) / 0.65)))
+        const size = mix(px * ticket.width, 0.95, g) * (1 + 0.1 * sin(Pi * r))
+        m.scale.set(size, (size * 622) / 512, 1)
+        const light = sin(Pi * e(0.205 + 0.049 * i, 0.324 + 0.05 * i))
+        inside.color.lerp(m.userData.tint, 0.64 * light)
+        peek += light
       })
-    const emission = back ? 0 : e(0.68, 0.989)
-    for (let { m, a, rad, delay, kind, rnd } of packets) {
-      const q = sat((emission - delay) * 1.62)
-      m.visible = q > 0
+
+    const emit = back ? 0 : e(0.543, 0.824)
+    for (const { m, a, rad, delay, kind, rnd } of packets) {
+      const q = sat((emit - delay) * 2.23)
+      m.visible = q > 0 && q < 1
       if (!m.visible) continue
-      let d = rad * (0.63 + q * 3.03),
-        v = Math.sin(a),
-        w = Math.cos(a)
-      m.position.set(v * d, 1.78 + q * (5.44 - 2.27 * rad), w * d + 1.47 * q)
+      const d = rad * (0.34 + 0.9 * sin(Pi * q)) * (1 - 0.76 * q),
+        v = sin(a + q * 4),
+        w = cos(a + q * 4)
+      m.position.set(v * d, 1.85 + 1.72 * q + 1.43 * sin(Pi * q) + w * d * 0.43, w * d * (1 - q) - 4.88 * q * q)
       if (kind === 0) {
         m.quaternion.copy(cam.quaternion)
-        m.rotateZ(q * (rnd - 0.5) * 1.84)
-        m.scale.set((0.57 + q * 0.67) * (0.67 + rnd * 0.75), 0.241 + q * 0.166, 1)
+        m.rotateZ((rnd - 0.5) * q * 1.19)
+        const size = (0.29 + 0.39 * sin(q * Pi)) * (0.7 + rnd * 0.44)
+        m.scale.set(size, 0.28 * size, 1)
       } else {
-        const wide = (kind === 1 ? 0.014 : 0.043) * (0.5 + rnd)
-        m.scale.set(wide, kind === 1 ? 0.54 + rnd * 0.87 : 0.074, wide)
-        m.rotation.set((w * rad + 0.52) * 0.65, a * 0.01, -v * rad * 0.68)
+        const wide = (kind === 1 ? 0.012 : 0.041) * (0.5 + rnd)
+        m.scale.set(wide, kind === 1 ? 0.23 + rnd * 0.44 : 0.066, wide)
+        m.rotation.set(-q * 1.72, a * 0.01, -v * rad * 0.42)
       }
     }
-    let h = flash * 5.5
-    cone.visible = h > 0.03
-    cone.position.y = 2.12 + h / 2
-    cone.scale.y = h
-    cone.material.opacity = flash * 0.085
-    inside.position.set(x, py + 1, z)
-    inside.intensity = opening * (2.24 + flash * 3.7)
-    const ld = back ? 0.7 * Math.sin(k(0.12, 0.587) * Math.PI) : flash * 0.74
-    flare.material.opacity = ld * (1 + 0.36 * k(0.815, 0.923))
-    star.material.opacity = ld * 0.82
-    flare.position.y = 1.98 + flash * 1.28
-    star.position.y = flare.position.y
-    flare.scale.set(4 + flash * 1.93, 3 + flash * 1.4, 1)
-    const dataGradient = k(0.92, 1)
-    if (!back && dataGradient > 0) {
-      flare.material.opacity += 2.8 * dataGradient
-      star.material.opacity += 0.6 * dataGradient
-    }
+    inside.position.set(x, py + 0.79, z)
+    inside.intensity = open * (2 + peek * 2.6)
+    flare.material.color.copy(inside.color)
+    const glow = back ? 0.28 * peek + 0.35 * snap : 0.54 * sin(Pi * emit)
+    flare.material.opacity = glow
+    star.material.opacity = glow * 0.78
+    flare.position.set(x, py + 0.88, z + 0.02)
+    star.position.set(x, py + 0.88, z + 0.06)
+    flare.scale.set(4, 2.25, 1)
+    star.scale.set(6, 0.23, 1)
     renderer.render(scene, cam)
+    if (flying || (back && p < 0.155)) {
+      const clear = renderer.autoClear
+      try {
+        renderer.autoClear = false
+        renderer.clearDepth()
+        renderer.render(foreground, cam)
+      } finally {
+        renderer.autoClear = clear
+      }
+    }
   }
-  return { render }
+  return {
+    render,
+    prepare(warmScene) {
+      air.uniforms.junction.value ??= approach()
+      warmScene(scene, cam)
+    }
+  }
 }
