@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="1200" viewBox="0 0 360 1200" fill="none" preserveAspectRatio="none">
+  <!-- Two printed strokes, each returning past the trim before the next repeat. -->
+  <defs>
+    <path id="loop" d="M-94 78C36 32 174 60 196 152S104 264 100 188C96 128 228 134 253 226C286 348 33 325 14 424Q3 482 105 477C186 473 196 398 133 401C40 404 119 568-75 541"/>
+    <path id="wave" d="M-58 667C46 625 128 672 90 754C66 804-8 765 52 722C129 666 200 766 164 851C130 933 32 881 52 956C77 1050 211 922 250 1024C276 1092 162 1159 115 1080C62 991-4 1084-69 1148"/>
+    <path id="star" d="M0-38Q4-5 32 0Q5 3 0 38Q-4 5-32 0Q-5-4 0-38Z"/>
+    <pattern id="print" width="6" height="6" patternUnits="userSpaceOnUse">
+      <circle r="1.1" cx="3" cy="3" fill="#1b1429" opacity=".22"/>
+    </pattern>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <use href="#loop" stroke="#bea2ff" stroke-width="46"/>
+    <use href="#loop" stroke="url(#print)" stroke-width="46"/>
+    <path d="M44 76C102 74 156 99 173 134M235 241Q240 269 187 290M49 358Q67 347 86 340" stroke="white" opacity=".66" stroke-width="4.5"/>
+    <use href="#wave" stroke="#cdf54b" stroke-width="52"/>
+    <use href="#wave" stroke="url(#print)" stroke-width="52"/>
+    <path d="M125 735Q160 764 153 808M104 993Q127 996 157 991M-14 1093Q28 1041 59 1058" stroke="white" opacity=".84" stroke-width="4.5"/>
+    <use href="#star" fill="#c6ef42" transform="translate(41 252) rotate(12) scale(.7)"/>
+    <use href="#star" fill="#b595ff" transform="translate(32 863) rotate(-12) scale(.88)"/>
+    <use href="#star" fill="#b595ff" transform="translate(75 835) scale(.32)"/>
+    <path d="M13 604C71 550 246 528 226 624C217 666 137 649 132 600C125 532 232 439 332 479" stroke="#b695ff" stroke-width="4.5" stroke-dasharray="7 13"/>
+    <path d="M7 170C46 173 71 140 57 115M91 908L129 962L141 909L181 945" stroke="#fff" stroke-width="4.5"/>
+  </g>
+</svg>

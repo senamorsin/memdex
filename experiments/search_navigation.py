@@ -70,6 +70,14 @@ def check(page):
     page.goto(HOME, wait_until="domcontentloaded")
     if not cold_start:
         page.wait_for_selector("#status:not(:empty)")
+        expect(page.locator("#query-notice")).to_be_hidden()
+        expect(page.locator("main > footer")).to_be_hidden()
+        page.click(".catalogue-about")
+        about = page.locator("#catalogue-info")
+        expect(about).to_contain_text("Не вводите личные данные")
+        expect(about.locator('a[href="/experiments"]')).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(about).to_be_hidden()
     query = page.locator("#query")
     cards = page.locator(".card")
     expect(cards).to_have_count(0)
@@ -86,6 +94,8 @@ def check(page):
     expect(film).to_have_count(0)
     expect(page.locator("#mdx-replay input")).not_to_be_checked()
     expect(cards).to_have_count(12)
+    expect(page.locator(".feed-stage")).to_be_hidden()
+    expect(page.locator("#query-notice")).to_be_visible()
     assert searches == ["first"]
     page.locator(".mark").first.click()
     cards.first.click()
@@ -154,6 +164,34 @@ def check(page):
     expect(cards).to_have_count(12)
     expect(cards.last).to_be_focused()
     expect(page.locator(".mark").last).to_have_attribute("data-id", "13")
+
+    # Give the home page a long scroll range without a recommendation backend.
+    page.goto(HOME, wait_until="domcontentloaded")
+    page.wait_for_selector("#status:not(:empty)")
+    page.add_style_tag(content="body.home main {min-height: 4500px}")
+    page.evaluate("window.scrollTo(0, 1300)")
+    page.wait_for_function(
+        """() => document.querySelector('.feed-up').classList.contains('ready')"""
+    )
+    rolls = page.locator(".feed-roll")
+    expect(rolls).to_have_count(2)
+    page.wait_for_function(
+        """() => [...document.querySelectorAll('.feed-roll')].every(e =>
+           new DOMMatrix(getComputedStyle(e).transform).m42 < -10)"""
+    )
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.emulate_media(reduced_motion="reduce")
+    page.wait_for_function(
+        """() => [...document.querySelectorAll('.feed-roll')].every(e =>
+           new DOMMatrix(getComputedStyle(e).transform).m42 === 0)"""
+    )
+    if cold_start:
+        expect(page.locator(".feed-up")).to_be_hidden()
+        page.click("#home-link")
+    else:
+        page.click(".feed-up")
+        page.wait_for_function("window.scrollY === 0")
+    expect(query).to_be_focused()
     assert not errors, errors
 
 
