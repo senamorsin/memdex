@@ -986,6 +986,19 @@ $('#back').onclick = e => {
  e.preventDefault()
  returnToSearch()
 }
+// The Express preview is opt-in. Ordinary visits never load the 3D assets.
+let expressPreview
+if ((new URLSearchParams(location.search).get('express') === '1' || history.state?.expressPreview) &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+ import('./express/preview.js').then(preview => {
+  expressPreview = preview
+  preview.enableReplay(() => {
+   if (route !== 'meaning' || !searchStats?.query || searchStats.query !== viewURL?.searchParams.get('q') ||
+       isQuote(searchStats.query) || resultPage || items.length < 4 || grid.getAttribute('aria-busy') === 'true') return
+   return {info, rows:filteredResults, detail:{...searchStats, items, offset:0}}
+  })
+ }).catch(() => {})
+}
 function go(query = '', origin = 'navigation', replace = false) {
  const url = new URL('/', location.origin)
  if (query) url.searchParams.set('q', query)
@@ -993,6 +1006,10 @@ function go(query = '', origin = 'navigation', replace = false) {
  const requested = viewURL?.searchParams.get('order')
  if (['personal','discover'].includes(requested)) url.searchParams.set('order', requested)
  if (emotion.value) url.searchParams.set('emotion', emotion.value)
+ if (expressPreview && info && route === 'meaning' && query && !isQuote(query) &&
+     ['typed','example'].includes(origin) && expressPreview.wantsPlayback()) {
+  return expressPreview.start(query, info, () => navigate(url, origin, replace), () => filteredResults)
+ }
  navigate(url, origin, replace)
 }
 // Keep only the last reduced image in this tab. The URL identifies the search,

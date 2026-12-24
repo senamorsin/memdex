@@ -1,0 +1,5 @@
+Planet textures from the example assets of three.js (https://threejs.org/examples/textures/planets/):
+https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg
+https://threejs.org/examples/textures/planets/earth_lights_2048.png
+https://threejs.org/examples/textures/planets/earth_specular_2048.jpg
+https://threejs.org/examples/textures/planets/earth_clouds_1024.png
