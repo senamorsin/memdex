@@ -423,7 +423,7 @@ function updateControls() {
   refreshing || preparingImage || needsIdea || (assisted && drafting))
  $('#hint').textContent = !data ? (refreshing ? 'Проверяем доступ…' : '')
   : active ? 'Можно обновить страницу. Статус сохранится.'
-  : !data.available ? 'Нет связи с генератором. Проверим снова автоматически. Ваш текст останется в форме.'
+  : !data.available ? 'Генератор временно недоступен. Проверим снова автоматически. Ваш текст останется в форме.'
   : !unlocked ? 'Первые 3 достижения откроют одну генерацию.'
   : !canGenerate ? (data.next ? 'Следующая награда за ' + data.next + ' из 11 достижений.' : 'Вы использовали все генерации.')
   : needsIdea ? ''
@@ -480,8 +480,8 @@ function applyState(data) {
   const delay = document.hidden ? 5000 : job.state === 'running' && !job.waiting ? 1000 : 2000
   pollTimer = setTimeout(() => refresh(false), delay)
  }
- else if (user && !data.available && !document.hidden) {
-  pollTimer = setTimeout(() => { if (!document.hidden) refresh(false) }, 10000)
+ else if (!data.available && !document.hidden) {
+  pollTimer = setTimeout(() => { if (!document.hidden) refresh(!user) }, 10000)
  }
 }
 

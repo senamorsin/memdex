@@ -359,16 +359,23 @@ class Flux:
         self.until = 0
 
     def _choose(
-        self, skip=None, *, images=0, idle_only=False, last_failed=None, timeout=2
+        self, skip=None, *, images=0, idle_only=False, last_failed=None, timeout=6
     ):
         busy = None
         # A worker may keep reporting idle while rejecting POSTs. Give its
         # peer first refusal on the next poll, even after the initial failover.
-        for client in sorted(self.clients, key=lambda c: c is last_failed):
-            if client is skip:
-                continue
+        candidates = [c for c in self.clients if c is not skip]
+        candidates.sort(key=lambda c: c is last_failed)
+        # Fail over quickly, but give the last worker the rest of the health
+        # check budget. A slow SSH link can still carry a successful render.
+        started = time.monotonic()
+        for index, client in enumerate(candidates):
+            remaining = timeout - (time.monotonic() - started)
+            if remaining <= 0:
+                break
+            limit = min(remaining, 2) if index + 1 < len(candidates) else remaining
             try:
-                reply = client.get("/health", timeout=timeout).raise_for_status().json()
+                reply = client.get("/health", timeout=limit).raise_for_status().json()
                 supported = reply.get("max_images", 0)
                 if (
                     reply.get("size") == SIDE

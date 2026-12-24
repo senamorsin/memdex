@@ -109,6 +109,35 @@ class FluxTests(unittest.TestCase):
             self.assertEqual(handler.call_count, 1)
             self.assertEqual(handler.call_args.args[0].url.path, "/health")
 
+    def test_slow_reserve_can_answer_within_shared_health_budget(self):
+        with patch("src.flux_bridge.time.monotonic", return_value=0) as clock:
+
+            def slow_primary(request):
+                self.assertEqual(request.extensions["timeout"]["read"], 2)
+                clock.return_value = 2
+                raise httpx.ReadTimeout("primary stalled")
+
+            def slow_reserve(request):
+                self.assertEqual(request.extensions["timeout"]["read"], 4)
+                clock.return_value = 5
+                return health(max_images=2)
+
+            primary = Mock(side_effect=slow_primary)
+            reserve = Mock(side_effect=slow_reserve)
+            flux = self.workers(primary, reserve)
+            self.assertTrue(flux.available)
+            self.assertTrue(flux.available)
+            self.assertIs(flux.active, flux.clients[1])
+            self.assertEqual(methods(primary) + methods(reserve), ["GET", "GET"])
+
+    def test_absent_primary_leaves_full_health_budget_for_reserve(self):
+        primary = Mock(side_effect=httpx.ConnectError("no tunnel"))
+        reserve = Mock(return_value=health(max_images=2))
+        flux = self.workers(primary, reserve)
+        with patch("src.flux_bridge.time.monotonic", return_value=0):
+            self.assertIs(flux._route(2), flux.clients[1])
+        self.assertEqual(reserve.call_args.args[0].extensions["timeout"]["read"], 6)
+
     def test_brief_disconnect_confirmed_by_short_get_only(self):
         primary = Mock(side_effect=[health(), httpx.ConnectError("lost"), health()])
         reserve = Mock(return_value=health(available=False))
