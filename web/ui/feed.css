@@ -1,0 +1,26 @@
+/* Only collapse the original fine print when its replacement is available. */
+.home:has(.catalogue-about) :is(#query-notice, main > footer) { display:none }
+.home:has(.catalogue-about):not([data-taste]) .collection-bar { margin-bottom:auto }
+.catalogue-about {
+  display:inline-flex; align-items:center; gap:7px;
+  min-height:40px; margin:-8px 0 10px; padding:0 12px;
+  color:var(--sub); border-radius:30px;
+}
+.catalogue-about:hover { background:var(--soft); color:var(--ink) }
+.catalogue-about #status { margin:0 }
+.catalogue-about svg { width:16px; height:16px; stroke-width:1.55 }
+.catalogue-about:has(#status:empty) { visibility:hidden }
+#catalogue-info {
+  position:fixed; inset:auto 0; margin:0 auto;
+  width:min(392px, 92vw); max-height:63dvh; overflow:auto;
+  padding:22px; border:1px solid var(--edge); border-radius:21px;
+  background:var(--panel); color:var(--ink); font-size:15px; line-height:1.45;
+  box-shadow:0 14px 52px #17132926, 0 2px 6px #1713290a;
+}
+#catalogue-info strong { font-size:18px; letter-spacing:-.03em }
+#catalogue-info p { margin:10px 0; color:var(--sub) }
+#catalogue-info > div {
+  border-top:1px solid var(--edge); margin-top:16px; padding-top:10px;
+  display:flex; flex-wrap:wrap; gap:0 20px;
+}
+#catalogue-info a { padding-block:8px; font-size:14px; font-weight:550 }
