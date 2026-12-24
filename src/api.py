@@ -8,6 +8,7 @@ import sqlite3
 import threading
 import time
 from contextlib import asynccontextmanager
+from functools import cached_property
 from itertools import islice
 from pathlib import Path
 from typing import Literal
@@ -34,7 +35,7 @@ from src import (
     previews,
     watermark_filter,
 )
-from src.adaptive import AdaptiveSearch
+from src.adaptive import AdaptiveSearch, RerankUnavailable
 from src.catalogue_visibility import Visibility
 from src.editor import EditQueue, Vpysano
 from src.editor import router as editor_router
@@ -52,6 +53,22 @@ def _take(ranked, allowed, k):
     if allowed is None:
         return ranked[:k]
     return list(islice((key for key in ranked if key in allowed), k))
+
+
+class _LazyEdge:
+    """Keep the original benchmark interface without loading ONNX for Chopper."""
+
+    @cached_property
+    def model(self):
+        from src.rerank import Reranker
+
+        return Reranker()
+
+    def score(self, *args):
+        return self.model.score(*args)
+
+    def rerank(self, *args):
+        return self.model.rerank(*args)
 
 
 class CatalogueData:
@@ -180,14 +197,9 @@ class Search(CatalogueData):
                 all(self.meta[k] == cfg[k] for k in ("model", "vlm", "ocr"))
                 and self.meta["method"] == f"mix{cfg['mix']}"
             ):
-                from src.rerank import Reranker
-
-                self.reranker = Reranker()
+                self.reranker = _LazyEdge()
                 self.depth = cfg["top_k"]
                 self.alpha = cfg["alpha"]
-                self.reranker.score(
-                    "прогрев", self.vec["auto"][0][: self.depth], self.records
-                )
         self.encoder = load_encoder(self.meta["model"])
         self.encoder.encode(["прогрев"], True)
         self.visual = {}
@@ -222,9 +234,23 @@ class Search(CatalogueData):
             self.related_index = {key: i for i, key in enumerate(self.related[0])}
         self.personalizer = personal_api.index(self)
         self.hybrid = None
+        self.chopper = None
+        self.fusion_precision = None
         profile = Path("experiments/fusion_frozen.json")
-        if profile.exists() and self.reranker is not None and "mistral" in self.visual:
+        if profile.exists() and "desc" in self.vec and "mistral" in self.visual:
             self.load_fusion(json.loads(profile.read_text()))
+        if self.chopper is not None:
+            from src.rerank import FOLDER
+
+            if not all(
+                (FOLDER / name).is_file()
+                for name in ("tokenizer.json", "onnx/model_quantized.onnx")
+            ):
+                self.reranker = None
+        elif self.reranker is not None:
+            self.reranker.score(
+                "прогрев", self.vec["auto"][0][: self.depth], self.records
+            )
 
     def _vectors(self, folder, model, *, partial=False):
         ids = json.loads((folder / "ids.json").read_text())
@@ -254,8 +280,58 @@ class Search(CatalogueData):
             channels[field] = self._vectors(
                 path, self.meta["model"] + "_desc", partial=True
             )
-        self.hybrid = HybridIndex(profile, self.vec["desc"][0], channels)
+        keys = self.vec["desc"][0]
+        backend = os.getenv("MEMDEX_FUSION_RERANKER", "auto")
+        if backend not in ("auto", "edge", "chopper"):
+            raise ValueError("Expected MEMDEX_FUSION_RERANKER=auto, edge or chopper")
+        compatible = (profile["depth"], profile["alpha"], profile["keep_first"]) == (
+            20, 0.25, True
+        )
+        if backend == "chopper" and not compatible:
+            raise ValueError("Chopper requires the validated top-20 profile")
+        use_chopper = backend == "chopper" or (
+            backend == "auto" and self.meta["scope"] == "full"
+            and not self.cpu and compatible
+        )
+        if not use_chopper and self.reranker is None:
+            return
+        index = HybridIndex
+        if use_chopper:
+            from experiments.stand_ranker import StandHybrid
+
+            index = StandHybrid
+        self.hybrid = index(profile, keys, channels)
+        # Reserve the two query encoders first. The reranker is optional.
         self.encode_query("прогрев", "mistral")
+        self.fusion_precision = "int8"
+        if use_chopper:
+            self.chopper = self._load_chopper(
+                keys, required=backend == "chopper" or self.reranker is None
+            )
+            if self.chopper is None:
+                self.hybrid = HybridIndex(profile, keys, channels)
+
+    def _load_chopper(self, keys, *, required):
+        import torch
+
+        from experiments.stand_ranker import make_chopper
+
+        try:
+            model = make_chopper("cpu" if self.cpu else "cuda")
+            self.hybrid.rerank(
+                "прогрев", keys[:20], np.zeros(20, np.float32), model, self.records
+            )
+        except (FileNotFoundError, ModuleNotFoundError, torch.cuda.OutOfMemoryError):
+            if required:
+                raise
+            logging.getLogger(__name__).warning(
+                "Chopper unavailable, keeping Edge for hybrid search", exc_info=True
+            )
+            return None
+        self.fusion_precision = {
+            torch.bfloat16: "bf16", torch.float16: "fp16", torch.float32: "fp32"
+        }[model.engine.encoder.dtype]
+        return model
 
     def search_fusion(self, q, rerank, allowed=None, shortlist=None):
         from src.vision import unit
@@ -271,7 +347,16 @@ class Search(CatalogueData):
             if shortlist is not None:
                 shortlist.set_result(tuple(ids))
             if rerank:
-                ids = self.hybrid.rerank(q, ids, scores, self.reranker, self.records)
+                # The explicit rerank mode and historical replays retain Edge.
+                model = getattr(self, "chopper", None) or self.reranker
+                try:
+                    ids = self.hybrid.rerank(q, ids, scores, model, self.records)
+                except RuntimeError as exc:
+                    import torch
+
+                    if shortlist is None or not isinstance(exc, torch.cuda.OutOfMemoryError):
+                        raise
+                    raise RerankUnavailable from exc
             return ids
 
     def load_unconstrained(self, profile):
@@ -668,6 +753,11 @@ def info(response: Response):
         "model": meta["model"],
         "fusion": engine.hybrid is not None,
         "fusion_depth": engine.hybrid.spec["depth"] if engine.hybrid else None,
+        "fusion_reranker": (
+            "chopper" if getattr(engine, "chopper", None) is not None
+            else "edge" if engine.hybrid else None
+        ),
+        "fusion_precision": getattr(engine, "fusion_precision", None),
         "results_default": 4,
         "quality": "quality" in engine.vec,
         "rerank": engine.reranker is not None,

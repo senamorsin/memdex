@@ -49,6 +49,10 @@ class Uptime(unittest.TestCase):
             {"size": 512, "available": True},
         )
         self.assertEqual(uptime.sample(), (True, True, False, True, False, True))
+        self.assertGreater(
+            requests[0].extensions["timeout"]["read"],
+            requests[-1].extensions["timeout"]["read"],
+        )
         self.assertEqual(
             [str(r.url) for r in requests],
             [

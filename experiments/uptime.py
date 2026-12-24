@@ -16,12 +16,15 @@ RETENTION = 30 * 86400
 LABELS = ("API", "Qwen", "Gemma", "FLUX", "FLUX резерв", "Генерация", "Генерация с LLM")
 
 
-def get(url, socket=None):
+def get(url, socket=None, *, timeout=6):
     try:
         # A fresh client per request prevents cookies crossing loopback ports.
         transport = httpx.HTTPTransport(uds=socket, trust_env=False)
         with httpx.Client(
-            transport=transport, timeout=6, trust_env=False, follow_redirects=False
+            transport=transport,
+            timeout=timeout,
+            trust_env=False,
+            follow_redirects=False,
         ) as client:
             response = client.get(url)
             data = response.json() if response.status_code == 200 else None
@@ -52,7 +55,10 @@ def flux(suffix):
 
 
 def sample():
-    available = get("http://127.0.0.1:8731/api/generation").get("available")
+    # Allow the web app to finish its six-second FLUX check and report
+    # available=False instead of counting a worker outage as an API outage.
+    status = get("http://127.0.0.1:8731/api/generation", timeout=8)
+    available = status.get("available")
     qwen = get("http://127.0.0.1:11471/health").get("status") == "ok"
     gemma = get("http://127.0.0.1:11472/health").get("status") == "ok"
     return (

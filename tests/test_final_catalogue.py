@@ -262,6 +262,105 @@ class FinalTests(unittest.TestCase):
             )
         )
 
+    def chopper_fixture(self):
+        import torch
+
+        self.build_search()
+        profile = Path("experiments/fusion_frozen.json")
+        save(profile, {**json.loads(profile.read_text()), "depth": 20})
+        self.enterContext(
+            patch.dict(
+                "os.environ",
+                {"CUDA_VISIBLE_DEVICES": "0", "MEMDEX_FUSION_RERANKER": "auto"},
+            )
+        )
+        loader = self.enterContext(patch("experiments.stand_ranker.make_chopper"))
+        loader.return_value.engine.encoder.dtype = torch.bfloat16
+        loader.return_value.score.return_value = np.arange(20, dtype=np.float32)
+        return loader
+
+    def test_live_chopper_without_edge_weights(self):
+        loader = self.chopper_fixture()
+        engine = api.Search("full")
+        loader.assert_called_once_with("cuda")
+        model = loader.return_value
+        model.score.assert_called_once()
+        model.score.reset_mock()
+        before = engine.search("special", "candidates", 100)
+        model.score.assert_not_called()
+        after = engine.search("special", "auto", 100)
+        model.score.assert_called_once()
+        self.assertEqual(len(model.score.call_args.args[1]), 20)
+        self.assertEqual(after[0], before[0])
+        self.assertCountEqual(after[:20], before[:20])
+        self.assertNotEqual(after[:20], before[:20])
+        self.assertEqual(after[20:], before[20:])
+        self.assertIsNone(engine.reranker)
+        with patch.object(api.app.state, "search", engine, create=True):
+            client = TestClient(api.app)
+            self.addCleanup(client.close)
+            info = client.get("/api/info").json()
+        self.assertEqual(info["fusion_reranker"], "chopper")
+        self.assertEqual(info["fusion_precision"], "bf16")
+        self.assertFalse(info["rerank"])
+
+    def test_legacy_edge_is_lazy_and_chopper_oom_uses_shortlist(self):
+        import time
+
+        import torch
+        from src import rerank
+
+        loader = self.chopper_fixture()
+        for name in ("tokenizer.json", "onnx/model_quantized.onnx"):
+            path = rerank.FOLDER / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+        engine = api.Search("full")
+        engine.search("special", "auto", 4)
+        rerank.Reranker.assert_not_called()
+        engine.search("special", "rerank", 4)
+        rerank.Reranker.assert_called_once()
+        candidates = engine.search("special", "candidates", 4)
+        loader.return_value.score.side_effect = torch.cuda.OutOfMemoryError()
+        adaptive = api.AdaptiveSearch(engine, 680)
+        self.addCleanup(adaptive.close)
+        self.assertEqual(
+            adaptive.search("special", "auto", 4, None, time.perf_counter()),
+            (candidates, True),
+        )
+
+    def test_chopper_startup_fallback_and_explicit_choice(self):
+        import torch
+
+        loader = self.chopper_fixture()
+        loader.side_effect = torch.cuda.OutOfMemoryError()
+        with self.assertLogs("src.api", level="WARNING"):
+            engine = api.Search("full")
+        self.assertIsNone(engine.chopper)
+        self.assertEqual(engine.fusion_precision, "int8")
+        self.assertEqual(engine.search("special", "auto", 1), [self.key])
+        with patch.dict("os.environ", {"MEMDEX_FUSION_RERANKER": "chopper"}):
+            with self.assertRaises(torch.cuda.OutOfMemoryError):
+                api.Search("full")
+        loader.reset_mock()
+        with patch.dict("os.environ", {"MEMDEX_FUSION_RERANKER": "edge"}):
+            self.assertIsNone(api.Search("full").chopper)
+        loader.assert_not_called()
+
+    def test_cpu_all_keeps_edge_unless_explicitly_configured(self):
+        import torch
+
+        loader = self.chopper_fixture()
+        with patch.dict("os.environ", {"CUDA_VISIBLE_DEVICES": "", "MEMDEX_CPU_ALL": "1"}):
+            engine = api.Search("full")
+            self.assertEqual(engine.fusion_precision, "int8")
+            loader.assert_not_called()
+            loader.return_value.engine.encoder.dtype = torch.float32
+            with patch.dict("os.environ", {"MEMDEX_FUSION_RERANKER": "chopper"}):
+                engine = api.Search("full")
+            loader.assert_called_once_with("cpu")
+            self.assertEqual(engine.fusion_precision, "fp32")
+
     def test_cpu_and_fusion_search_tags_favorites_images(self):
         self.build_search()
         for cpu in (True, False):

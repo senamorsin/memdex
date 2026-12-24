@@ -19,6 +19,10 @@ WORDS = re.compile(r"\w+|[^\w\s]")
 INTERACTIVE = {"auto", "rrf", "desc", "mistral"}
 
 
+class RerankUnavailable(RuntimeError):
+    """The first stage succeeded but GPU memory is occupied by other work."""
+
+
 def terms(text):
     for word in set(WORDS.findall(normalize(text))):
         yield word
@@ -125,8 +129,8 @@ class AdaptiveSearch:
             future.add_done_callback(lambda _: self.slot.release())
             try:
                 return future.result(timeout=remaining), False
-            except TimeoutError:
-                # The dense stage often completes well before CPU reranking.
+            except (TimeoutError, RerankUnavailable):
+                # The dense stage can finish even when reranking cannot.
                 if shortlist.done():
                     return self.engine.catalogue.unique(shortlist.result())[:k], True
         allowed = None if emotion is None else self.engine._eligible(emotion)

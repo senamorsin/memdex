@@ -26,7 +26,7 @@ bash experiments/bge.sh
 
 ## 2. Демонстрация на CPU
 
-Этот шаг можно пропустить при сборке полного каталога. Скрипт берёт [надписи](results/ocr/v5_mobile_cyr_small_original_512_cpu.parquet) и [описания](results/vlm/qwen3vl4_q4_balanced_cyr_small.parquet) из репозитория и строит индекс BGE-M3. В этом режиме работают поиск по тексту и описаниям, BM25 и сравнение результатов. Для прямого поиска по изображениям и второго этапа Edge нужен полный профиль.
+Этот шаг можно пропустить при сборке полного каталога. Скрипт берёт [надписи](results/ocr/v5_mobile_cyr_small_original_512_cpu.parquet) и [описания](results/vlm/qwen3vl4_q4_balanced_cyr_small.parquet) из репозитория и строит индекс BGE-M3. В этом режиме работают поиск по тексту и описаниям, BM25 и сравнение результатов. Для гибридного поиска с Chopper переходите к шагу 3.
 
 ```bash
 CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=4 .venv/bin/python -m experiments.demo_cpu
@@ -61,7 +61,8 @@ sha256sum --check experiments/drive.sha256
 | Описание сцены | [Qwen3-VL 4B Q4_K_M](https://ollama.com/library/qwen3-vl:4b-instruct-q4_K_M) | Хранилище Ollama с моделью и проектором |
 | Смысловой поиск | [iMiW/Giga-Embeddings-instruct-4bit-nf4](https://huggingface.co/iMiW/Giga-Embeddings-instruct-4bit-nf4) | `models/Giga-Embeddings-instruct-4bit-nf4/` |
 | Поиск по картинке | [mistralai/Mistral-Multimodal-Embed-1B](https://huggingface.co/mistralai/Mistral-Multimodal-Embed-1B) | `models/Mistral-Multimodal-Embed-1B/` |
-| Уточнение выдачи | [sshalimov04/ru-reranker-edge-150m](https://huggingface.co/sshalimov04/ru-reranker-edge-150m) | `models/ru-reranker-edge-150m/onnx/model_quantized.onnx` и токенизатор |
+| Уточнение выдачи на GPU | [wiiiktor/chopper-0.31B](https://huggingface.co/wiiiktor/chopper-0.31B) | `models/chopper-0.31B/` и библиотека в `.chopper-libs/` |
+| Резервный второй этап, режим `rerank` и прежние эксперименты | [sshalimov04/ru-reranker-edge-150m](https://huggingface.co/sshalimov04/ru-reranker-edge-150m) | `models/ru-reranker-edge-150m/onnx/model_quantized.onnx` и токенизатор |
 | Модерация | [Sunxyw/nsfwjs-onnx](https://huggingface.co/Sunxyw/nsfwjs-onnx/tree/38708a81164d44faab3e6fd4c9f2543db5ddf473/onnx) | `results/validation5000/nsfwjs/model_quantized.onnx` |
 
 Команды загружают перечисленные файлы в нужные каталоги. BGE-M3 уже установлен на шаге 1.
@@ -76,11 +77,31 @@ ollama pull qwen3-vl:4b-instruct-q4_K_M
 bash experiments/nf4.sh
 bash experiments/nf4_headers.sh
 .venv/bin/python experiments/evidence/qv_weights.py 2 --mistral
-bash experiments/rerank_download.sh
 .venv/bin/python -m experiments.download_facets moderation
 ```
 
 Убедитесь, что пользователь, запускающий сборку, может читать файлы Ollama. [Скрипт VLM](experiments/vlm_server.sh) по умолчанию ищет `manifests/` и `blobs/` в `~/.ollama/models`. Для другого пути задайте `export OLLAMA_MODELS=/путь/к/models`. Для нестандартной установки задайте также `LLAMA_DIR` с бинарником `llama-server` и `LLAMA_CUDA_DIR` с библиотекой `libggml-cuda.so`. [Подробности и параметры VLM](experiments/vlm.md).
+
+### Выбор модели второго этапа
+
+Для полного каталога на GPU установите Chopper 0.31B. Если сайт уже работал с Edge, достаточно этих двух команд и перезапуска сайта. Эмбеддинги документов и индексы сохраняются. Загружайте файлы до включения `HF_HUB_OFFLINE`.
+
+```bash
+.venv/bin/hf download wiiiktor/chopper-0.31B --revision d551e53419da0169ebfea7b1eb99177c788c4f2d --local-dir models/chopper-0.31B config.json LICENSE mmbert-base/chopper_config.json mmbert-base/heads.safetensors mmbert-base/encoder/{config.json,tokenizer.json,tokenizer_config.json,model.safetensors}
+uv pip install --python .venv/bin/python --target .chopper-libs --no-deps chopper-rag==0.1.12
+```
+
+Для резервного режима Edge INT8, отдельного поиска `mode=rerank` и воспроизведения старых замеров дополнительно выполните `bash experiments/rerank_download.sh`. Основной поиск с Chopper работает и без весов Edge. Если обе модели установлены и для гибрида выбран Chopper, сервер загружает Edge при первом обращении к `mode=rerank`.
+
+Переменная `MEMDEX_FUSION_RERANKER` выбирает второй этап гибридного поиска при запуске через `experiments/serve.sh` или `experiments/local.sh`.
+
+| Значение | Как выбирается модель |
+|---|---|
+| `auto` (по умолчанию) | На GPU в `full` загружается Chopper. При отсутствии файлов или библиотеки либо при нехватке видеопамяти на старте сервер может использовать установленный Edge. Для гибрида в `validation` и `cpu-all` выбран Edge. |
+| `chopper` | Требует Chopper при загрузке гибрида. На Ampere и более новых GPU используется BF16, на Turing — FP16, при явном выборе в `cpu-all` — FP32. |
+| `edge` | Использует Edge INT8 на CPU. Этот вариант нужен для воспроизведения исходного профиля с Edge. |
+
+Например, для обязательной загрузки Chopper запускайте готовый индекс командой `MEMDEX_FUSION_RERANKER=chopper bash experiments/serve.sh full`. Вариант с BGE-M3 при `CUDA_VISIBLE_DEVICES=""` без `MEMDEX_CPU_ALL=1` работает без гибрида. [Параметры сортировки](README.md#выбор-модели-поиска) и [сравнение времени и качества](README.md#бенчмарк-на-5-000-изображениях) приведены в README.
 
 ### Индексы и теги
 
@@ -117,7 +138,7 @@ curl -fsS http://127.0.0.1:8731/api/info
 curl -fsSG http://127.0.0.1:8731/api/search --data-urlencode 'q=кот выбрал диван' -d 'k=4'
 ```
 
-Для основного профиля ожидаются `scope=full`, `model=nf4`, `fusion=true`, `mistral=true`, `rerank=true`. Число видимых карточек меньше размера индекса из-за модерации. Следующий запуск требует только `bash experiments/serve.sh full`.
+Для основного профиля на RTX 5060 Laptop ожидаются `scope=full`, `model=nf4`, `fusion=true`, `mistral=true`, `fusion_reranker=chopper` и `fusion_precision=bf16`. Если загрузился Edge, последние два поля содержат `edge` и `int8`. При отключённом гибриде оба равны `null`. Поле `rerank` показывает доступность отдельного режима Edge и может быть `false` при работающем Chopper. Число видимых карточек меньше размера индекса из-за модерации. Следующий запуск требует только `bash experiments/serve.sh full`.
 
 Для полного набора тестов нужен scikit-learn из зависимостей экспериментов. Установите их один раз в отдельный каталог и запустите тесты из корня проекта.
 
@@ -142,7 +163,7 @@ bash experiments/quality/python.sh -m unittest discover -s tests
 
 - `data/full/images/`, `data/full/indexed.parquet`, `data/full/facets.parquet` и `data/full/memes.json`. Для анкет нужен ещё `data/full/memes.parquet`.
 - `artifacts/indexes/full/`, `artifacts/embeddings/full/` и `artifacts/embeddings/mistral/full/`.
-- Каталоги Giga NF4, Mistral и Edge из таблицы. Для запуска с `CUDA_VISIBLE_DEVICES=""` нужны модель BGE-M3 и её совместимые векторы.
+- Каталоги Giga NF4, Mistral и Chopper из таблицы. Для Chopper заново установите `chopper-rag==0.1.12` в `.chopper-libs` [командой из шага 3](#выбор-модели-второго-этапа). При необходимости перенесите и каталог Edge. Для запуска с `CUDA_VISIBLE_DEVICES=""` нужны модель BGE-M3 и её совместимые векторы.
 
 Не переносите журналы и коды из `data/private/`, ответы из `data/humor50/` или виртуальные окружения. При изменении состава коллекции пересоберите индексы и теги вместе.
 
@@ -155,25 +176,24 @@ bash experiments/quality/python.sh -m unittest discover -s tests
 - [Разметка 5 000 пар](data/validation5000/final/README.md) включена в Git. Изображения берутся из полного каталога. Для анкет используется подмножество проверенных пар dev. Для пересчёта метрик на старых предсказаниях запросите у автора каталоги `results/validation5000/{run,bge,chopper,jina}/` с исходными Parquet. Для нового прогона сначала сформируйте кандидатов и предсказания по [инструкции бенчмарка](README.md#бенчмарк-на-5-000-изображениях). Дополнительные модели и их ревизии перечислены в [манифесте](results/validation5000/run/manifest.json).
 - В Git есть [сравнение моделей](results/Memdex-models.pdf), [отчёт для команды](results/team/Memdex-team.pdf) и [бенчмарк на 5 000 запросов](results/validation5000/run/Memdex-5000.pdf). PDF с оригиналами мемов остаются локальными. Для маршрута `/report.pdf` восстановите у автора `results/Memdex.pdf` или [соберите отчёт по результатам экспериментов](README.md#контроль-качества-и-отчёт).
 
-Для трёх дополнительных реранкеров на 5 000 парах используйте команды ниже до включения `HF_HUB_OFFLINE`.
+Для сравнения на 5 000 парах понадобятся обе модели из [шага 3](#выбор-модели-второго-этапа), включая Edge. До включения `HF_HUB_OFFLINE` загрузите также BGE и Jina.
 
 ```bash
 .venv/bin/hf download BAAI/bge-reranker-v2-m3 --revision 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e --local-dir models/bge-reranker-v2-m3 config.json model.safetensors sentencepiece.bpe.model special_tokens_map.json tokenizer.json tokenizer_config.json
-.venv/bin/hf download wiiiktor/chopper-0.31B --revision d551e53419da0169ebfea7b1eb99177c788c4f2d --local-dir models/chopper-0.31B config.json LICENSE mmbert-base/chopper_config.json mmbert-base/heads.safetensors mmbert-base/encoder/{config.json,tokenizer.json,tokenizer_config.json,model.safetensors}
 .venv/bin/hf download jinaai/jina-reranker-v3 --revision 050e171c4f75dfec5b648ed8470a2475e5a30f30 --local-dir models/jina-reranker-v3 config.json tokenizer.json model.safetensors
-uv pip install --python .venv/bin/python --target .chopper-libs --no-deps chopper-rag==0.1.12
 ```
 
-После сборки полного индекса можно получить новые предсказания без открытия порта в локальной сети. Остановите поисковый сервер, чтобы освободить GPU. Выполняйте в отдельном клоне или сохраните исходные результаты перед повторным прогоном.
+После сборки полного индекса можно получить новые предсказания без открытия порта в локальной сети. Остановите поисковый сервер, чтобы освободить GPU. Для нового прогона используйте отдельный клон или перенесите прежние результаты в другой каталог. При изменении `src/api.py` меняется контрольная сумма входов в `results/validation5000/run/signature.txt`, поэтому продолжить старый прогон после обновления кода не получится. При сборе кандидатов выбираем исходный профиль Edge. Скрипт измерения задержек загружает собственный экземпляр Chopper.
 
 ```bash
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4 TOKENIZERS_PARALLELISM=false HF_HUB_OFFLINE=1
-.venv/bin/python -c 'from src.api import Search; from experiments.validation5000_live import generate; generate(Search("full"), print)'
+mkdir -p results/validation5000/run
+MEMDEX_FUSION_RERANKER=edge .venv/bin/python -c 'from src.api import Search; from experiments.validation5000_live import generate; generate(Search("full"), print)'
 .venv/bin/python -m experiments.validation5000_edge
 .venv/bin/python -m experiments.validation5000_bge --all
 .venv/bin/python -m experiments.validation5000_chopper --all
 .venv/bin/python -m experiments.validation5000_jina --all
-.venv/bin/python -m experiments.validation5000_timing
+MEMDEX_FUSION_RERANKER=edge .venv/bin/python -m experiments.validation5000_timing
 ```
 
 Затем выполните [пересчёт метрик из README](README.md#бенчмарк-на-5-000-изображениях), начиная с `experiments.validation5000_metrics`. Файлы в `results/validation5000/run/` обновятся локально.

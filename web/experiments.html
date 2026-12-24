@@ -159,7 +159,8 @@ footer{line-height:1.55;font-size:14px;color:#4b5750;max-width:950px;margin:20px
 <section id="fusion" hidden>
  <div class="head"><h2>Поиск по 5 000 мемов · <span id="part"></span></h2><a href="/">Попробовать поиск ↗</a></div>
  <div style="overflow-x:auto" role="region" aria-label="Гибридный поиск на 5 000 мемах" tabindex="0"><div id="summary"></div></div>
- <p>Сначала отбираем 100 кандидатов, затем выбираем главный мем. Edge уточняет три дополнительных ответа среди первых 20. Зелёным отмечены лучшие значения по столбцам.</p>
+ <p>В этом эксперименте из 100 кандидатов Edge уточнял порядок первых 20, сохраняя первое место. Зелёным отмечены лучшие значения по столбцам.</p>
+ <p id="live-ranker" hidden>Сейчас в поиске «По смыслу» порядок выдачи уточняет Chopper 0.31B.</p>
  <p>В индексе 100 размеченных и 4 900 дополнительных мемов. Hit учитывает известные совпадения. «Цель» учитывает только исходный мем. Набор запросов можно переключить ниже.</p>
 </section>
 <h2>Исходное сравнение на 100 мемах</h2>
@@ -275,6 +276,9 @@ function update(){
  }
  $('#models tbody').replaceChildren(frag);$('.scroller').scrollTop=0
 }
+fetch('/api/info').then(r=>r.ok?r.json():null).then(info=>{
+ $('#live-ranker').hidden=info?.fusion_reranker!=='chopper'
+}).catch(()=>{})
 function showFusion(s,split){
  $('#fusion').hidden=!s
  if(!s)return
@@ -288,8 +292,10 @@ function showFusion(s,split){
   const label=document.createElement('b');label.textContent=name;grid.append(label)
  }
  list.forEach(([mode,name],i)=>{
-  const link=document.createElement('a')
-  link.textContent=name; link.href='/?mode='+mode
+  // The frozen Edge run need not match the live backend for auto.
+  const link=document.createElement(mode==='auto'?'span':'a')
+  link.textContent=name
+  if(mode!=='auto')link.href='/?mode='+mode
   grid.append(link)
   fields.forEach(key=>{
    const cell=document.createElement('span'), v=values[i][key]

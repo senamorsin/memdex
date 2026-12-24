@@ -18,6 +18,12 @@ case "${3:-local}" in
   *) exit 2 ;;
 esac
 env_args+=(--setenv=MEMDEX_LAN="$lan_interface")
+if [[ -n "${MEMDEX_FUSION_RERANKER:-}" ]]; then
+    case "$MEMDEX_FUSION_RERANKER" in
+      auto|edge|chopper) env_args+=(--setenv=MEMDEX_FUSION_RERANKER="$MEMDEX_FUSION_RERANKER") ;;
+      *) echo 'Expected MEMDEX_FUSION_RERANKER=auto, edge or chopper' >&2; exit 2 ;;
+    esac
+fi
 if [[ -n "${MEMDEX_ACCOUNTS_DB:-}" ]]; then
     env_args+=(--setenv=MEMDEX_ACCOUNTS_DB="$MEMDEX_ACCOUNTS_DB")
 fi
@@ -38,7 +44,7 @@ data=json.load(open("results/web-info.tmp"))
 assert data["scope"]==sys.argv[1]
 assert len(data["examples"])==8
 if sys.argv[2]!="cpu":
-    assert data["mistral"] and data["rerank"]
+    assert data["mistral"] and (data["rerank"] or data["fusion_reranker"] == "chopper")
     assert data["vision"] == (sys.argv[1]=="validation")
 print({k:v for k,v in data.items() if k!="examples"})
 PY
