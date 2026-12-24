@@ -1,0 +1,15 @@
+#humor-profile{display:block;margin:10px 4.2% 0 auto;background:var(--soft);color:var(--ink);padding:8px 15px;border:1px solid var(--edge);border-radius:24px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+#humor-profile:hover{border-color:var(--ink)}
+#humor-dialog{max-width:min(94vw,570px);padding:22px;overflow:auto}
+.humor-head,.humor-rules>div,#humor-dialog label{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.humor-head h2{margin:0;font-size:22px}
+#humor-dialog select{background:var(--soft);color:var(--ink);border:1px solid var(--edge);border-radius:10px;padding:9px}
+#humor-dialog details,.humor-card{border-top:1px solid var(--edge);padding:12px 0;font-size:14px}
+#humor-dialog small,.humor-card small{display:block;color:var(--sub);line-height:1.45;font-size:13px;margin-top:10px}
+.humor-bars{margin:12px 0;font-size:14px}
+.humor-bars>div{display:grid;grid-template-columns:52% 1fr 39px;align-items:center;gap:6px;padding:5px 0}
+.humor-bars b{text-align:right;grid-column:3;font-variant-numeric:tabular-nums}
+.humor-bars meter{width:100%;height:16px}
+.humor-bars meter::-webkit-meter-optimum-value{background:#42996c}
+.humor-rules>div{padding:4px 0}
+#humor-dialog summary,.humor-card summary{cursor:pointer;font-weight:600}

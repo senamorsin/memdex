@@ -39,6 +39,7 @@ from src.facets import PUBLIC_KINDS, Catalogue
 from src.image_search import MAX_BYTES, ImageIndex
 from src.leaders import dev_rows, leaders
 from src.normalize import normalize
+from src.personalization import Preferences, reorder
 from src.query_worker import load_encoder
 from src.retrieval import Lexical, dense, doc, join_matrix, rrf
 from src.search_log import SearchLog
@@ -656,6 +657,7 @@ def info(response: Response):
         "mistral": "mistral" in engine.visual,
         "image_upload": getattr(engine, "image_index", None) is not None,
         "similar": getattr(engine, "related", None) is not None,
+        "personalization": getattr(engine, "related", None) is not None,
         "visual_profiles": {k: v[3]["method"] for k, v in engine.visual.items()},
         "examples": [engine.details(id) for id in ids],
     }
@@ -690,6 +692,39 @@ def progress():
         if Path("artifacts/embeddings/mistral/full/meta.json").exists():
             stage = "verification"
     return {"stage": stage, "total": total, "done": stats["ok"]}
+
+
+@app.post("/api/search")
+async def personal_search(
+    request: Request,
+    response: Response,
+    preferences: Preferences,
+    q: str = Query(default="", max_length=512),
+    mode: Literal["auto", "mistral", "vision", "desc", "rrf", "ocr", "bm25"] = "auto",
+    k: int = Query(default=100, ge=1, le=100),
+    grid: bool = False,
+    origin: Literal["typed", "example", "switch", "navigation", "retry", "api"] = "api",
+    emotion: str | None = Query(default=None, min_length=1, max_length=128),
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    engine = app.state.search
+    if preferences.variant == "feed":
+        def feed():
+            start = time.perf_counter()
+            ids = reorder(engine, [], preferences, k, emotion)
+            ms = round((time.perf_counter() - start) * 1000, 2)
+            return result_response(engine, ids, ms, grid=grid, compress=accepts_gzip(request))
+
+        return await anyio.to_thread.run_sync(feed, limiter=getattr(engine, "search_slots", None))
+    if not normalize(q):
+        raise HTTPException(422, "Введите запрос")
+    if mode in {"rrf", "ocr", "bm25"} or any(c in q for c in '"«»“”'):
+        preferences = None
+    return await anyio.to_thread.run_sync(
+        run_search, engine, q, mode, k, origin, emotion, time.perf_counter(),
+        grid, accepts_gzip(request), request if origin == "typed" else None,
+        time.time(), preferences, limiter=getattr(engine, "search_slots", None),
+    )
 
 
 @app.get("/api/search")
@@ -737,7 +772,7 @@ async def search(
 
 
 def run_search(engine, q, mode, k, origin, emotion, arrived, grid, compress,
-               request=None, started_at=None):
+               request=None, started_at=None, preferences=None):
     log = getattr(app.state, "search_log", None)
     if log is not None:
         row = log.begin(q, mode, origin, engine.meta["scope"], k)
@@ -749,12 +784,17 @@ def run_search(engine, q, mode, k, origin, emotion, arrived, grid, compress,
                 400, "Поиск с Qwen3.5-2B доступен только на валидационной сотне."
             )
         fallback = False
+        limit = k
+        if preferences and preferences.variant == "discover":
+            k = min(100, k + len(preferences.ids))
         if hasattr(engine, "adaptive"):
             ids, fallback = engine.adaptive.search(q, mode, k, emotion, arrived)
         elif emotion is None:
             ids = engine.search(q, mode, k)
         else:
             ids = engine.search(q, mode, k, emotion=emotion)
+        if preferences:
+            ids = reorder(engine, ids, preferences, limit, emotion)
         ms = round((time.perf_counter() - start) * 1000, 2)
         progress = search_progress(request, started_at, "search", q, ids)
         result = result_response(engine, ids, ms, mode, fallback, grid, compress, progress)

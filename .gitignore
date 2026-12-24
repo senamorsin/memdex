@@ -47,3 +47,5 @@ key.txt
 *.tar*
 *.part
 *.partial
+
+/run/

@@ -1,6 +1,5 @@
 """Single-process FIFO with account-bound generation credits and private results."""
 
-import fcntl
 import io
 import json
 import os
@@ -99,6 +98,8 @@ class Generation:
         )
         self.guard = os.fdopen(fd, "rb")
         try:
+            import fcntl
+
             fcntl.flock(self.guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             self.guard.close()

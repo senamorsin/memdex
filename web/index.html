@@ -9,14 +9,16 @@
 <script src="/ui/theme.js?v=2"></script>
 <link rel="stylesheet" href="/ui/common.css">
 <link rel="stylesheet" href="/ui/theme.css?v=1">
-<link rel="stylesheet" href="/ui/search.css?v=15">
+<link rel="stylesheet" href="/ui/search.css?v=16">
 <link rel="stylesheet" href="/ui/account.css?v=5">
 <link rel="stylesheet" href="/ui/discover.css?v=5">
 <link rel="stylesheet" href="/ui/cursor.css?v=1">
 <script defer src="/ui/cursor.js?v=1"></script>
 <script defer src="/ui/account.js?v=5"></script>
-<script defer src="/ui/search.js?v=24"></script>
-<script defer src="/ui/actions.js?v=3"></script>
+<link rel="stylesheet" href="/ui/portrait.css?v=1">
+<script defer src="/ui/portrait.js?v=1"></script>
+<script defer src="/ui/search.js?v=27"></script>
+<script defer src="/ui/actions.js?v=4"></script>
 </head>
 <body class="home">
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -97,6 +99,19 @@
    <button id="photo-pick" type="button" class="icon" aria-label="Поиск по картинке" title="Поиск по картинке · JPEG, PNG или WebP" hidden><svg aria-hidden="true"><use href="#camera"/></svg><span>По картинке</span></button>
    <button id="submit" class="action" aria-label="Найти"><span>Найти</span><svg><use href="#arrow"/></svg></button>
   </form>
+  </div>
+  <a id="pilot-link" href="/play" hidden>Пройти тест юмора и открыть расширенную ленту →</a>
+  <div id="preferences" hidden>
+   <select id="ranking" aria-label="Порядок результатов">
+    <option value="">Обычный поиск</option>
+    <option value="personal">Для меня</option>
+    <option value="discover">Открытия</option>
+   </select>
+   <label id="influence" hidden>Вес до <output>10%</output>
+    <input type="range" min="0" max="10" value="10" aria-label="Максимальный вес избранного">
+   </label>
+   <button id="feed" type="button">Рекомендации</button>
+   <small id="preference-note"></small>
   </div>
   <nav aria-label="Примеры запросов">
    <button data-example></button><button data-example></button><button data-example></button><button data-example></button>

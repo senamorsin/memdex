@@ -103,8 +103,21 @@ class AccountTests(unittest.TestCase):
         secure = self.client_for("https://testserver")
         self.assertIn("Secure", self.sign_in(client=secure).headers["set-cookie"])
         self.sign_in("Другой")
-        self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
-        self.assertEqual(self.path.parent.stat().st_mode & 0o777, 0o700)
+        if os.name == "nt":
+            # Windows stat reports 0666 even for private files. Inspect the ACL.
+            import subprocess
+            for path in (self.path, self.path.parent):
+                result = subprocess.check_output([
+                    "pwsh.exe", "-NoProfile", "-Command",
+                    "$acl=Get-Acl -LiteralPath $env:MEMDEX_TEST_PATH; "
+                    "$acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier]) | "
+                    "Where-Object AccessControlType -eq Allow | ForEach-Object {$_.IdentityReference.Value}",
+                ], env={**os.environ, "MEMDEX_TEST_PATH": str(path)}, text=True)
+                self.assertTrue(result.strip())
+                self.assertFalse(set(result.splitlines()) & {"S-1-1-0", "S-1-5-11", "S-1-5-32-545"})
+        else:
+            self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(self.path.parent.stat().st_mode & 0o777, 0o700)
         with self.state.accounts.connection() as db:
             self.assertEqual(db.execute("PRAGMA journal_mode").fetchone()[0], "wal")
             rows = db.execute("SELECT salt, password_hash FROM users").fetchall()

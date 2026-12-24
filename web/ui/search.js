@@ -2,6 +2,36 @@
 const $ = selector => document.querySelector(selector)
 const grid = $('main section'), dlg = $('#viewer'), input = $('#query')
 const account = window.memdexAccount
+const ranking = $('#ranking'), influence = $('#influence input'), feed = $('#feed')
+let portrait
+let browsingFeed = false
+function syncPreferences() {
+ if (!info?.personalization) return
+ $('#preferences').hidden = !!(similar || photoId)
+ const exact = !browsingFeed && (!['auto','mistral','vision','desc'].includes(searchMode) ||
+   /["«»“”]/.test(viewURL?.searchParams.get('q') || ''))
+ ranking.disabled = exact || !saved.length
+ feed.disabled = !saved.length && !browsingFeed
+ feed.setAttribute('aria-pressed', String(browsingFeed))
+ feed.textContent = browsingFeed ? 'К поиску' : 'Рекомендации'
+ $('#influence').hidden = ranking.disabled || browsingFeed || ranking.value !== 'personal'
+ $('#preference-note').textContent = !saved.length ? 'Сохраните мемы в избранное, чтобы настроить выдачу.'
+  : browsingFeed ? 'Похожие на избранное, без сохранённых мемов'
+  : exact ? 'Для точного поиска сохраняем исходный порядок.'
+  : ranking.value === 'discover' ? 'Разные шутки по запросу, без избранного'
+  : ranking.value === 'personal' ? 'Учитываем избранное в первых 20 результатах.' : ''
+}
+function changeRanking() {
+ syncPreferences()
+ if (!viewURL?.searchParams.has('q') || browsingFeed) return
+ const url = new URL(viewURL)
+ url.searchParams.delete('page')
+ navigate(url, 'switch', true, true)
+}
+ranking.onchange = changeRanking
+influence.oninput = () => { $('#influence output').textContent = influence.value + '%' }
+influence.onchange = changeRanking
+feed.onclick = () => navigate(new URL(browsingFeed ? '/' : '/?feed=1', location.origin))
 let libraryOwner = null, typedResults = [], pendingSave = Promise.resolve()
 const importSaved = document.createElement('button')
 importSaved.id = 'import-saved'
@@ -117,6 +147,7 @@ function remember(id) {
  writeIds(recentKey, recent)
 }
 function syncSaved() {
+ syncPreferences()
  const guest = libraryOwner && showingSaved ? guestFavorites() : []
  importSaved.hidden = !guest.length
  importSaved.textContent = 'Скопировать из гостевого избранного · ' + guest.length
@@ -143,7 +174,7 @@ function setLibrary({user, favorites}) {
  const changed = libraryOwner !== (user?.id ?? null)
  libraryOwner = user?.id ?? null
  saved = user ? favorites : readIds(storageKey)
- recentKey = 'memdex:recent:' + info.scope + (user ? ':' + user.id : '')
+ recentKey = 'memdex:recent:' + info.scope + (user ? ':' + user.id : portrait?.suffix || '')
  recent = readIds(recentKey)
  if (changed) typedResults = []
  return changed
@@ -457,6 +488,7 @@ async function show(i, directId = null) {
 }
 async function recordAction(action, id) {
  const owner = libraryOwner
+ if (action === 'download') portrait?.track(action, id)
  if (!owner || !validId(id)) return
  try {
   const data = await account.write('/api/achievements/' + action, 'POST', {id})
@@ -800,6 +832,7 @@ function navigate(url, origin = 'navigation', replace = false, toolbar = false) 
 function findSimilar(id) {
  if (!info.similar || !validId(id)) return
  const url = new URL('/', location.origin)
+ portrait?.track('similar', id)
  url.searchParams.set('similar', id)
  navigate(url, 'similar')
 }
@@ -885,6 +918,7 @@ photoFile.onchange = async () => {
 }
 async function get(path, signal, body, owner) {
  const headers = owner ? {'X-Memdex':'1', 'X-Memdex-User': String(owner)} : {}
+ if (typeof body === 'string') headers['Content-Type'] = 'application/json'
  const reply = await fetch(path, {signal, headers, cache:'no-store', referrerPolicy:'origin', method:body ? 'POST' : 'GET', body})
  if (!reply.ok) throw Object.assign(Error(reply.status), {status:reply.status})
  return reply.json()
@@ -898,11 +932,13 @@ async function search(q, origin, signal) {
  }
  if (emotion.value) params.set('emotion', emotion.value)
  const path = (similar ? '/api/similar?' : photoId ? '/api/search/image?' : '/api/search?') + params
- const key = photoId ? path + '#' + photoId : path
+ const variant = browsingFeed ? 'feed' : info.personalization && !ranking.disabled && !similar && !photoId ? ranking.value : ''
+ const body = variant ? JSON.stringify({variant, ids:saved.slice(0,200), weight:Number(influence.value)/100}) : null
+ const key = photoId ? path + '#' + photoId : path + (body || '')
  // Paging and filtering should not reissue the same search or log new queries.
  if (key !== searchKey || origin !== 'navigation') {
   const owner = ['typed', 'similar', 'photo'].includes(origin) ? libraryOwner : null
-  const data = photoId ? await get(path, signal, photo.body, owner) : await get(similar ? path : path + '&origin=' + origin, signal, null, owner)
+  const data = photoId ? await get(path, signal, photo.body, owner) : await get(similar ? path : path + '&origin=' + origin, signal, body, owner)
   signal.throwIfAborted()
   typedResults = []
   if (owner && owner === libraryOwner) {
@@ -934,6 +970,8 @@ async function search(q, origin, signal) {
    emotion.value = ''
    emotion.onchange()
   })
+ } else if (browsingFeed) {
+  empty('Пока нет рекомендаций', 'Добавьте другие мемы в избранное.', 'К поиску', clearQuery)
  } else if (photoId) {
   empty('Похожих мемов пока нет', 'Попробуйте другую картинку.', 'Выбрать картинку', photoPick.onclick)
  } else if (similar) {
@@ -983,7 +1021,9 @@ async function restore(origin = 'navigation', top = null, focusId = null) {
  photoId = !library && !q && !similar && info.image_upload ? url.searchParams.get('photo') || '' : ''
  photoClear.hidden = !photoId || photo?.id !== photoId
  if (!photoClear.hidden) $('#photo-clear img').src = photo.preview
- const hasQuery = q || similar || photoId
+ browsingFeed = !!(info.personalization && !library && !q && !similar && !photoId && url.searchParams.get('feed') === '1')
+ syncPreferences()
+ const hasQuery = q || similar || photoId || browsingFeed
  if (library || !q) typedResults = []
  filteredResults = []
  activeTag = null
@@ -1010,6 +1050,7 @@ async function restore(origin = 'navigation', top = null, focusId = null) {
  if (!sameSearch || !(library || wasLibrary)) input.value = q
  refreshInput()
  $('.toolbar h2').textContent = showingSaved ? 'Избранное' : showingRecent ? 'Недавние' : similar || photoId ? 'Похожие мемы' : q ? 'Результаты' : 'По тегу'
+ if (browsingFeed) $('.toolbar h2').textContent = 'Рекомендации'
  render([])
  grid.setAttribute('aria-busy', 'true')
  note.textContent = library ? 'Загружаем…' : hasQuery || tag || emotion.value ? 'Ищем…' : ''
@@ -1090,10 +1131,21 @@ window.addEventListener('popstate', () => {
 async function start() {
  const [metadata, profile] = await Promise.all([get('/api/info'), account?.init()])
  info = metadata
+ if (info.test_instance && location.hostname === "10.82.208.147") $("#pilot-link").hidden = false
  $('#create-meme').hidden = $('#editor').hidden = $('#edit-meme').hidden = $('#replace-picture').hidden = !!info.test_instance
  photoPick.hidden = !info.image_upload
  for (const t of info.tag_options || []) publicCounts.set(tagId(t.key, t.value), t.count)
- storageKey = 'memdex:saved:' + info.scope
+ if (info.test_instance && info.personalization && info.count === 256 && !profile?.user) {
+  try {
+   const humor = await get('/ui/humor256.json?v=1')
+   if (Object.keys(humor.rows).length !== info.count || !info.examples.every(r => Object.hasOwn(humor.rows, r.id))) throw new Error("Humor catalogue mismatch")
+   portrait = window.setupPortrait({...info, humor}, () => ({saved, recent}))
+  } catch (error) {
+   console.error(error)
+   window.memdexToast?.('Не удалось загрузить портреты мемов')
+  }
+ }
+ storageKey = 'memdex:saved:' + info.scope + (portrait?.suffix || '')
  setLibrary(profile || {user:null, favorites:[]})
  loaded = history.state?.loaded || pageSize
  const plural = new Intl.PluralRules('ru').select(info.count)
