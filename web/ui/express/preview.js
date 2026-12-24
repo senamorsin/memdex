@@ -1,9 +1,6 @@
 // No screenshot, encoded search, or second search request. The application owns
 // the grid for the entire trip, including the last frames and the skip path.
-const link = document.createElement('link')
-link.rel = 'stylesheet'
-link.href = new URL('./preview.css', import.meta.url).href
-document.head.append(link)
+const link = document.getElementById('express-style')
 const seenKey = 'memdex:express:seen'
 const repeat = document.createElement('div')
 repeat.id = 'mdx-replay'
@@ -61,9 +58,6 @@ function placeCheckbox() {
   } else {
     document.querySelector('.search-box form').after(repeat)
   }
-  if (!history.state?.expressPreview) {
-    history.replaceState({ ...history.state, expressPreview: true }, '')
-  }
 }
 function viewed() {
   if (seen) return
@@ -77,7 +71,7 @@ window.addEventListener('memdex:results-change', () => queueMicrotask(placeCheck
 narrow.addEventListener('change', placeCheckbox)
 placeCheckbox()
 export function wantsPlayback() {
-  return seen ? checkbox.checked : document.body.classList.contains('home')
+  return !seen || checkbox.checked
 }
 
 const smooth = (n, a, b) => {
@@ -146,7 +140,7 @@ export function start(query, info, navigate, getRows, currentResults = null) {
   const form = document.querySelector('form[role=search]')
   const grid = document.querySelector('main section')
   if (
-    !link.sheet ||
+    !link?.sheet ||
     !form ||
     !grid ||
     !window.WebGL2RenderingContext ||

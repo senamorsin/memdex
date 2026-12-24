@@ -1018,18 +1018,36 @@ $('#back').onclick = e => {
  e.preventDefault()
  returnToSearch()
 }
-// The Express preview is opt-in. Ordinary visits never load the 3D assets.
-let expressPreview
-if ((new URLSearchParams(location.search).get('express') === '1' || history.state?.expressPreview) &&
-    !matchMedia('(prefers-reduced-motion: reduce)').matches) {
- import('./express/preview.js').then(preview => {
-  expressPreview = preview
+// The film is for the first user-initiated semantic query in this tab.
+// Following a results link, changing filters or restoring history never plays it.
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
+let expressReady, filmIntent = 0
+function loadExpress() {
+ return expressReady ||= import('./express/preview.js?v=2').then(preview => {
   preview.enableReplay(() => {
    if (route !== 'meaning' || !searchStats?.query || searchStats.query !== viewURL?.searchParams.get('q') ||
        isQuote(searchStats.query) || resultPage || items.length < 4 || grid.getAttribute('aria-busy') === 'true') return
    return {info, rows:filteredResults, detail:{...searchStats, items, offset:0}}
   })
- }).catch(() => {})
+  return preview
+ }).catch(() => { expressReady = null })
+}
+if (!motionPreference.matches) loadExpress()
+async function withSearchFilm(query, origin, runSearch) {
+ const intent = ++filmIntent
+ if (!info || route !== 'meaning' || !query || isQuote(query) ||
+     !['typed','example'].includes(origin) || motionPreference.matches) return runSearch()
+ const revision = seq
+ // A fast submission may precede the module import. Bound the wait so a
+ // missing or stalled animation cannot prevent someone from searching.
+ let timer
+ const preview = await Promise.race([
+  loadExpress(), new Promise(resolve => { timer = setTimeout(resolve, 1800) })
+ ])
+ clearTimeout(timer)
+ if (intent !== filmIntent || revision !== seq) return
+ if (!preview?.wantsPlayback()) return runSearch()
+ preview.start(query, info, runSearch, () => filteredResults)
 }
 function go(query = '', origin = 'navigation', replace = false) {
  const url = new URL('/', location.origin)
@@ -1038,11 +1056,7 @@ function go(query = '', origin = 'navigation', replace = false) {
  const requested = viewURL?.searchParams.get('order')
  if (['personal','discover'].includes(requested) || (sirius && requested==='normal')) url.searchParams.set('order', requested)
  if (emotion.value) url.searchParams.set('emotion', emotion.value)
- if (expressPreview && info && route === 'meaning' && query && !isQuote(query) &&
-     ['typed','example'].includes(origin) && expressPreview.wantsPlayback()) {
-  return expressPreview.start(query, info, () => navigate(url, origin, replace), () => filteredResults)
- }
- navigate(url, origin, replace)
+ return withSearchFilm(query, origin, () => navigate(url, origin, replace))
 }
 // Keep only the last reduced image in this tab. The URL identifies the search,
 // never the user's file. Re-encoding also strips the original EXIF metadata.
@@ -1392,7 +1406,10 @@ async function start() {
  $('#benchmark').hidden = !info.benchmark_available
  setMode(new URLSearchParams(location.search).get('mode'))
  const draft = input.value
- restore(pendingOrigin, history.state?.top || 0)
+ // If the user submitted before /api/info returned, navigate() already
+ // recorded the URL. Start the pending search once without pushing it again.
+ const initialQuery = new URLSearchParams(location.search).get('q')
+ withSearchFilm(initialQuery, pendingOrigin, () => restore(pendingOrigin, history.state?.top || 0))
  if (draft && !location.search) { input.value = draft; refreshInput() }
 }
 start().catch(error => {

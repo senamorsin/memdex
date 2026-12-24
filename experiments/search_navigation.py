@@ -12,6 +12,9 @@ CATS = '["topics","cats"]'
 
 def check(page):
     searches, errors, unavailable = [], [], set()
+    delayed_info = []
+    cold_start = page.viewport_size["width"] < 500
+    metadata = {"scope": "mock", "count": 40}
     options = [
         {"key": "emotion", "value": "joy", "count": 20},
         {"key": "emotion", "value": "rare", "count": 2},
@@ -42,9 +45,10 @@ def check(page):
                 json={"user": None, "favorites": [], "achievements": []}
             )
         if path == "/api/info":
-            return route.fulfill(
-                json={"scope": "mock", "count": 40, "tag_options": options}
-            )
+            if cold_start and not delayed_info:
+                delayed_info.append(route)
+                return
+            return route.fulfill(json={**metadata, "tag_options": options})
         if path == "/api/search":
             params = parse_qs(url.query)
             searches.append(params["q"][0])
@@ -63,15 +67,26 @@ def check(page):
 
     page.route("**/*", serve)
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto(HOME)
-    page.wait_for_selector("#status:not(:empty)")
+    page.goto(HOME, wait_until="domcontentloaded")
+    if not cold_start:
+        page.wait_for_selector("#status:not(:empty)")
     query = page.locator("#query")
     cards = page.locator(".card")
     expect(cards).to_have_count(0)
     assert not searches
     query.fill("first")
     query.press("Enter")
+    if cold_start:
+        # A real first visit needs no preview URL, even before /api/info resolves.
+        assert delayed_info
+        delayed_info[0].fulfill(json={**metadata, "tag_options": options})
+    film = page.locator("#mdx-trip")
+    expect(film).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(film).to_have_count(0)
+    expect(page.locator("#mdx-replay input")).not_to_be_checked()
     expect(cards).to_have_count(12)
+    assert searches == ["first"]
     page.locator(".mark").first.click()
     cards.first.click()
     page.wait_for_selector("#viewer[open]")
@@ -109,6 +124,7 @@ def check(page):
     query.fill("second")
     query.press("Enter")
     expect(page.locator(".mark").first).to_have_attribute("data-id", "40")
+    expect(film).to_have_count(0)
     assert "unfinished" not in searches
 
     page.goto(HOME + "?meme=1#saved")
