@@ -1,6 +1,7 @@
 """Draft ideas without downloading weights or starting llama.cpp."""
 
 import json
+import os
 import unittest
 from unittest.mock import patch
 
@@ -27,6 +28,7 @@ def messages(call):
     return system["content"], json.loads(user["content"])
 
 
+@patch.dict(os.environ, MEMDEX_LLM_SOCKET_DIR="")
 @patch("src.local_llm.httpx.post")
 class MemeIdeaTests(unittest.TestCase):
     def test_only_the_topic_is_supplied_for_both_known_and_novel_subjects(self, post):

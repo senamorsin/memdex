@@ -1,11 +1,41 @@
-"""Structured output from the offline, loopback-only language models."""
+"""Structured output from offline models over loopback or private Unix sockets."""
 
 import json
+import os
+import stat
+from pathlib import Path
 
 import httpx
 
 QWEN = "http://127.0.0.1:11471/v1/chat/completions"
 GEMMA = "http://127.0.0.1:11472/v1/chat/completions"
+
+
+def _post(url, request, timeout):
+    directory = os.environ.get("MEMDEX_LLM_SOCKET_DIR")
+    limits = httpx.Timeout(timeout, connect=1)
+    if not directory:
+        return httpx.post(url, json=request, timeout=limits, trust_env=False)
+
+    # Stay on private sockets even if a model goes offline on a shared machine.
+    path = Path(directory) / ("gemma.sock" if url == GEMMA else "qwen.sock")
+    try:
+        parent = path.parent.stat()
+        if (
+            not path.is_absolute()
+            or parent.st_uid != os.getuid()
+            or stat.S_IMODE(parent.st_mode) != 0o700
+            or not stat.S_ISSOCK(path.lstat().st_mode)
+        ):
+            raise httpx.ConnectError("Invalid local model socket")
+    except OSError as exc:
+        raise httpx.ConnectError("Local model socket unavailable") from exc
+    with httpx.Client(
+        transport=httpx.HTTPTransport(uds=str(path), trust_env=False),
+        trust_env=False,
+        timeout=limits,
+    ) as client:
+        return client.post("http://localhost/v1/chat/completions", json=request)
 
 
 def complete(
@@ -39,12 +69,7 @@ def complete(
         # partially completed generation against a second model.
         for url in (GEMMA, QWEN) if creative else (QWEN,):
             try:
-                response = httpx.post(
-                    url,
-                    json=request,
-                    timeout=httpx.Timeout(timeout, connect=1),
-                    trust_env=False,
-                )
+                response = _post(url, request, timeout)
                 break
             except httpx.ConnectError:
                 if url == QWEN or not allow_fallback:

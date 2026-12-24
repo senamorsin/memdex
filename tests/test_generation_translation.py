@@ -70,6 +70,7 @@ class TranslationTests(unittest.TestCase):
         self.assertTrue(0 < options["timeout"] < float("inf"))
         self.assertEqual(options["schema"]["required"], ["scene"])
 
+    @patch.dict(os.environ, MEMDEX_LLM_SOCKET_DIR="")
     @patch("src.local_llm.httpx.post", side_effect=httpx.ConnectError("offline"))
     def test_unavailable_translator_does_not_try_a_second_model(self, post):
         self.assertEqual(translate("Лиса на диване"), "Лиса на диване")

@@ -20,8 +20,18 @@ test -x "$bin/llama-server" && test -r "$model" || {
     echo "Set LLAMA_DIR and download $model." >&2
     exit 1
 }
+host=127.0.0.1
+if [[ -n "${MEMDEX_LLM_SOCKET_DIR:-}" ]]; then
+    umask 077
+    dir="$MEMDEX_LLM_SOCKET_DIR"
+    if [[ "$dir" != /* || ! -d "$dir" || ! -O "$dir" || $(stat -Lc %a "$dir") != 700 ]]; then
+        echo "Use an absolute, private socket directory you own (mode 0700)." >&2
+        exit 1
+    fi
+    host="$dir/${1:-qwen}.sock"
+fi
 export LD_LIBRARY_PATH="$bin:${LD_LIBRARY_PATH:-}" CUDA_VISIBLE_DEVICES=""
 exec "$bin/llama-server" -m "$model" --alias memdex-ideas \
-    --host 127.0.0.1 --port "$port" --offline --cors-origins localhost \
+    --host "$host" --port "$port" --offline --cors-origins localhost \
     --no-ui --no-slots --log-disable --reasoning off -ngl 0 \
     -np 2 -c 4096 --threads-http 4 "${options[@]}"
