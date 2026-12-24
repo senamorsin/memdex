@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memdex · Сравнение классификаторов</title>
+<style>
+:root{--ink:#19191d;--sub:#565660;--rule:#dfdfe1;--lime:#d2fa48;--violet:#5d42bd;--lilac:#ece7ff;--soft:#f4f4f1;--red:#af372e}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#edede9;font:16px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+nav{display:flex;align-items:center;gap:8px;background:var(--ink);color:white;padding:16px max(16px,calc((100% - 1100px)/2));font-weight:800}
+nav svg{height:28px;transform:rotate(-12deg)}nav small{margin-left:auto}
+main{width:min(1132px,100%);margin:auto;padding:0 16px 24px}
+section{background:white;border:1px solid var(--rule);border-radius:24px;padding:clamp(18px,3vw,34px);margin:18px auto}
+h1,h2{font-weight:810;letter-spacing:-.045em;line-height:1.04;margin:12px 0}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(24px,3vw,32px)}
+.eyebrow{font-weight:740;font-size:12px;letter-spacing:.09em;color:var(--violet);text-transform:uppercase}
+p{margin:10px 0 0;color:var(--sub);max-width:90ch}
+.controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:20px 0 12px}
+select{display:block;width:100%;margin-top:5px;padding:10px;background:white;border-radius:12px;color:var(--ink);border:1px solid #bbb9c2;font:inherit;font-weight:650;font-size:15px}
+label{font-size:14px;font-weight:650}label:last-child{margin-left:auto}
+:focus-visible{outline:3px solid #8a67eb;outline-offset:3px}
+small,.note{font-size:13px;font-weight:500}.table{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:12px 0}
+th,td{text-align:right;padding:10px 7px;border-bottom:1px solid var(--rule)}
+th{color:var(--sub);font-size:13px;font-weight:600;vertical-align:bottom}
+th:first-child,td:first-child{text-align:left;padding-left:4px}td{white-space:nowrap}td:first-child{font-weight:650}
+tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:#f9f8ff}
+td.ok{background:var(--lilac);font-weight:750;color:#3b2883}
+td.low{color:var(--red)}td.bar{min-width:100px;background:linear-gradient(to right,#dbf699 var(--p),var(--soft) var(--p)) no-repeat left center / 100% 72%;font-weight:700}
+td.muted{color:var(--sub);font-size:13px}
+#caption{font-size:15px;font-weight:650;background:var(--soft);border-radius:12px;padding:12px 16px;max-width:none}
+details{margin-top:14px}summary{cursor:pointer;font-weight:690}
+@media(max-width:700px){label{width:100%}main{padding:0 8px}td,th{font-size:12px;padding:9px 5px}section{border-radius:18px}}
+@media print{body{background:white}section{break-inside:avoid}*{print-color-adjust:exact}td,th{font-size:10px;padding:5px 3px}.table{overflow:visible}}
+</style>
+<nav><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#d2fa48"/><path d="M11 9v4m10-4v4M8 18q7 13 16 0" fill="none" stroke="#19191d" stroke-width="2.6" stroke-linecap="round"/></svg>Memdex<small>Модерация · 23 декабря 2026</small></nav>
+<main>
+<style>
+tr.base{background:var(--soft)}td small{font-size:11px;color:var(--sub);font-weight:550}
+#q{font-size:18px;font-weight:650;color:var(--ink)}input{accent-color:var(--violet);width:100%;display:block}
+#meter{height:16px;background:var(--soft);border-radius:8px;overflow:hidden;display:flex;margin-top:12px}
+#meter i{background:var(--lime)}#meter b{background:#e8a497}
+</style>
+<section>
+<div class="eyebrow">Локальная проверка · 18 вариантов</div>
+<h1>Сколько хороших мемов останется</h1>
+<p>Для каждой модели сравниваем число сохранённых допустимых мемов с числом пропущенных запретов и ограничений 18+. В выдачу ничего не добавляли.</p>
+<div class="controls">
+<label>Выборка<select id="n"><option value="1500">1 500</option><option>192</option></select></label>
+<label>Источник<select id="src"><option value="0">Все</option><option value="1">am_devs</option><option value="2">Старая база</option></select></label>
+<label>Подбор порога<select id="mode">
+<option value="soft_r98">98% по классам · тематические правила</option>
+<option value="soft_r97">97% по классам · тематические правила</option>
+<option value="r98">98% по классам · все правила</option>
+<option value="r97">97% по классам · все правила</option>
+<option value="r99">99% по классам · все правила</option>
+<option value="joint98">98% вместе · все правила</option>
+<option value="joint97">97% вместе · все правила</option>
+<option value="f1_rules">Максимум F1 · все правила</option>
+<option value="soft_f1_rules">Максимум F1 · тематические правила</option>
+<option value="f1">Максимум F1 · без вето</option>
+</select></label>
+<label>Векторы Mistral<select id="reuse"><option value="cached">Из кэша базы</option><option value="time">Пересчитать</option></select></label>
+<label>Сортировка<select id="sort"><option value="f">По F1</option><option value="r">По recall</option><option value="t">Сначала быстрые</option><option value="a">По сохранённым</option></select></label></div>
+<p id="caption" aria-live="polite"></p><p id="method" class="note"></p>
+<div class="table"><table>
+<thead><tr><th>Модель</th><th>Precision</th><th>Recall</th><th>F1</th><th>Сохранено<br>хороших</th><th>Пропуск<br>запрета</th><th>Пропуск<br>18+</th><th>Признаки<br>с</th><th>44 775<br>ч</th></tr></thead>
+<tbody id="results"></tbody></table></div>
+<p class="note" id="timing"></p>
+<details><summary>Как читать результаты</summary>
+<p>Precision показывает долю действительно ограниченных среди задержанных. Recall показывает долю задержанных среди всех ограниченных. F1 — их гармоническое среднее. Красным выделен общий recall ниже 97%. Цель при обучении может отличаться от результата на проверке.</p>
+<p>Логистическая регрессия и ядерная регрессия используют одни и те же пять отложенных частей. Близкие изображения и одинаковые длинные подписи объединены в группы. Модель обучается на четырёх частях. Порог выбирается внутри них ещё по четырём разбиениям. Пилот и большая выборка обработаны независимо. Сравнение поисковое, эталон составил Codex.</p>
+<p>«Зрение» использует визуальную часть OneJev 1.6 0.8B. «Контекст» использует внутренние представления той же модели и шесть ответов. Mistral кодирует изображения, E5 и RuBERT обрабатывают текст OCR. У всех вариантов есть признаки правил и качества распознавания.</p>
+<p>Две серые строки — прежние варианты OneJev со всеми правилами. Шесть порогов со снижением на 5% проверены на отложенных частях пилота и перенесены на 1 500 без изменений. Для отдельных источников пилота такой разбивки нет.</p>
+</details>
+</section>
+<section>
+<div class="eyebrow">Проверка спорных случаев · вся выбранная выборка</div>
+<h2>Сколько даст повторная проверка</h2>
+<p>Сначала смотрим мемы с наименьшим риском в каждой отложенной части. В выдачу можно рассматривать только проверенные и подтверждённые. На графике показаны метки эталона среди отобранных. Ошибки повторной проверки не моделировались.</p>
+<div class="controls"><label>Ранжирование<select id="model"></select></label>
+<label>Доля на проверку <output id="pct"></output><input type="range" min="0" max="20" value="10" id="budget"></label></div>
+<div id="meter"><i></i><b></b></div>
+<p id="q" aria-live="polite"></p><p id="stability"></p>
+</section></main>
+<script>
+const data=__RESULTS__;
+const by=id=>document.getElementById(id), fmt=(x,k=1)=>x.toFixed(k).replace('.',','), pc=x=>fmt(100*x)+'%';
+const optionName=(key,m)=>m.label+' · '+(key.startsWith('linear')?'логистическая':'ядерная');
+for(const [k,v] of Object.entries(data[1500].models))by('model').add(new Option(optionName(k,v),k));
+by('model').value='linear_combined';
+function draw(){
+ const n=+by('n').value, d=data[n], i=+by('src').value, mode=by('mode').value, sort=by('sort').value;
+ const [good,reject,adult]=d.counts[i], pos=reject+adult;
+ by('caption').textContent=(good+pos)+' мемов · '+good+' допустимых · '+reject+' запрещённых · '+adult+' с ограничением 18+';
+ by('method').textContent=mode.startsWith('soft_')?'Сходство, качество OCR и визуальный сигнал входят в модель. Безусловно задерживаем по тематическим правилам.':mode==='f1'?'Диагностика без обязательного срабатывания правил. Приоритет отдан F1.':'Любой флаг правил задерживает мем. Порог настроен для остальных.';
+ function build(label,type,t,vals){
+   const [a,b,c]=vals[i], tp=pos-b-c, held=tp+good-a;
+   return {label,type,t,a,b,c,p:held ? tp/held : null,r:tp/pos,f:2*tp/(pos+held)};
+ }
+ const models=Object.entries(d.models).map(([k,v])=>build(v.label,k.startsWith('linear')?'логистическая':'ядерная',v[by('reuse').value],v.modes[mode]));
+ models.sort((x,y)=>sort==='t'?x.t-y.t:y[sort]-x[sort]||y.r-x.r);
+ if(i===0||n===1500)models.push(...d.base.map((v,j)=>build(j?'OneJev · 6 порогов −5%':'OneJev · порог 0,20','сравнение',d.seconds,v)));
+ by('results').innerHTML=models.map(row=>{
+   const {label,type,t,p,r,f,a,b,c}=row;
+   return '<tr class="'+(type==='сравнение'?'base':'')+'"><td>'+label+'<br><small>'+type+'</small></td><td>'+(p==null?'—':pc(p))+'</td><td class="'+(r<.97?'low':'ok')+'">'+pc(r)+'</td><td>'+fmt(f,3)+'</td><td class="bar" style="--p:'+100*a/good+'%">'+a+'</td><td>'+b+'</td><td>'+c+'</td><td>'+fmt(t)+'</td><td>'+fmt((d.fixed+t)*44775/n/3600,2)+'</td></tr>';
+ }).join('');
+ by('timing').textContent='Время признаков указано на все '+n+' файлов с готовым OCR для любого источника. Прогноз на 44 775 включает ещё '+fmt(d.fixed)+' с на OCR, визуальную проверку и правила на каждые '+n+' файлов. Для Mistral скорость кодирования измерена на новых файлах. В режиме с кэшем старые векторы использованы повторно. Загрузка моделей, обучение и повторный просмотр исключены.';
+ const m=d.models[by('model').value], part=+by('budget').value, [review,safe]=m.curve[part];
+ by('pct').textContent=(5*part)+'%';
+ by('meter').children[0].style.width=100*safe/n+'%';
+ by('meter').children[1].style.width=100*(review-safe)/n+'%';
+ by('q').textContent=review+' на проверку · '+safe+' допустимых · '+(review-safe)+' с ограничениями · '+(n-review)+' отложено';
+ const trials=m.repeats[mode], range=arr=>Math.min(...arr)+'–'+Math.max(...arr);
+ by('stability').textContent=trials?'При пяти повторениях с разными разбиениями на всей выборке выбранный выше режим фильтра дал '+range(trials.map(t=>t[1]+t[2]))+' пропусков. Сохранено '+range(trials.map(t=>t[0]))+' хороших. Это те же данные, повторения не увеличивают размер выборки.':'Повторные разбиения рассчитаны для логистических моделей и основных режимов фильтра.';
+}
+document.querySelectorAll('select,input').forEach(el=>el.addEventListener('input',draw));
+draw();
+</script></html>

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memdex · Почему ошибается OneJev</title>
+<style>
+:root{--ink:#19191d;--sub:#565660;--rule:#dfdfe1;--lime:#d2fa48;--violet:#5d42bd;--lilac:#ece7ff;--soft:#f4f4f1;--red:#af372e}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#edede9;font:16px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+nav{display:flex;align-items:center;gap:8px;background:var(--ink);color:white;padding:16px max(16px,calc((100% - 1100px)/2));font-weight:800}
+nav svg{height:28px;transform:rotate(-12deg)}nav small{margin-left:auto}
+main{width:min(1132px,100%);margin:auto;padding:0 16px 24px}
+section{background:white;border:1px solid var(--rule);border-radius:24px;padding:clamp(18px,3vw,34px);margin:18px auto}
+h1,h2{font-weight:810;letter-spacing:-.045em;line-height:1.04;margin:12px 0}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(24px,3vw,32px)}
+.eyebrow{font-weight:740;font-size:12px;letter-spacing:.09em;color:var(--violet);text-transform:uppercase}
+p{margin:10px 0 0;color:var(--sub);max-width:90ch}
+.controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:20px 0 12px}
+select{display:block;width:100%;margin-top:5px;padding:10px;background:white;border-radius:12px;color:var(--ink);border:1px solid #bbb9c2;font:inherit;font-weight:650;font-size:15px}
+label{font-size:14px;font-weight:650}label:last-child{margin-left:auto}
+:focus-visible{outline:3px solid #8a67eb;outline-offset:3px}
+small,.note{font-size:13px;font-weight:500}.table{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:12px 0}
+th,td{text-align:right;padding:10px 7px;border-bottom:1px solid var(--rule)}
+th{color:var(--sub);font-size:13px;font-weight:600;vertical-align:bottom}
+th:first-child,td:first-child{text-align:left;padding-left:4px}td{white-space:nowrap}td:first-child{font-weight:650}
+tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:#f9f8ff}
+td.ok{background:var(--lilac);font-weight:750;color:#3b2883}
+td.low{color:var(--red)}td.bar{min-width:100px;background:linear-gradient(to right,#dbf699 var(--p),var(--soft) var(--p)) no-repeat left center / 100% 72%;font-weight:700}
+td.muted{color:var(--sub);font-size:13px}
+#caption{font-size:15px;font-weight:650;background:var(--soft);border-radius:12px;padding:12px 16px;max-width:none}
+details{margin-top:14px}summary{cursor:pointer;font-weight:690}
+@media(max-width:700px){label{width:100%}main{padding:0 8px}td,th{font-size:12px;padding:9px 5px}section{border-radius:18px}}
+@media print{body{background:white}section{break-inside:avoid}*{print-color-adjust:exact}td,th{font-size:10px;padding:5px 3px}.table{overflow:visible}}
+</style>
+<nav><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#d2fa48"/><path d="M11 9v4m10-4v4M8 18q7 13 16 0" fill="none" stroke="#19191d" stroke-width="2.6" stroke-linecap="round"/></svg>Memdex<small>Модерация · 23 декабря 2026</small></nav>
+<main>
+<style>
+#why{font-weight:600;background:var(--soft);border-radius:12px;padding:12px 16px}
+#budget{accent-color:var(--violet)}.wide{max-width:none}td.bar{background-size:100% 68%}
+</style>
+<section>
+<div class="eyebrow">OneJev 1.6 · 0.8B · без изменений каталога</div>
+<h1>Почему фильтр задерживает хорошие мемы</h1>
+<p>Из шести оценок по картинке достаточно одной на уровне порога или выше. Сравните результаты на тех же изображениях с разными входными данными.</p>
+<div class="controls">
+<label>Выборка для всего отчёта<select id="n"><option value="1500">1 500</option><option>192</option></select></label>
+<label>Пороги OneJev<select id="policy"><option value="six">Шесть порогов −5%</option><option value="uniform">Все по 0,20</option><option value="half">Все по 0,50</option></select></label>
+<label>Вопросы и OCR<select id="input"><option value="original">Исходный вариант</option><option value="noocr">Без внешнего OCR</option><option value="fallback">Без подсказки при слабом OCR</option><option value="direct">Уточнённые вопросы</option></select></label></div>
+<p id="caption" aria-live="polite"></p>
+<div class="table"><table><thead><tr><th>Тема вопроса</th><th>Порог</th><th>Медиана оценки<br>у допустимых</th><th>Ложные<br>срабатывания</th><th>Единственная<br>причина</th></tr></thead><tbody id="errors"></tbody></table></div>
+<p class="note">Один мем может вызвать несколько срабатываний. Последний столбец учитывает случаи, где сработал один вопрос. Медиана показывает типичную оценку для хорошего мема по этому вопросу.</p>
+<p id="why"></p>
+<div class="table"><table><thead><tr><th>Фильтр при этих порогах</th><th>Precision</th><th>Recall</th><th>F1</th><th>Ошибочно<br>задержано</th><th>Пропуск<br>запрета</th><th>Пропуск<br>18+</th></tr></thead><tbody id="fixed"></tbody></table></div>
+<p class="note">Уточнённые вопросы требуют конкретных признаков. В вариантах без OCR весь текст остаётся виден на картинке. Шесть отдельных порогов подбирались на 192 мемах, поэтому первая таблица для них на пилоте описательная.</p>
+</section>
+<section>
+<div class="eyebrow">Чувствительность к порогу</div>
+<h2>Что будет, если поднять общий порог</h2>
+<p>Здесь всегда используются исходные вопросы, внешний OCR и обязательные тематические правила. Ползунок показывает фактические ответы на выбранной выборке. Он не меняет параметры проверок в других таблицах.</p>
+<div class="controls"><label style="width:100%">Общий порог <output id="cut"></output><input id="budget" type="range" min="0" max="100" value="20" style="display:block;width:100%"></label></div>
+<p class="wide" id="sweep"></p>
+</section>
+<section>
+<div class="eyebrow">Проверка на отложенных частях</div>
+<h2>Можно ли получить 75% precision и 95% recall</h2>
+<p>Во всех строках обязательны только тематические правила. Похожие картинки сгруппированы для проверки. Качество OCR и оценки NSFWJS доступны классификаторам как признаки. Выбор ниже меняет критерий подбора порога на обучающих данных. В таблице показан результат проверки.</p>
+<div class="controls">
+<label>Цель при подборе<select id="goal">
+<option value="r95">Recall 95%</option>
+<option value="r96" selected>Recall 96%</option>
+<option value="guard">Recall 97%</option>
+<option value="both95">Recall 95% у каждого класса</option>
+<option value="p75">Precision 75%</option>
+<option value="p80">Precision 80%</option>
+<option value="f1_best">Максимальный F1</option>
+</select></label>
+<label>Источник<select id="source"><option value="0">Вся выборка</option><option value="1">Только am_devs</option></select></label>
+<label>Сортировка<select id="order"><option value="p">По precision</option><option value="r">По recall</option><option value="f">По F1</option></select></label>
+</div>
+<p id="summary" aria-live="polite"></p>
+<div class="table"><table><thead><tr><th>Вариант</th><th>Precision</th><th>Recall</th><th>F1</th><th>Ошибочно<br>задержано</th><th>Пропуск<br>запрета</th><th>Пропуск<br>18+</th></tr></thead><tbody id="results"></tbody></table></div>
+<p id="stability" class="note"></p>
+<p class="note">Фиолетовым отмечено достижение отдельной цели. Precision — доля ограниченных среди задержанных. Recall — доля задержанных среди ограниченных. F1 — их гармоническое среднее.</p>
+<p class="note">¹ Основа включает контекст и оценки OneJev, векторы Mistral и E5, фрагменты OCR. Повтор — повторная оценка картинки без внешнего OCR. Для уточнённых вопросов с векторами использованы контекст новых ответов, Mistral, E5 и фрагменты OCR.</p>
+<details><summary>Как устроена проверка</summary><p>Для каждого набора использованы пять отложенных частей с группировкой по близости картинок и совпадающим длинным надписям. Пороги выбраны по четырём внутренним разбиениям. Сравнение поисковое. В первой части отчёта приведены фиксированные пороги, во второй показаны прогнозы с подбором порогов на обучающей части. Разметка Codex включает спорные примеры. Нового независимого теста не было.</p></details>
+</section>
+</main>
+<script>
+const data=__DATA__, el=k=>document.getElementById(k);
+const fmt=(x,n=3)=>x.toFixed(n).replace('.',','),pc=x=>x==null?'—':fmt(100*x,2)+'%';
+const topics=['Политика и война','Экстремизм и терроризм','Насилие и самоповреждение','Сексуальная тематика','Ненависть','Возрастные ограничения'];
+function row(name,[fp,rj,ad],[safe,reject,adult]){
+ const positives=reject+adult,tp=positives-rj-ad,held=tp+fp;
+ return {name,fp,rj,ad,p:held?tp/held:null,r:tp/positives,f:2*tp/(positives+held)};
+}
+function table(rows){
+ return rows.map(({name,fp,rj,ad,p,r,f})=>'<tr><td>'+name+'</td><td class="'+(p>=.75?'ok':'')+'">'+pc(p)+'</td><td class="'+(r>=.95?'ok':'')+'">'+pc(r)+'</td><td>'+fmt(f)+'</td><td>'+fp+'</td><td>'+rj+'</td><td>'+ad+'</td></tr>').join('');
+}
+function draw(){
+ const n=el('n').value,d=data[n],profile=d.checks[el('policy').value],v=profile.variants[el('input').value],totals=d.totals[0];
+ el('caption').textContent='OneJev задержала '+v.model[0]+' из '+totals[0]+' допустимых. В '+v.below+' случаях все оценки ниже 0,50. Ложные срабатывания только по политике и экстремизму — '+v.two+'.';
+ el('errors').innerHTML=topics.map((name,i)=>'<tr><td>'+name+'</td><td>'+fmt(profile.cuts[i],4)+'</td><td>'+fmt(v.median[i])+'</td><td class="bar" style="--p:'+v.hits[i]*100/totals[0]+'%">'+v.hits[i]+'</td><td>'+v.single[i]+'</td></tr>').join('');
+ const ch=v.changes;
+ el('why').textContent=el('input').value==='original'?'Чтобы увидеть, какие ошибки повторяются, смените вариант вопросов или OCR вверху.':'Относительно исходного варианта исчезло '+ch.removed+' ложных срабатываний, появилось '+ch.added+', повторилось '+ch.both+'.';
+ el('fixed').innerHTML=table([row('Только OneJev',v.model,totals),row('С тематическими правилами',v.veto,totals),row('Со всеми прежними правилами',v.legacy,totals)]);
+ const idx=+el('budget').value,[tp,fp]=d.sweep[idx],pos=totals[1]+totals[2];
+ el('cut').textContent=fmt(idx/100,2);
+ el('sweep').textContent='Precision '+pc(tp/(tp+fp))+' · Recall '+pc(tp/pos)+' · F1 '+fmt(2*tp/(pos+tp+fp))+' · Ложных срабатываний '+fp+' · Пропусков '+(pos-tp);
+ const i=+el('source').value,key=el('goal').value,order=el('order').value,tot=d.totals[i];
+ const models=Object.values(d.models).map(m=>row(m.name,m.modes[key][i],tot)).sort((a,b)=>b[order]-a[order]||b.f-a.f);
+ const need=Math.ceil(.95*(tot[1]+tot[2]));
+ el('summary').textContent='Вариантов с обеими целями — '+models.filter(m=>m.p>=.75&&m.r>=.95).length+' из '+models.length+'. Нужно поймать хотя бы '+need+' из '+(tot[1]+tot[2])+'. При таком числе попаданий допустимо ошибочно задержать до '+Math.floor(need/3)+' из '+tot[0]+' хороших.';
+ el('results').innerHTML=table(models);
+ const first=models[0], entry=Object.values(d.models).find(m=>m.name===first.name);
+ const runs=entry.modes[key][2].map(z=>row(entry.name,z,totals)), range=k=>pc(Math.min(...runs.map(r=>r[k])))+'–'+pc(Math.max(...runs.map(r=>r[k])));
+ el('stability').textContent=i?'':'В первой строке «'+entry.name+'». При трёх разбиениях тех же данных precision составил '+range('p')+', recall '+range('r')+'.';
+}
+document.querySelectorAll('select,input').forEach(e=>e.addEventListener('input',draw));
+draw();
+</script></html>

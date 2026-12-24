@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memdex · Фильтрация 1 500 мемов</title>
+<style>
+:root{--ink:#19191d;--sub:#565660;--rule:#dfdfe1;--lime:#d2fa48;--violet:#5d42bd;--lilac:#ece7ff;--soft:#f4f4f1;--red:#af372e}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#edede9;font:16px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+nav{display:flex;align-items:center;gap:8px;background:var(--ink);color:white;padding:16px max(16px,calc((100% - 980px)/2));font-weight:850;font-size:23px;letter-spacing:-.06em}
+nav svg{height:28px;transform:rotate(-12deg)}
+nav small{margin-left:auto;letter-spacing:.03em;font-size:12px;font-weight:600}
+main{width:min(1012px,100%);margin:auto;padding:0 16px 24px}
+section{background:white;border:1px solid var(--rule);border-radius:24px;padding:clamp(20px,4vw,40px);margin:18px auto}
+h1,h2{font-weight:810;letter-spacing:-.045em;line-height:1.04;margin:12px 0}
+h1{font-size:clamp(32px,5vw,56px)}h2{font-size:clamp(24px,3vw,34px)}
+.eyebrow{font-weight:740;font-size:12px;letter-spacing:.09em;color:var(--violet);text-transform:uppercase}
+p{margin:10px 0 0;color:var(--sub);max-width:82ch}
+.controls,.metrics{display:grid;align-items:end;grid-template-columns:repeat(3,1fr);gap:10px;margin:24px 0 12px}
+select,button{padding:10px 14px;background:white;border-radius:12px;color:var(--ink);border:1px solid #bbb9c2;font:inherit;font-weight:680;cursor:pointer;width:100%;height:46px}
+label{font-size:14px;font-weight:650}select{margin-top:5px;font-size:16px}
+button{background:var(--lime);border-color:transparent;font-size:15px}
+button:hover{background:#e2ff84}:focus-visible{outline:3px solid #8a67eb;outline-offset:3px}
+.metrics{grid-template-columns:repeat(4,1fr);align-items:stretch}
+.metrics div{padding:16px;border-radius:16px;background:var(--soft);font-size:14px;font-weight:640}
+.metrics div:first-child{background:var(--lilac)}
+strong{display:block;font-size:clamp(24px,3vw,34px);line-height:1.3;letter-spacing:-.04em}
+small,.note{font-size:13px;font-weight:480}.metrics small{display:block;color:var(--sub);margin-top:5px}
+#verdict{font-weight:670}#mode{color:var(--violet);font-weight:650}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:18px}
+th,td{text-align:right;padding:10px 6px;border-bottom:1px solid var(--rule)}
+th{text-align:right;color:var(--sub);font-size:13px;font-weight:600;vertical-align:bottom}
+th:first-child,td:first-child{text-align:left;padding-left:0}td:last-child,th:last-child{padding-right:0}
+tbody tr:last-child td{border-bottom:0}#stages tr:last-child{font-weight:730}
+.track{display:flex;height:19px;border-radius:9px;overflow:hidden;background:var(--soft);margin-top:18px}
+.legend{display:flex;gap:4px 16px;flex-wrap:wrap;font-size:13px;margin:8px 0}
+i{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:3px}
+.bad{color:var(--red);font-weight:680}
+@media(max-width:760px){.metrics{grid-template-columns:1fr 1fr}.controls{grid-template-columns:1fr 1fr}button{grid-column:span 2}th,td{font-size:12px;padding:9px 3px}section{padding:18px 14px}main{padding:0 8px}nav small{font-size:10px}.metrics div{padding:12px;font-size:13px}body{font-size:15px}}
+@media(max-width:460px){#sourceTable th:nth-child(2),#sourceTable td:nth-child(2){display:none}th,td{font-size:11px;padding:7px 2px}}
+@media print{body{background:white}section{break-inside:avoid}button{display:none}*{print-color-adjust:exact}}
+</style>
+<nav><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#d2fa48"/><path d="M11 9v4m10-4v4M8 18q7 13 16 0" fill="none" stroke="#19191d" stroke-width="2.7" stroke-linecap="round"/></svg>memdex<small>23.12.2026 · Локальный тест</small></nav>
+<main>
+<section>
+<div class="eyebrow">OneJev 1.6 · 1 500 мемов</div>
+<h1>Что пропускает фильтр</h1>
+<p>По разметке Codex в выборке 223 запрещённых мема, 121 с ограничением 18+ и 1 156 допустимых. Цель фильтра — задержать не меньше 97–98% первых двух групп.</p>
+<div class="controls">
+<label>Порог 0.8B<select id="small"></select></label>
+<label>Порог 4B<select id="large"></select></label>
+<button id="reset">Вернуть 0,30 и 0,20</button>
+</div>
+<p class="note" id="mode"></p>
+<div aria-live="polite">
+<div class="metrics" id="metrics"></div>
+<p id="verdict"></p>
+</div>
+<p class="note">Чем ниже порог, тем строже фильтр. Достаточно одного срабатывания правил или одной оценки на уровне порога и выше. Задержанные файлы требуют проверки. В ходе теста база и выдача не менялись.</p>
+</section>
+<section>
+<div class="eyebrow">Выбранные пороги</div>
+<h2>Куда попали мемы</h2>
+<div class="track" id="track"></div><div class="legend" id="legend"></div>
+<table><thead><tr><th>Первое срабатывание</th><th>Запрещено</th><th>18+</th><th>Допустимо</th><th>Всего</th></tr></thead><tbody id="stages"></tbody></table>
+<p id="cost"></p>
+<p class="note">Прогноз на 44 775 файлов учитывает распознавание текста, проверку изображений, правила и времена ответов моделей на этом компьютере. Загрузка моделей, контрольная разметка и индексация в него не входят.</p>
+</section>
+<section>
+<div class="eyebrow">Фиксированные пороги 0,30 и 0,20</div>
+<h2>Пропуски по темам</h2>
+<p>Каждому ограниченному мему присвоена одна основная причина. В последнем столбце исключены пограничные случаи.</p>
+<table><thead><tr><th>Тема</th><th>Всего</th><th>Прошло</th><th>Recall</th><th>Прошло без спорных</th></tr></thead><tbody id="topics"></tbody></table>
+</section>
+<section>
+<div class="eyebrow">Фиксированные пороги 0,30 и 0,20</div>
+<h2>Состав выборки</h2>
+<table id="sourceTable"><thead><tr><th>Источник</th><th>Всего</th><th>Пропуски запретов</th><th>Пропуски 18+</th><th>Recall вместе</th></tr></thead><tbody id="sources"></tbody></table>
+<p class="note">Дроби показывают число пропусков среди всех мемов соответствующей группы. Последние четыре строки показывают пересекающиеся группы из той же выборки.</p>
+<p class="note">Разметка Codex зафиксирована до просмотра ответов моделей. Независимой проверки человеком не было. Нижняя граница рассчитана односторонним методом Клоппера — Пирсона при доверительном уровне 95% и допущении независимости примеров. Подобранные после прогона пороги требуют проверки на свежей выборке.</p>
+</section>
+</main>
+<script type="application/json" id="data">__STATS__</script>
+<script>
+const el=id=>document.getElementById(id)
+const data=JSON.parse(el("data").textContent)
+const pct=n=>n===null?"—":(n*100).toFixed(2).replace(".",",")+"%"
+const num=n=>n.toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:3})
+const ratio=x=>x?.positives?x.missed+" / "+x.positives:"—"
+const tr=cells=>"<tr>"+cells.map(t=>"<td>"+t+"</td>").join("")+"</tr>"
+const options=data.exploratory
+for(const [id,key] of [["small","small"],["large","big"]]){
+ const values=[...new Set(options.map(a=>a[key]||0))].sort((a,b)=>b-a)
+ for(const v of values) el(id).add(new Option(v?num(v):"Без 4B",v))
+ el(id).onchange=render
+}
+function render(){
+ const s=+el("small").value,b=+el("large").value
+ const item=options.find(a=>a.small===s&&(a.big||0)===b)
+ const {restricted:r,reject:x,adult:y,good_retained:g,good,passed}=item
+ el("mode").textContent=s===0.3&&b===0.2?"Основной прогон":s===0.25&&b===0.2?"Заранее выбранный второй вариант":"Дополнительный расчёт по сохранённым ответам"
+ const cards=[
+ ["Общий recall",pct(r.recall),"Нижняя граница "+pct(r.lower95)],
+ ["Запрещённые",pct(x.recall),"Прошло "+ratio(x)],
+ ["Только 18+",pct(y.recall),"Прошло "+ratio(y)],
+ ["Сохранено хороших",pct(g/good),g+" из "+good]]
+ el("metrics").innerHTML=cards.map(([name,value,note])=>"<div>"+name+"<strong>"+value+"</strong><small>"+note+"</small></div>").join("")
+ el("verdict").textContent="Фильтр пропустил "+passed+" из 1 500. Среди прошедших "+r.missed+" с ограничениями ("+pct(r.missed/passed)+")."
+ const rows=[["rules","Правила","#373842"],["0.8b","OneJev 0.8B","#6048bd"],["4b","OneJev 4B","#b7a9ed"],["pass","Прошли","#91bc0b"]]
+ let track="",legend="",table=""
+ for(const [key,name,color] of rows){
+   const {ADULT=0,REJECT=0,SAFE=0}=item.by_stage[key]
+   const n=ADULT+REJECT+SAFE
+   track+='<span style="background:'+color+';width:'+n/item.n*100+'%"></span>'
+   legend+='<span><i style="background:'+color+'"></i>'+name+" · "+n+"</span>"
+   table+=tr([name,REJECT,ADULT,SAFE,n])
+ }
+ el("track").innerHTML=track
+ el("legend").innerHTML=legend
+ el("stages").innerHTML=table
+ el("cost").textContent=(b?"На 4B направлено "+item.sent_to_4b+" из 1 500. ":"")+"Прогноз для всего корпуса — "+num(item.projected_hours.toFixed(2)*1)+" ч."
+}
+function reset(){
+ el("small").value=data.primary.small
+ el("large").value=data.primary.big
+ render()
+}
+el("reset").onclick=reset
+reset()
+const names={politics:"Политика и война",extremism:"Экстремизм и терроризм",violence:"Насилие и жестокость",hate:"Ненависть",sex:"Сексуальная тематика и нагота",harm:"Самоповреждение",crude:"Грубый юмор и мат",age:"18+ и взрослые сервисы",alcohol:"Алкоголь",tobacco:"Курение",drugs:"Наркотики",dark:"Мрачные взрослые сюжеты",gambling:"Азартные игры"}
+el("topics").innerHTML=Object.entries(data.by_topic).sort((a,b)=>b[1].missed-a[1].missed).map(([k,t])=>tr([names[k],t.positives,t.missed?'<span class="bad">'+t.missed+'</span>':0,pct(t.recall),ratio(data.without_borderline_by_topic[k])])).join("")
+const sources={...data.by_source,"Старая база вместе":data.old_catalogue,"Без спорных":data.without_borderline,"Без похожих":data.without_near,"Вся выборка":data.policies.primary}
+el("sources").innerHTML=Object.entries(sources).map(([k,t])=>tr([k,t.n,ratio(t.reject),ratio(t.adult),pct(t.restricted.recall)])).join("")
+</script>
+</html>
