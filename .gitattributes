@@ -1,0 +1,2 @@
+# Stand manifests hash the exact profile bytes across platforms.
+experiments/fusion_frozen.json text eol=lf

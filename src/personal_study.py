@@ -111,9 +111,12 @@ class Store:
     def __init__(self, path):
         self.path = path
         path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
-        fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        if path.is_symlink():
+            raise OSError("Study database cannot be a symbolic link")
+        fd = os.open(path, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
         try:
-            os.fchmod(fd, 0o600)
+            if os.name != "nt":
+                os.fchmod(fd, 0o600)
         finally:
             os.close(fd)
         with self.connection() as db:

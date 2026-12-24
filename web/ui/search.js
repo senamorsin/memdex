@@ -11,6 +11,7 @@ importSaved.hidden = true
 $('#clear-recent').before(importSaved)
 const photoPick = $('#photo-pick'), photoFile = $('#photo-file'), photoClear = $('#photo-clear')
 const modes = [...document.querySelectorAll('input[name=mode]')], note = $('.toolbar small'), suggestions = [...document.querySelectorAll('.intro nav [data-example]')]
+let sirius
 let info, seq = 0, items = [], current = 0, saved = [], storageKey, controller
 let loaded = 12, showingSaved = false, showingRecent = false, recent = [], recentKey
 const resultCount = 100, pageSize = 12
@@ -111,6 +112,7 @@ function setOrdering(url, q, library) {
  const variant = eligible && route === 'meaning' && saved.length ? window.memdexExperiment?.variant?.() : null
  ordering = 'normal'
  if (feed) ordering = 'feed'
+ else if (sirius && eligible && !requested) ordering = 'personal'
  else if (eligible) ordering = variant || (['personal','discover'].includes(requested) ? requested : 'normal')
  for (const radio of orderChoices) radio.checked = radio.value === ordering
  orderList.hidden = !eligible || !!variant
@@ -125,12 +127,13 @@ function setOrdering(url, q, library) {
  } else if (enabled && !eligible && !feed && ['personal','discover'].includes(requested)) {
   orderNote.textContent = 'Для точного поиска сохраняем обычный порядок.'
  }
+ if (sirius && ordering==='personal') orderNote.textContent='Учитываем твой профиль юмора и недавние просмотры.'
  orderNote.hidden = !orderNote.textContent
 }
 for (const radio of orderChoices) radio.onchange = () => {
  if (!radio.checked || !info?.personalization || orderList.hidden) return
  const url = new URL(viewURL)
- if (radio.value === 'normal') url.searchParams.delete('order')
+ if (!sirius && radio.value === 'normal') url.searchParams.delete('order')
  else url.searchParams.set('order', radio.value)
  const submitted = url.searchParams.has('q')
  if (submitted) url.searchParams.delete('page')
@@ -187,7 +190,7 @@ function remember(id) {
  writeIds(recentKey, recent)
 }
 function syncSaved() {
- const guest = libraryOwner && showingSaved ? guestFavorites() : []
+ const guest = !sirius && libraryOwner && showingSaved ? guestFavorites() : []
  importSaved.hidden = !guest.length
  importSaved.textContent = 'Скопировать из гостевого избранного · ' + guest.length
  for (const b of document.querySelectorAll('.mark,#like')) {
@@ -215,7 +218,7 @@ function setLibrary({user, favorites, can_moderate}) {
  libraryOwner = user?.id ?? null
  canModerate = !!libraryOwner && can_moderate === true
  syncModeration()
- saved = user ? favorites : readIds(storageKey)
+ saved = sirius || user ? favorites : readIds(storageKey)
  recentKey = 'memdex:recent:' + info.scope + (user ? ':' + user.id : '')
  recent = readIds(recentKey)
  if (changed) {
@@ -274,6 +277,7 @@ importSaved.onclick = async () => {
 }
 function toggleSaved(id, undoIndex = null, previousTime = null) {
  if (!validId(id)) return
+ if (sirius) return sirius.toggle(id)
  const owner = libraryOwner, revision = exposureRevision
  const offerUndo = (index, time) => window.memdexToast?.('Убрано из избранного', 'Вернуть', () => {
   if (owner === libraryOwner) toggleSaved(id, index, time)
@@ -308,6 +312,7 @@ function toggleSaved(id, undoIndex = null, previousTime = null) {
 }
 $('#clear-recent').onclick = () => {
  recent = []
+ sirius?.clearHistory()
  writeIds(recentKey, recent)
  loaded = pageSize
  restore()
@@ -579,6 +584,7 @@ async function show(i, directId = null) {
  $('#similar').hidden = !info.similar
  syncSaved()
  remember(r.id)
+ sirius?.act('open',r.id)
  // A single history entry for the viewer. Changing cards replaces that entry.
  const url = new URL(viewURL)
  url.searchParams.set('meme', r.id)
@@ -598,6 +604,7 @@ async function show(i, directId = null) {
  }
 }
 async function recordAction(action, id) {
+ if (sirius) return sirius.act(action,id)
  const owner = libraryOwner
  if (!owner || !validId(id)) return
  try {
@@ -681,7 +688,17 @@ const sizeCards = new ResizeObserver(changes => {
   if (tile?.parentElement === grid) tile.style.gridRowEnd = 'span ' + Math.ceil((entry.contentRect.height + gap) / 4)
  }
 })
+const viewed = new IntersectionObserver(entries=>{
+ for (const {target,intersectionRatio} of entries) {
+  clearTimeout(target.viewTimer)
+  if (intersectionRatio>=.5) target.viewTimer=setTimeout(()=>{
+   if (target.isConnected && !document.hidden && !dlg.open && !document.querySelector('main').hidden)
+    sirius.view(target.dataset.id)
+  },1000)
+ }
+},{threshold:.5})
 function render(rows, matches = false) {
+ viewed.disconnect()
  items = rows
  sizeCards.disconnect()
  grid.classList.toggle('matches', matches)
@@ -711,6 +728,7 @@ function render(rows, matches = false) {
    }
   }
   picture.src = r.thumbnail || r.image
+  if (sirius) {picture.dataset.id=r.id;viewed.observe(picture)}
   open.append(picture)
   open.onclick = () => show(i)
   mark.className = 'mark icon'
@@ -830,6 +848,7 @@ function updatePager(pages) {
  $('#page-next').disabled = resultPage >= pages - 1
 }
 function fetchTag(tag, page, signal) {
+ if (sirius) return sirius.tagPage(tag,page,pageSize)
  const params = new URLSearchParams({kind: tag.key, value: tag.value, page: page + 1})
  if (tag.emotion_counts && emotion.value) params.set('emotion', emotion.value)
  return get('/api/tag?' + params, signal)
@@ -967,7 +986,7 @@ function returnToSearch() {
 $('#home-link').onclick = e => {
  if (!plainClick(e) || !info) return
  e.preventDefault()
- if (!document.body.classList.contains('home')) navigate(new URL('/', location.origin))
+ if ($('main').hidden || !document.body.classList.contains('home')) navigate(new URL('/', location.origin))
  input.focus()
 }
 for (const link of [$('#favorites'), $('#recent')]) {
@@ -1004,7 +1023,7 @@ function go(query = '', origin = 'navigation', replace = false) {
  if (query) url.searchParams.set('q', query)
  if (route !== 'meaning') url.searchParams.set('mode', route)
  const requested = viewURL?.searchParams.get('order')
- if (['personal','discover'].includes(requested)) url.searchParams.set('order', requested)
+ if (['personal','discover'].includes(requested) || (sirius && requested==='normal')) url.searchParams.set('order', requested)
  if (emotion.value) url.searchParams.set('emotion', emotion.value)
  if (expressPreview && info && route === 'meaning' && query && !isQuote(query) &&
      ['typed','example'].includes(origin) && expressPreview.wantsPlayback()) {
@@ -1065,6 +1084,7 @@ async function get(path, signal, body, owner) {
   headers['Content-Type'] = 'application/json'
   headers['X-Memdex'] = '1'
  }
+ if (sirius) headers['X-Memdex-Adult'] = String(+sirius.adult)
  const reply = await fetch(path, {signal, headers, cache:'no-store', referrerPolicy:'origin', method:body ? 'POST' : 'GET', body})
  if (!reply.ok) throw Object.assign(Error(reply.status), {status:reply.status})
  return reply.json()
@@ -1086,7 +1106,10 @@ async function search(q, origin, signal, started) {
  if (!cached) {
   const owner = ['typed', 'similar', 'photo'].includes(origin) ? libraryOwner : null
   let data
-  if (personalized) {
+  if (sirius) {
+   data = await sirius.results({query:q,field:searchMode,emotion:emotion.value,
+    similar,photo:photoId ? photo.body : null,ordering})
+  } else if (personalized) {
    const payload = {
     kind:ordering, q, mode:ordering === 'feed' ? 'auto' : searchMode,
     emotion:emotion.value || null, k:resultCount, grid:true, origin
@@ -1101,7 +1124,7 @@ async function search(q, origin, signal, started) {
   }
   signal.throwIfAborted()
   typedResults = []
-  if (owner && owner === libraryOwner) {
+  if (!sirius && owner && owner === libraryOwner) {
    if (data.achievements) {
     account.progress(data.achievements)
     if (origin === 'typed') typedResults = data.items.slice(0, pageSize).map(item => item.id)
@@ -1217,6 +1240,7 @@ async function restore(origin = 'navigation', top = null, focusId = null) {
  const tag = !library && !hasQuery && options.find(t => tagId(t.key, t.value) === selectedTag())
  setEmotions(library ? [] : options, choice, tag?.emotion_counts)
  document.body.className = showingSaved ? 'saved' : showingRecent ? 'recent' : hasQuery || emotion.value || tag ? 'results' : 'home'
+ sirius?.display(document.body.classList.contains('home'))
  if (library) $('#home-link').removeAttribute('aria-current')
  else $('#home-link').setAttribute('aria-current', 'page')
  $('#back').href = history.state?.backTo || (library ? url.pathname + url.search : '/')
@@ -1310,11 +1334,24 @@ window.addEventListener('popstate', () => {
   return
  }
  if (dlg.open) endDetail()
+ if (sirius) recent = sirius.history.slice(0,60)
  loaded = history.state?.loaded || pageSize
  restore('navigation', history.state?.top || 0)
 })
 async function start() {
- const [metadata, profile] = await Promise.all([get('/api/info'), account?.init()])
+ if (document.documentElement.hasAttribute('data-sirius')) {
+  await import('/assets/main.js')
+  sirius = await window.startSirius({
+   content:$('main'),home:()=>navigate(new URL('/',location.origin)),
+   find:q=>{route='meaning';go(q)},similar:findSimilar,open:id=>show(-1,id),remember,
+   sync:ids=>{saved=ids;updateLibrary()}
+  })
+  dlg.addEventListener('memdex:used',e=>sirius.act(e.detail.action,e.detail.id))
+  $('#query-notice').hidden=true
+  $('#recommendations').hidden=true
+ }
+ const [metadata, profile] = sirius ? [sirius.metadata,sirius.profile] :
+  await Promise.all([get('/api/info'), account?.init()])
  info = metadata
  $('#compare-feed').hidden = !info.personalization
  $('#create-meme').hidden = $('#editor').hidden = $('#edit-meme').hidden = $('#replace-picture').hidden = !!info.test_instance
@@ -1322,6 +1359,7 @@ async function start() {
  for (const t of info.tag_options || []) publicCounts.set(tagId(t.key, t.value), t.count)
  storageKey = 'memdex:saved:' + info.scope
  setLibrary(profile || {user:null, favorites:[]})
+ if (sirius) recent = sirius.history.slice(0,60)
  loaded = history.state?.loaded || pageSize
  const plural = new Intl.PluralRules('ru').select(info.count)
  $('#status').textContent = info.count.toLocaleString('ru') + ' ' + ({one:'мем', few:'мема'}[plural] || 'мемов') + ' в коллекции'
@@ -1331,7 +1369,8 @@ async function start() {
  restore(pendingOrigin, history.state?.top || 0)
  if (draft && !location.search) { input.value = draft; refreshInput() }
 }
-start().catch(() => {
+start().catch(error => {
+ console.error(error)
  grid.setAttribute('aria-busy', 'false')
  empty('Поиск пока недоступен','Попробуйте обновить страницу.','Обновить', () => location.reload())
 })

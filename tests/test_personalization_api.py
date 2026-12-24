@@ -1,5 +1,6 @@
 """Private search and comparison integration without loading an encoder or live data."""
 
+import os
 import sqlite3
 import tempfile
 import unittest
@@ -29,6 +30,7 @@ class PersonalizationAPI(unittest.TestCase):
             old.execute(
                 "INSERT INTO favorites(user_id,scope,meme) VALUES(1,'full','retired')"
             )
+        old.close()
         self.store = accounts.Accounts(path)
         # Reopening an upgraded database is idempotent.
         accounts.Accounts(path)
@@ -272,7 +274,8 @@ class PersonalizationAPI(unittest.TestCase):
         self.assertNotIn("secret query", str(report))
         self.assertNotIn("retired", str(report))
         self.assertNotIn("e" * 32, str(report))
-        self.assertEqual(store.path.stat().st_mode & 0o777, 0o600)
+        if os.name != "nt":  # Windows permissions use ACLs, not POSIX mode bits.
+            self.assertEqual(store.path.stat().st_mode & 0o777, 0o600)
 
     def test_exposures_and_saves_are_idempotent_private_and_ranked(self):
         store = self.study()

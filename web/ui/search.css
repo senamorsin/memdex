@@ -238,3 +238,8 @@ summary{cursor:pointer;font-size:15px;font-weight:560}
  a.brand{font-size:23px}
  .tile-similar svg{display:none}
 }
+
+#age{background:var(--accent);color:#191a1c;border:0;font-weight:760;min-width:48px;height:40px;padding:0 10px}
+@media(max-width:640px){#age{min-width:40px;height:34px;font-size:13px;padding:0 6px}}
+html[data-sirius] main[hidden],#sirius[hidden]{display:none!important}
+html[data-sirius] footer > :is(a,div){display:none}

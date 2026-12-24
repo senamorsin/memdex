@@ -1,9 +1,9 @@
 @media (hover:hover) and (pointer:fine) and (forced-colors:none){
- :root{cursor:var(--cat-press,var(--cat-idle,auto))}
- :root[data-pop]{--cat-press:var(--cat-pop)}
- a[href],button:enabled,summary,.modes label,.modes input:enabled,.choices label,.choices input:enabled,
- #picture-fit,#fit-inside:enabled,#pose-toggle,#pose-from-photo:enabled{
-  cursor:var(--cat-press,var(--cat-cool,pointer))
+ html,body,dialog{cursor:url("./cursor.svg?v=lime1") 3 3,auto}
+ a[href],button:enabled,input[type=radio],select:enabled,summary,label:has(input[type=checkbox]),input[type=checkbox]:enabled{
+  cursor:url("./cursor-action.svg?v=lime1") 3 3,pointer
  }
- #favorites,#like:enabled,.mark:enabled{cursor:var(--cat-press,var(--cat-love,pointer))}
+ :is(a[href],button:enabled) :is(img,svg,span){cursor:inherit}
+ input:not([type=checkbox]),textarea,[contenteditable=true]{cursor:text}
+ button:disabled{cursor:not-allowed}
 }

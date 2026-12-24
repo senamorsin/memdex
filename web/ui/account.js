@@ -1,6 +1,7 @@
 'use strict'
 
 ;(() => {
+ if (document.documentElement.hasAttribute("data-sirius")) return
  const byId = id => document.getElementById(id)
  const account = byId('account'), trophy = byId('achievements'), generate = byId('create-meme')
  const profile = byId('account-dialog'), awards = byId('achievements-dialog')

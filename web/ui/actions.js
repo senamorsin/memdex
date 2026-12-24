@@ -155,9 +155,16 @@
    return drawPng(bitmap, bitmap.width, bitmap.height)
   } finally { bitmap.close() }
  }
+ function report(action, id) {
+  viewer.dispatchEvent(new CustomEvent('memdex:used', {detail:{action, id}}))
+ }
  copy.onclick = async () => {
+  const id = byId('like').dataset.id
   help.hidden = true
-  if (useImageDocument && copyImageDocument()) return window.memdexToast('Картинка скопирована')
+  if (useImageDocument && copyImageDocument()) {
+   report('copy', id)
+   return window.memdexToast('Картинка скопирована')
+  }
   if (!window.isSecureContext || !navigator.clipboard?.write || !window.ClipboardItem) {
    return fileHelp('copy')
   }
@@ -167,6 +174,7 @@
    // Supply a promise so write() still runs in the original click gesture.
    const png = readImage(download.href).then(asPng)
    await navigator.clipboard.write([new ClipboardItem({'image/png': png})])
+   report('copy', id)
    if (ticket === version) window.memdexToast('Картинка скопирована')
   } catch {
    if (ticket === version) fileHelp('copy')
@@ -175,6 +183,7 @@
   }
  }
  share.onclick = async () => {
+  const id = byId('like').dataset.id
   help.hidden = true
   if (!window.isSecureContext || !navigator.share || !navigator.canShare) return fileHelp('share')
   const ticket = version
@@ -186,6 +195,7 @@
    const files = [new File([blob], 'memdex.' + ext, {type:blob.type})]
    if (!navigator.canShare({files})) return fileHelp('share')
    await navigator.share({files})
+   report('share', id)
   } catch (error) {
    if (ticket === version && error.name !== 'AbortError') fileHelp('share')
   } finally {

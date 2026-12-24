@@ -17,7 +17,6 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from experiments.stand_export import PROFILE, sha
-from experiments.stand_ranker import StandHybrid, make_chopper
 from src import api, facets
 from src.mistral_query import MistralQueryEncoder
 from src.normalize import normalize
@@ -25,7 +24,7 @@ from src.query_worker import load_encoder
 from src.retrieval import Lexical, doc, join_matrix
 from src.vision import unit
 
-ROOT = Path("catalogue")
+ROOT = Path(os.getenv("MEMDEX_STAND_CATALOGUE", "catalogue"))
 CHANNELS = ("nf_ocr", "nf_desc", "nf_caption", "image")
 
 
@@ -103,6 +102,13 @@ class StandSearch(api.Search):
         }
         self.related = channels["image"]
         self.related_index = {k: i for i, k in enumerate(self.related[0])}
+        if os.getenv("MEMDEX_STAND_MODEL") == "fast":
+            self.cpu = True
+            self.meta["model"] = "fast"
+            self.visual = {}
+            self.encoder = self.image_query = self.hybrid = self.reranker = None
+            self.batch_size = 1
+            return
         self.visual = {
             "mistral": (
                 "mistral",
@@ -119,6 +125,8 @@ class StandSearch(api.Search):
             self.batch_size = 1
             self.search("кот", "auto", 4)
             return
+        from experiments.stand_ranker import StandHybrid, make_chopper
+
         self.hybrid = StandHybrid(
             json.loads(PROFILE.read_text()), self.vec["desc"][0], channels
         )
@@ -145,6 +153,8 @@ class StandSearch(api.Search):
         super().close()
 
     def _rank(self, q, mode, k, *, allowed=None):
+        if self.meta["model"] == "fast":
+            return self.adaptive.fast.search(q, mode, k, allowed)
         if self.meta["model"] == "mistral":
             if mode in ("rrf", "ocr", "bm25"):
                 mode = "bm25"
@@ -222,6 +232,7 @@ app = FastAPI(lifespan=lifespan, title="Memdex test")
 # Reuse the production handlers. Their module holds the original app reference.
 app.state = api.app.state
 app.post("/api/search/image")(api.search_image)
+app.post("/api/search")(api.personal_search)
 app.mount("/ui", StaticFiles(directory="web/ui"), name="ui")
 for path, handler in [
     ("/api/search", api.search),
@@ -252,7 +263,9 @@ def home():
         .read_text()
         .replace(
             "Команда сохраняет текстовые запросы, чтобы улучшать поиск.",
-            "Тестовый сервер · Chopper. Запросы не сохраняются."
+            "Тестовый сервер · CPU. Запросы не сохраняются."
+            if app.state.search.cpu
+            else "Тестовый сервер · Chopper. Запросы не сохраняются."
             if app.state.search.reranker
             else "Тестовый сервер · Mistral. Запросы не сохраняются.",
         )

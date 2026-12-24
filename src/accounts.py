@@ -31,9 +31,12 @@ class Accounts:
     def __init__(self, path=None):
         self.path = Path(path or os.environ.get("MEMDEX_ACCOUNTS_DB") or DEFAULT_DB)
         self.path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
-        fd = os.open(self.path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        if self.path.is_symlink():
+            raise OSError("Account database cannot be a symbolic link")
+        fd = os.open(self.path, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
         try:
-            os.fchmod(fd, 0o600)
+            if os.name != "nt":
+                os.fchmod(fd, 0o600)
         finally:
             os.close(fd)
 

@@ -1,0 +1,108 @@
+{
+  "snapshot": "364d400c0649cd24",
+  "events": 659,
+  "logs": {
+    "feed": {
+      "view": 375,
+      "open": 44,
+      "save": 76
+    },
+    "search": {
+      "view": 35,
+      "open": 1,
+      "save": 0
+    }
+  },
+  "visitors": 3,
+  "sessions": 4,
+  "pairs": 32,
+  "pair_pop_personal": [
+    0.703125,
+    0.5
+  ],
+  "groups": 3,
+  "saved_other": [
+    73.0,
+    267.0
+  ],
+  "auc_pop_personal": [
+    0.5027659599456232,
+    0.6226601826739236
+  ],
+  "cases": 96,
+  "search": {
+    "size": 986.2916666666666,
+    "leader_changed": 0.46875,
+    "overlap5": 0.8208333333333333,
+    "query_base5": 0.9666666666666668,
+    "interest_base5": 0.03958333333333333,
+    "clusters_base5": 2.9583333333333335,
+    "diversity_base5": 1.625,
+    "tagged_base5": 0.975,
+    "query_personal5": 0.93125,
+    "interest_personal5": 0.05416666666666667,
+    "clusters_personal5": 3.0104166666666665,
+    "diversity_personal5": 1.78125,
+    "tagged_personal5": 0.9541666666666666,
+    "overlap10": 0.9135416666666668,
+    "query_base10": 0.9041666666666668,
+    "interest_base10": 0.054166666666666675,
+    "clusters_base10": 4.041666666666667,
+    "diversity_base10": 2.625,
+    "tagged_base10": 0.9416666666666668,
+    "query_personal10": 0.9072916666666666,
+    "interest_personal10": 0.065625,
+    "clusters_personal10": 4.239583333333333,
+    "diversity_personal10": 2.5625,
+    "tagged_personal10": 0.9437500000000001
+  },
+  "feed": {
+    "seeds": 30,
+    "positions": {
+      "both": 6,
+      "cold": 17,
+      "personal": 185,
+      "denom": 2190,
+      "rankCold": 643,
+      "rankPersonal": 588
+    },
+    "means": {
+      "pop_10_interest": 0.1,
+      "pop_10_clusters": 6,
+      "pop_10_diversity": 3,
+      "pop_10_tagged": 0.4,
+      "pop_20_interest": 0.1125,
+      "pop_20_clusters": 6,
+      "pop_20_diversity": 7,
+      "pop_20_tagged": 0.45,
+      "pop_30_interest": 0.1,
+      "pop_30_clusters": 6,
+      "pop_30_diversity": 9,
+      "pop_30_tagged": 0.36666666666666664,
+      "cold_10_interest": 0.10833333333333317,
+      "cold_10_clusters": 4.9,
+      "cold_10_diversity": 4.883333333333334,
+      "cold_10_tagged": 0.43749999999999983,
+      "cold_20_interest": 0.12208333333333342,
+      "cold_20_clusters": 5.8,
+      "cold_20_diversity": 9.075,
+      "cold_20_tagged": 0.44624999999999987,
+      "cold_30_interest": 0.12472222222222204,
+      "cold_30_clusters": 5.975,
+      "cold_30_diversity": 12.108333333333333,
+      "cold_30_tagged": 0.43833333333333324,
+      "personal_10_interest": 0.9175000000000015,
+      "personal_10_clusters": 3.841666666666667,
+      "personal_10_diversity": 8.908333333333333,
+      "personal_10_tagged": 0.9533333333333341,
+      "personal_20_interest": 0.8433333333333324,
+      "personal_20_clusters": 4.925,
+      "personal_20_diversity": 12.925,
+      "personal_20_tagged": 0.899583333333333,
+      "personal_30_interest": 0.849999999999999,
+      "personal_30_clusters": 5.3,
+      "personal_30_diversity": 14.975,
+      "personal_30_tagged": 0.8999999999999988
+    }
+  }
+}
