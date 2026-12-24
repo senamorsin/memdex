@@ -68,7 +68,14 @@ def check(page):
     page.route("**/*", serve)
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(HOME, wait_until="domcontentloaded")
-    if not cold_start:
+    if cold_start:
+        # A visitor can change channels while the server is still sending
+        # metadata, before the first view URL has been set up.
+        page.locator(".modes label").nth(1).click()
+        assert parse_qs(urlsplit(page.url).query)["mode"] == ["image"]
+        page.locator(".modes label").first.click()
+        assert "mode" not in parse_qs(urlsplit(page.url).query)
+    else:
         page.wait_for_selector("#status:not(:empty)")
         expect(page.locator("#query-notice")).to_be_hidden()
         expect(page.locator("main > footer")).to_be_hidden()
@@ -168,6 +175,9 @@ def check(page):
     # Give the home page a long scroll range without a recommendation backend.
     page.goto(HOME, wait_until="domcontentloaded")
     page.wait_for_selector("#status:not(:empty)")
+    page.wait_for_selector('main section[aria-busy="false"]', state="attached")
+    # Let the initial restorePosition finish its two layout frames first.
+    page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
     page.add_style_tag(content="body.home main {min-height: 4500px}")
     page.evaluate("window.scrollTo(0, 1300)")
     page.wait_for_function(

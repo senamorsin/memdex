@@ -1021,7 +1021,7 @@ $('#back').onclick = e => {
 // The film is for the first user-initiated semantic query in this tab.
 // Following a results link, changing filters or restoring history never plays it.
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
-let expressReady, filmIntent = 0
+let expressReady, filmIntent = 0, openingSearch = false
 function loadExpress() {
  return expressReady ||= import('./express/preview.js?v=2').then(preview => {
   preview.enableReplay(() => {
@@ -1050,6 +1050,7 @@ async function withSearchFilm(query, origin, runSearch) {
  preview.start(query, info, runSearch, () => filteredResults)
 }
 function go(query = '', origin = 'navigation', replace = false) {
+ openingSearch = Boolean(info && query)
  const url = new URL('/', location.origin)
  if (query) url.searchParams.set('q', query)
  if (route !== 'meaning') url.searchParams.set('mode', route)
@@ -1229,6 +1230,7 @@ function restorePosition(top, ticket, focusId) {
  }))
 }
 async function restore(origin = 'navigation', top = null, focusId = null) {
+ openingSearch = false
  if (!info) { pendingOrigin = origin; return }
  exposureRevision++
  window.dispatchEvent(new Event('memdex:results-change'))
@@ -1349,13 +1351,17 @@ $('.intro form').onsubmit = e => {
 }
 for (const b of suggestions) b.onclick = () => go(b.textContent, 'example')
 for (const radio of modes) radio.onchange = () => {
- if (!radio.checked || !info) return
+ if (!radio.checked) return
  const draft = input.value
  route = radio.value
+ if (!info) {
+  input.placeholder = prompts[route][0]
+  showExamples(route)
+ }
  // A mode change may repeat the last submitted query, never submit a draft.
  if (photoId || ordering === 'feed') go('', 'switch')
  else {
-  const url = new URL(viewURL)
+  const url = new URL(viewURL || location.href)
   if (route === 'meaning') url.searchParams.delete('mode')
   else url.searchParams.set('mode', route)
   const submitted = url.searchParams.has('q')
@@ -1393,6 +1399,7 @@ async function start() {
  const [metadata, profile] = sirius ? [sirius.metadata,sirius.profile] :
   await Promise.all([get('/api/info'), account?.init()])
  info = metadata
+ setMode(new URLSearchParams(location.search).get('mode'))
  $('#compare-feed').hidden = !info.personalization
  $('#create-meme').hidden = $('#editor').hidden = $('#edit-meme').hidden = $('#replace-picture').hidden = !!info.test_instance
  photoPick.hidden = !info.image_upload
@@ -1404,7 +1411,9 @@ async function start() {
  const plural = new Intl.PluralRules('ru').select(info.count)
  $('#status').textContent = info.count.toLocaleString('ru') + ' ' + ({one:'мем', few:'мема'}[plural] || 'мемов') + ' в коллекции'
  $('#benchmark').hidden = !info.benchmark_available
- setMode(new URLSearchParams(location.search).get('mode'))
+ // A recommendations build can still be fetching the profile after search
+ // becomes usable. Don't cancel a pending film or replay an active search.
+ if (openingSearch || (viewURL && !document.body.classList.contains('home'))) return
  const draft = input.value
  // If the user submitted before /api/info returned, navigate() already
  // recorded the URL. Start the pending search once without pushing it again.
